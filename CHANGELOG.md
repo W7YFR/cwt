@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.46.0 — 2026-12-06
+
 ### Added
 
 - **Stop after** on the Copy page can stop after each word, with **Each word**. A space typed at the end of your copy, Enter or **Play** plays the next word. In slots, the first slot of that word is selected for you.
