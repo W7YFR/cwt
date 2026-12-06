@@ -549,8 +549,8 @@ const QSO_KEYS: readonly KeyGroup[] = [
     rows: [
       { keys: [["R"]], does: "Start your turn over; in a script, before you key, start the script over" },
       { keys: [[ALT, "Shift", "R"]], does: "The same as R, from a copy box, a slot or a log box too" },
-      { keys: [[ALT, "R"]], does: "Play the station's last line again, with Play buttons on Always" },
-      { keys: [[ALT, "Enter"]], does: "Play from the word you are copying" },
+      { keys: [[ALT, "L"]], does: "Play the station's last line again, with Play buttons on Always" },
+      { keys: [[ALT, "W"]], does: "Play from the word you are copying" },
     ],
   },
   {
@@ -567,7 +567,7 @@ const QSO_KEYS: readonly KeyGroup[] = [
       { keys: [["←"], ["→"]], does: "Move a slot" },
       { keys: [["Space"]], does: "Go to the next word" },
       { keys: [["Backspace"]], does: "Back one, on an empty slot" },
-      { keys: [[ALT, "L"], [ALT, "W"]], does: "Play the selected letter or word" },
+      { keys: [[ALT, "C"]], does: "Play the selected letter" },
     ],
   },
 ];
@@ -1903,10 +1903,10 @@ export function QsoScreen({
     const now = qso.current;
     if (isRun(now) && now.stage === "waiting") waitForNext();
   };
-  /** Option+R anywhere on the page, or Alt+R: the station's last line plays
-   *  again, with the play buttons on every line, as Option+R plays the line
-   *  again on the Copy page. Option+L, Option+W and Option+Enter play part
-   *  of a line, as there too. */
+  /** Option+L anywhere on the page, or Alt+L: the station's last Line plays
+   *  again, with the play buttons on every line, as Option+L plays the line
+   *  again on the Copy page. Option+W and Option+C play part of a line, as
+   *  there too. */
   const replayLast = () => {
     if (playback !== "always") return;
     let i = lines.length - 1;
@@ -1918,9 +1918,9 @@ export function QsoScreen({
   };
   const replayKey = useRef(replayLast);
   replayKey.current = replayLast;
-  /** Option+L, Option+W and Option+Enter, or Alt off a Mac: part of a line
-   *  plays, as on the Copy page. Bound below, once each is. */
-  const partKeys = useRef({ letter: () => {}, word: () => {}, fromWord: (_el: EventTarget | null) => {} });
+  /** Option+W and Option+C, or Alt off a Mac: part of a line plays, as on
+   *  the Copy page. Bound below, once each is. */
+  const partKeys = useRef({ letter: () => {}, fromWord: (_el: EventTarget | null) => {} });
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (drawerOpen()) return;
@@ -1932,11 +1932,10 @@ export function QsoScreen({
         return;
       }
       if (!altOf(ev)) return;
-      if (ev.code === "KeyR") {
+      if (ev.code === "KeyL") {
         if (!ev.repeat) replayKey.current();
-      } else if (ev.code === "KeyL") partKeys.current.letter();
-      else if (ev.code === "KeyW") partKeys.current.word();
-      else if (ev.key === "Enter") partKeys.current.fromWord(ev.target);
+      } else if (ev.code === "KeyW") partKeys.current.fromWord(ev.target);
+      else if (ev.code === "KeyC") partKeys.current.letter();
       else return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -2004,7 +2003,7 @@ export function QsoScreen({
     const at = selectedChar();
     if (at) playPart(selected.current!.line, at.word.chars[0]!.t0, overOf(lines[selected.current!.line]!).t1);
   };
-  partKeys.current = { letter: playLetter, word: playWord, fromWord };
+  partKeys.current = { letter: playLetter, fromWord };
   /** A button that plays the selected slot's letter or word, as on the Copy
    *  page. A press keeps you in the slot. */
   const slotPlay = (label: string, title: string, run: () => void, testId: string) => (
@@ -3345,8 +3344,8 @@ export function QsoScreen({
             {playback === "always" &&
               lines.some((l) => !l.you && l.input === "slots" && theirModeOf(l) === "copy") && (
               <div className="modeswitch" role="group" aria-label="Play the selected slot">
-                {slotPlay("Letter", `Play the selected letter (${ALT}+L)`, playLetter, "qso-play-letter")}
-                {slotPlay("Word", `Play the selected word (${ALT}+W)`, playWord, "qso-play-word")}
+                {slotPlay("Letter", `Play the selected letter (${ALT}+C)`, playLetter, "qso-play-letter")}
+                {slotPlay("Word", "Play the selected word", playWord, "qso-play-word")}
               </div>
             )}
             {!same(sentSpeed(theirSpeed, theirFist), speed) && (

@@ -279,6 +279,7 @@ export const NEEDS_LINES_COPY = "Needs *Each line shows* = *Copy*.";
 export const NEEDS_THEIR_LINES_COPY = "Needs *The station's lines show* = *Copy*.";
 export const NEEDS_SLOTS = "Needs *Copy in* = *Slots*.";
 export const NOT_WITH_EXCHANGE = "Not with *The station's lines show* = *Exchange*.";
+export const NOT_AT_END = "Not with *Copy in* = *At the end*.";
 export const NEEDS_BAND_BETWEEN = "Needs *Play the band between the station's lines*.";
 export const NEEDS_BAND_ON = "Needs *Play noise, QRN, QRM and QSB*.";
 export const NEEDS_PAUSE = "Can't change this while recording. Press *Pause* first.";

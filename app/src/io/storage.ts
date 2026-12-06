@@ -536,9 +536,9 @@ export interface Prefs {
   qsoShowSpeed?: boolean;
   /** The station's lines show the speed it sent them at. Absent is off. */
   qsoShowTheirSpeed?: boolean;
-  /** How you copy on the Copy page: in a box, or a slot per character.
-   *  Absent is a box. */
-  copyInput?: "text" | "slots";
+  /** How you copy on the Copy page: in a box, or a slot per character, as
+   *  it plays, or all of it at the end. Absent is a box. */
+  copyInput?: "text" | "slots" | "end";
   /** What shows of a line on the Copy page as it plays. Absent is a box to
    *  copy in. */
   copyLines?: "copy" | "sent" | "before";
@@ -911,7 +911,7 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   qsoLockedShows: oneOf("nothing", "grade", "right"),
   qsoShowSpeed: isBool,
   qsoShowTheirSpeed: isBool,
-  copyInput: oneOf("text", "slots"),
+  copyInput: oneOf("text", "slots", "end"),
   copyLines: oneOf("copy", "sent", "before"),
   copyLock: isBool,
   copyLockedShows: oneOf("nothing", "grade", "right"),
