@@ -263,6 +263,8 @@ async function until(what: string, ok: () => boolean, ms = 12_000): Promise<void
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 const button = (id: string) => $<HTMLButtonElement>(`[data-testid="${id}"]`)!;
 const state = () => $('[data-testid="copy-state"]')?.dataset.state ?? "";
+/** Why the page is stopped: after a line or a word, or neither. */
+const held = () => $('[data-testid="copy-state"]')?.dataset.held ?? "";
 
 async function click(el: HTMLElement | null): Promise<void> {
   expect(el, "a control to click").not.toBeNull();
@@ -449,5 +451,30 @@ describe("the headphone buttons on the Copy page", () => {
     await until("the QSO to play from the top again", () => phonePlays.length === before + 1);
     expect(phonePlays.at(-1)!.from).toBe(0);
     expect(phonePlays.at(-1)!.data).toBe(was);
+  });
+
+  it("play the next word when it stops after each word", async () => {
+    await generate({ copyStopAfter: "word" });
+    await press("play");
+    await until("a stop after the first word", () => held() === "word");
+    const before = phonePlays.length;
+    const was = phonePlays.at(-1)!.from;
+    await press("play");
+    expect(state()).toBe("playing");
+    expect(phonePlays.length).toBe(before + 1);
+    expect(phonePlays.at(-1)!.from).toBeGreaterThan(was);
+  });
+
+  it("pause a line that plays, and say it plays while it does", async () => {
+    await generate();
+    await press("play");
+    await wait(300);
+    await press("pause");
+    await click($('[data-testid="copy-line-play"]'));
+    expect(navigator.mediaSession.playbackState).toBe("playing");
+    const before = phonePlays.length;
+    await press("pause");
+    expect(navigator.mediaSession.playbackState).toBe("paused");
+    expect(phonePlays.length, "nothing more plays").toBe(before);
   });
 });

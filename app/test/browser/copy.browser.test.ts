@@ -15,6 +15,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { synthesize } from "@/audio/synth";
 import { encodeWavBuffer } from "@/audio/wav";
 import { RESTART_SEC } from "@/copy/lines";
+import { HOLD_PAD_SEC } from "@/copy/stop";
 import { forgetCopyFile, loadPrefs, recallCopy, savePrefs, type Prefs } from "@/io/storage";
 import { targetTiming } from "@/timing/model";
 import { CopyScreen } from "@/ui/CopyScreen";
@@ -143,6 +144,14 @@ async function closeSettings(): Promise<void> {
 /** Where the page is, as its heading's `data-state` says. */
 const state = () => $('[data-testid="copy-state"]')?.dataset.state ?? "";
 const lines = () => $$('[data-testid="copy-line"]');
+/** Stop after's choices in Settings, in order: Nothing, Each line, Each word. */
+const stopButtons = () => $$<HTMLButtonElement>('.drawerwrap [data-testid="copy-stop-after"] button');
+/** Which of them is chosen. */
+const stopChoice = () => stopButtons().findIndex((b) => b.getAttribute("aria-pressed") === "true");
+/** Why the page is stopped: after a line or a word, or neither. */
+const held = () => $('[data-testid="copy-state"]')?.dataset.held ?? "";
+/** Where the recording is, as the slider under Play has it. */
+const where = () => Number($<HTMLInputElement>(".copyscrub")!.value);
 const boxes = () => $$<HTMLInputElement>('[data-testid="copy-type"]');
 
 async function click(el: HTMLElement | null): Promise<void> {
@@ -157,6 +166,13 @@ async function fill(el: HTMLInputElement, text: string): Promise<void> {
     el.focus();
     set.call(el, text);
     el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** Press `key` on `el`. */
+async function key(el: Element, key: string, init: KeyboardEventInit = {}): Promise<void> {
+  await act(async () => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
   });
 }
 
@@ -814,7 +830,7 @@ describe("an opened recording at my speeds", () => {
 describe("Wait between lines", () => {
   /** Mount the page and generate a QSO that stops after each line. */
   async function locked(prefs: Prefs = {}): Promise<void> {
-    mount({ copyKind: "cwt", copyRunQsos: 1, copyWait: true, copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40, ...prefs });
+    mount({ copyKind: "cwt", copyRunQsos: 1, copyStopAfter: "line", copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40, ...prefs });
     await until("the page to settle", () => state() === "none");
     await click(button("copy-new"));
     await until("the QSO to be ready", () => state() === "ready");
@@ -874,14 +890,23 @@ describe("Wait between lines", () => {
     mount({ copyGap: "wait" });
     await until("the page to settle", () => state() === "none");
     await settingsTab("page");
-    expect($<HTMLInputElement>("#copy-wait")!.checked).toBe(true);
+    expect(stopChoice(), "Each line").toBe(1);
     expect($('[data-testid="copy-gap"] [aria-pressed="true"]')!.textContent).toBe("1s");
-    await click($<HTMLInputElement>("#copy-wait"));
-    expect(loadPrefs().copyWait).toBe(false);
+    await click(stopButtons()[0]!);
+    expect(loadPrefs().copyStopAfter).toBe("nothing");
+  });
+
+  it("takes Stop after each line kept from before as Stop after, Each line", async () => {
+    mount({ copyWait: true });
+    await until("the page to settle", () => state() === "none");
+    await settingsTab("page");
+    expect(stopChoice(), "Each line").toBe(1);
+    await click(stopButtons()[2]!);
+    expect(loadPrefs().copyStopAfter).toBe("word");
   });
 
   it("stops after each line of an opened recording too, and goes on when Cmd or Ctrl+Enter locks it", async () => {
-    await open({ copyWait: true });
+    await open({ copyStopAfter: "line" });
     await click(button("copy-play"));
     await until("a stop after line 1", () => state() === "paused");
     expect(lines()).toHaveLength(1);
@@ -910,6 +935,121 @@ describe("Wait between lines", () => {
     await until("line 2", () => lines().length === 2);
     await until("a stop", () => state() === "paused");
     expect(lines()).toHaveLength(2);
+  });
+});
+
+describe("Stop after each word", () => {
+  /** Mount the page and generate a QSO that stops after each word. */
+  async function generate(prefs: Prefs = {}): Promise<void> {
+    mount({
+      copyKind: "cwt",
+      copyRunQsos: 1,
+      copyStopAfter: "word",
+      copySpeed: "mine",
+      copyCharWpm: 30,
+      copyFarnsworthWpm: 30,
+      keyStyle: "only",
+      styleKeys: ["keyer"],
+      ...prefs,
+    });
+    await until("the page to settle", () => state() === "none");
+    await click(button("copy-new"));
+    await until("the QSO to be ready", () => state() === "ready");
+  }
+
+  /** Play, and wait for the stop after the first word. Where it stopped. */
+  async function firstWord(): Promise<number> {
+    await click(button("copy-play"));
+    await until("a stop after a word", () => held() === "word");
+    return plays.at(-1)![1]!;
+  }
+
+  /** Whether it plays on: a new play that goes past `stop`. */
+  const playsOn = (before: number, stop: number) => plays.length === before + 1 && plays.at(-1)![1]! > stop;
+
+  it("stops after the first word, and says it is stopped after a word", async () => {
+    await generate();
+    const stop = await firstWord();
+    expect(state()).toBe("paused");
+    expect(lines()).toHaveLength(1);
+    expect(Math.abs(where() - stop)).toBeLessThanOrEqual(0.1);
+    await wait(200);
+    expect(held(), "it waits").toBe("word");
+  });
+
+  it("plays the next word on Play, from a little before it, and stops after it", async () => {
+    await generate();
+    const stop = await firstWord();
+    // Where the next word starts, from the answers.
+    await click(button("copy-reveal"));
+    const starts = $$("[data-testid='copy-line'] [data-t0]").map((e) => Number(e.dataset.t0));
+    const next = Math.min(...starts.filter((t) => t > stop));
+    await click(button("copy-reveal"));
+    await click(button("copy-play"));
+    const [from, to] = plays.at(-1)!;
+    expect(from, "nothing of the first word again").toBeGreaterThanOrEqual(stop - HOLD_PAD_SEC - 0.001);
+    expect(from, "a lead-in before the next word").toBeLessThanOrEqual(next - 0.1);
+    expect(to!).toBeGreaterThan(next);
+    await until("a stop after the second word", () => held() === "word" && where() > stop + 0.1);
+  });
+
+  it("plays the next word on a space typed at the end of the box, on Enter and on Option or Alt+Space", async () => {
+    await generate();
+    let stop = await firstWord();
+    const box = boxes()[0]!;
+    await fill(box, "CQ");
+    let before = plays.length;
+    await act(async () => box.setSelectionRange(0, 0));
+    await key(box, " ");
+    expect(plays.length, "not from the middle of the box").toBe(before);
+    await act(async () => box.setSelectionRange(2, 2));
+    await key(box, " ");
+    expect(playsOn(before, stop), "a space at the end").toBe(true);
+    await until("a stop after the second word", () => held() === "word" && where() > stop + 0.1);
+    stop = plays.at(-1)![1]!;
+    before = plays.length;
+    await enter(box);
+    expect(playsOn(before, stop), "Enter").toBe(true);
+    await until("a stop after the third word", () => held() === "word" && where() > stop + 0.1);
+    stop = plays.at(-1)![1]!;
+    before = plays.length;
+    await key(box, "\u00a0", { code: "Space", altKey: true });
+    expect(playsOn(before, stop), "Option or Alt+Space").toBe(true);
+  });
+
+  it("in slots, goes to the first slot of the word, lights it, and plays the next word on Space", async () => {
+    await generate({ copyInput: "slots", copyFollow: true, copySeekSlot: true });
+    const stop = await firstWord();
+    const word = [...lines()[0]!.querySelector(".slotword")!.querySelectorAll<HTMLInputElement>("input")];
+    await until("the word's first slot", () => document.activeElement === word[0]);
+    expect(word[0]!.classList.contains("playing"), "lit").toBe(true);
+    // Typing the word keeps the stop, with the recording following your slot.
+    for (const slot of word) await fill(slot, "E");
+    expect(held()).toBe("word");
+    const before = plays.length;
+    await key(document.activeElement!, " ");
+    expect(playsOn(before, stop)).toBe(true);
+  });
+
+  it("goes back to the start of the word on ‹ Word, plays it again, and stops after it again", async () => {
+    await generate();
+    const stop = await firstWord();
+    await click(button("copy-back-word"));
+    expect(held()).toBe("");
+    await click(button("copy-play"));
+    const [from, to] = plays.at(-1)!;
+    expect(from, "the word again").toBeLessThan(stop - HOLD_PAD_SEC - 0.05);
+    expect(to).toBeCloseTo(stop, 3);
+    await until("the stop again", () => held() === "word");
+  });
+
+  it("stops after each word of an opened recording too", async () => {
+    await open({ copyStopAfter: "word" });
+    const stop = await firstWord();
+    expect(lines()).toHaveLength(1);
+    const before = plays.length;
+    await click(button("copy-play"));
+    expect(playsOn(before, stop)).toBe(true);
   });
 });
 
@@ -1025,6 +1165,85 @@ describe("the keys the pages share", () => {
     await altR(document.body);
     expect(plays.length).toBe(before + 1);
     expect(plays[plays.length - 1]![1]).toBeDefined();
+  });
+
+  it("pauses a line or a word that plays on Space, Enter and Play, and not the recording from where it was", async () => {
+    await open({ copyInput: "slots" });
+    await playTo(2);
+    const was = where();
+    // Line 1 is locked by now. Line 2 is open.
+    const slot = lines()[1]!.querySelector<HTMLInputElement>('[data-testid="copy-slot"]')!;
+    const starts = [
+      () => click(lines()[0]!.querySelector('[data-testid="copy-line-play"]')),
+      () => altR(document.body),
+      async () => {
+        await act(async () => slot.focus());
+        await key(slot, "∑", { code: "KeyW", altKey: true });
+      },
+    ];
+    const stops = [() => key(document.body, " "), () => key(document.body, "Enter"), () => click(button("copy-play"))];
+    for (const start of starts) {
+      for (const stop of stops) {
+        await start();
+        expect(navigator.mediaSession.playbackState, "a part plays").toBe("playing");
+        const before = plays.length;
+        await stop();
+        expect(plays.length, "nothing more plays").toBe(before);
+        expect(navigator.mediaSession.playbackState).toBe("paused");
+      }
+    }
+    expect(where()).toBe(was);
+    await key(document.body, " ");
+    expect(Math.abs(plays.at(-1)![0] - was)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("plays on from where Esc paused it, on Space, Enter in a box and Play", async () => {
+    await open();
+    const resumes = [() => key(document.body, " "), () => enter(boxes()[0]!), () => click(button("copy-play"))];
+    await click(button("copy-play"));
+    await until("line 1", () => lines().length >= 1);
+    for (const resume of resumes) {
+      await wait(100);
+      await key(document.body, "Escape");
+      expect(state()).toBe("paused");
+      const at = where();
+      await resume();
+      expect(state()).toBe("playing");
+      expect(Math.abs(plays.at(-1)![0] - at)).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it("takes Space and Enter on the slider under Play, and leaves the slider its arrows", async () => {
+    await open();
+    await playTo(1);
+    const scrub = $<HTMLInputElement>(".copyscrub")!;
+    await act(async () => scrub.focus());
+    const before = plays.length;
+    await key(scrub, "ArrowRight");
+    await key(scrub, "Home");
+    expect(plays.length, "the arrows are the slider's").toBe(before);
+    await key(scrub, " ");
+    expect(state()).toBe("playing");
+    await key(scrub, " ");
+    expect(state()).toBe("paused");
+    await key(scrub, "Enter");
+    expect(state()).toBe("playing");
+  });
+
+  it("moves a word on the arrows from a button under Play, and leaves the button Space and Enter", async () => {
+    await open();
+    await playTo(2);
+    const back5 = button("copy-back-5");
+    await act(async () => back5.focus());
+    const at = where();
+    await key(back5, "ArrowLeft");
+    expect(where()).toBeLessThan(at);
+    await act(async () => back5.focus());
+    const before = plays.length;
+    await key(back5, " ");
+    await key(back5, "Enter");
+    expect(plays.length, "the button's own keys").toBe(before);
+    expect(state()).toBe("paused");
   });
 });
 

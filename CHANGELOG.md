@@ -7,6 +7,21 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.46.0 — 2026-12-06
+
+### Added
+
+- **Stop after** on the Copy page can stop after each word, with **Each word**. A space typed at the end of your copy, Enter or **Play** plays the next word. In slots, the first slot of that word is selected for you.
+
+### Changed
+
+- **Stop after each line** on the Copy page is now **Each line** in **Stop after**. Your setting is kept.
+
+### Fixed
+
+- On the Copy page, Space, Enter, **Play** and the headphone pause button now pause a line or a word that plays on its own. Before, they started the recording from where it last stopped.
+- On the Copy page, Space and Enter now play and pause with the slider under **Play** selected. The arrows now move a word with any button on the page selected. Before, these keys did nothing there.
+
 ## v1.45.0 — 2026-12-06
 
 ### Added
