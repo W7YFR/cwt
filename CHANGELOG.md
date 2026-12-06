@@ -9,7 +9,7 @@ nothing to the site. The next release carries them.
 
 ### Changed
 
-- **Paddle** is **Keyer** by default: every station sends with a keyer. **Mixed** brings back a bug or a straight key now and then, as on the air, and **Custom** still sends on the keys you check.
+- **Paddle** is **Keyer** by default: every station sends with a keyer. **Mixed** adds a bug or a straight key now and then, as on the air, and **Custom** sends on the keys you check.
 
 ## v1.47.0 — 2026-12-06
 
