@@ -28,6 +28,7 @@ import { isScript, makeScript, nameOf, recordingScript, sendScript, timeIn, type
 import { speedOf, speedsOf } from "@/copy/measure";
 import { textScript } from "@/copy/text";
 import { HOLD_PAD_SEC, heldSlot, heldWord, slotTime, stopAt, type StopAfter } from "@/copy/stop";
+import { asWay, attemptIn, graded, gradeWhole, wayOf, wholeBack, type CopyWay } from "@/copy/whole";
 import {
   charsOf,
   clock,
@@ -95,10 +96,11 @@ import { Graded, RightOnly, SentMarks, YourCopy, YourMarks, type SentAttrs } fro
 import { IconEdit, IconPause, IconPlay, IconStop, IconUpload } from "./Icons";
 import { PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
 import { PageHelp, type KeyGroup } from "./Help";
-import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_LINES_COPY, NEEDS_SLOTS } from "./copy";
+import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_LINES_COPY, NEEDS_SLOTS, NOT_AT_END } from "./copy";
 import { DownloadItem, MenuHeading, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
 import { drawerOpen } from "./Drawer";
 import { CopyText } from "./CopyText";
+import { CopyWhole } from "./CopyWhole";
 import { PageSwitch, type Page } from "./PageSwitch";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { StationPitchDialog } from "./StationPitch";
@@ -133,13 +135,18 @@ interface Option<T> {
   readonly note?: string;
 }
 
-const INPUTS: ReadonlyArray<Option<CopyInput>> = [
+const INPUTS: ReadonlyArray<Option<CopyWay>> = [
   { value: "text", label: "Box", note: "Type each line in a box, as you hear it." },
   { value: "slots", label: "Slots", note: "A slot for each character." },
+  { value: "end", label: "At the end", note: "Type the whole QSO in one box, a line for each turn. The lines show once it is graded." },
 ];
 const INPUT_HELP =
   "How you copy each line: in one box, or in a slot for each character. Slots show how " +
-  "many characters each word has, so they are the easier way to copy. A change during " +
+  "many characters each word has, so they are the easier way to copy. *At the end* is " +
+  "copying as on the air. The lines stay hidden while the QSO plays. You type what you hear " +
+  "in one box, as it plays or after, one line for each turn. Each line you " +
+  "type is graded against the turn in the same place. If your lines do not match the turns, " +
+  "your copy is graded against the whole QSO, and you get the better score. A change during " +
   "an attempt takes effect at *Copy again*.";
 
 const LINES_SHOW: ReadonlyArray<Option<LinesShow>> = [
@@ -302,13 +309,13 @@ function keyOf(name: string, rec: Recording, made = false): string {
 
 /** A fresh copy of `rec`: one attempt, copied in `input`, nothing typed and
  *  nothing played. */
-function freshKept(key: string, rec: Recording, input: CopyInput): Kept {
-  return { v: 2, key, attempts: [{ input, lines: rec.overs.map(emptyCopy) }], reached: 0, at: 0, revealed: false };
+function freshKept(key: string, rec: Recording, input: CopyWay): Kept {
+  return { v: 2, key, attempts: [attemptIn(input, rec.overs)], reached: 0, at: 0, revealed: false };
 }
 
 /** Whether nothing of `a` is copied yet: no line typed, filled or locked. */
 function blank(a: Attempt): boolean {
-  return a.lines.every((l) => !l.locked && !l.typed && !l.slots.some(Boolean));
+  return !a.whole?.typed && a.lines.every((l) => !l.locked && !l.typed && !l.slots.some(Boolean));
 }
 
 /** One line as kept, checked against its over. */
@@ -336,7 +343,7 @@ function inputOf(lines: readonly LineCopy[], or: CopyInput): CopyInput {
 /** Your copy as last kept, if it is of `rec`. A copy kept before attempts
  *  is its first attempt. An attempt with no input takes it from what it
  *  holds, or `input`. */
-function recallKept(key: string, rec: Recording, input: CopyInput): Kept | null {
+function recallKept(key: string, rec: Recording, input: CopyWay): Kept | null {
   const k = recallCopy() as
     | (Partial<Omit<Kept, "v">> & { v?: number; lines?: Partial<LineCopy>[] })
     | null;
@@ -348,7 +355,8 @@ function recallKept(key: string, rec: Recording, input: CopyInput): Kept | null 
   const attempts = raw.map((a): Attempt => {
     const lines = a!.lines!.map((l, i) => lineBack(l, rec.overs[i]!));
     const known = a!.input === "text" || a!.input === "slots" ? a!.input : null;
-    return { input: known ?? inputOf(lines, input), lines };
+    const whole = wholeBack(a!.whole);
+    return { input: known ?? inputOf(lines, input === "end" ? "text" : input), lines, ...(whole && { whole }) };
   });
   return { v: 2, key, attempts, reached: k.reached, at: k.at, revealed: k.revealed === true };
 }
@@ -450,8 +458,9 @@ const COPY_KEYS: readonly KeyGroup[] = [
       { keys: [["Esc"]], does: "Pause" },
       { keys: [["←"], ["→"]], does: "Back or on a word" },
       { keys: [["Shift", "←"], ["Shift", "→"]], does: "Back or on 5 seconds" },
-      { keys: [[ALT, "R"]], does: "Play the line again" },
-      { keys: [[ALT, "Enter"]], does: "Play from the word you are copying" },
+      { keys: [[ALT, "L"]], does: "Play from the start of the line" },
+      { keys: [[ALT, "W"]], does: "Play from the start of the word you are copying" },
+      { keys: [[ALT, "R"]], does: "Play from the start of the QSO" },
     ],
   },
   {
@@ -470,7 +479,7 @@ const COPY_KEYS: readonly KeyGroup[] = [
       { keys: [["←"], ["→"]], does: "Move a slot" },
       { keys: [["Space"]], does: "Go to the next word" },
       { keys: [["Backspace"]], does: "Back one, on an empty slot" },
-      { keys: [[ALT, "L"], [ALT, "W"]], does: "Play the selected letter or word" },
+      { keys: [[ALT, "C"]], does: "Play the selected letter" },
     ],
   },
   {
@@ -482,6 +491,25 @@ const COPY_KEYS: readonly KeyGroup[] = [
     ],
   },
 ];
+
+/** The keys on the Copy page, in Help, copied at the end: the text area's in
+ *  place of a box's and a slot's. */
+const WHOLE_KEYS: readonly KeyGroup[] = COPY_KEYS.flatMap((g): KeyGroup[] => {
+  if (g.heading === "Slots") return [];
+  if (g.heading !== "In a box or a slot") return [g];
+  return [
+    {
+      heading: "In the text area",
+      rows: [
+        { keys: [["Enter"]], does: "Start a new line" },
+        { keys: [[ALT, "Enter"], [ALT, "Space"]], does: "Play or pause" },
+        { keys: [[MOD, "Enter"]], does: "Grade my copy" },
+        { keys: [["Esc"]], does: "Leave the text area" },
+        { keys: [[ALT]], does: "Hold it for the page's keys" },
+      ],
+    },
+  ];
+});
 
 export interface CopyScreenProps {
   onError(message: string): void;
@@ -600,16 +628,24 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   const rec = file?.rec ?? null;
   const attempt = kept ? kept.attempts.length - 1 : 0;
   const lines = kept?.attempts[attempt]?.lines ?? [];
-  /** How the attempt under way copies. */
-  const input = kept?.attempts[attempt]?.input ?? inputPref;
+  /** How the attempt under way copies. Copied at the end, its lines are as
+   *  boxes once graded. */
+  const way: CopyWay = kept?.attempts[attempt] ? wayOf(kept.attempts[attempt]!) : inputPref;
+  const input: CopyInput = way === "end" ? "text" : way;
+  /** Copied at the end: your copy of the whole QSO, in one text area. */
+  const whole = kept?.attempts[attempt]?.whole;
+  /** The attempt under way is copied at the end. With *Each line shows*
+   *  not on Copy, its lines show what was sent, as a box's do. */
+  const atTheEnd = !!whole && linesShow === "copy";
+  const wholeDone = atTheEnd && graded(kept!.attempts[attempt]!);
   /** Copy in, from the settings. An attempt with nothing copied yet takes
    *  it now; one under way keeps its own, and the next attempt takes it. */
-  const setInput = (next: CopyInput) => {
+  const setInput = (next: CopyWay) => {
     setInputPref(next);
     setKept((k) => {
       const at = k ? k.attempts.length - 1 : -1;
-      if (!k || at < 0 || !blank(k.attempts[at]!) || k.attempts[at]!.input === next) return k;
-      return { ...k, attempts: k.attempts.map((a, i) => (i === at ? { ...a, input: next } : a)) };
+      if (!k || at < 0 || !blank(k.attempts[at]!) || wayOf(k.attempts[at]!) === next) return k;
+      return { ...k, attempts: k.attempts.map((a, i) => (i === at ? asWay(a, next) : a)) };
     });
   };
 
@@ -949,8 +985,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
 
   /** Where the QSO stops, generated or opened: after each line you copy,
    *  until you press Cmd+Enter (Ctrl+Enter off a Mac) in its box, or after
-   *  each word. Only while you copy. */
-  const stopAfter: StopAfter = linesShow === "copy" ? stopPref : "nothing";
+   *  each word. Only while you copy, and not at the end. */
+  const stopAfter: StopAfter = linesShow === "copy" && !atTheEnd ? stopPref : "nothing";
   const waits = stopAfter !== "nothing";
 
   /* ---- playing ---------------------------------------------------------- */
@@ -1090,6 +1126,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     if (playing !== "main") return;
     setKept((k) => (k && pos > k.reached ? { ...k, reached: pos } : k));
   }, [pos, playing]);
+  /** Copied at the end, the text area, to go back to. */
+  const wholeBox = useRef<HTMLTextAreaElement | null>(null);
 
   /* ---- your copy --------------------------------------------------------- */
 
@@ -1104,11 +1142,14 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     });
   const setLine = (i: number, patch: Partial<LineCopy>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  /** Change the attempt under way. */
+  const setAttempt = (change: (a: Attempt) => Attempt) =>
+    setKept((k) => (k ? { ...k, attempts: k.attempts.map((a, i) => (i === k.attempts.length - 1 ? change(a) : a)) } : k));
 
   /* With Lock on, a line locks when the next line starts, and the last line
      a few seconds after it ends. Only lines that are boxes to copy in. */
   useEffect(() => {
-    if (!lock || !rec || linesShow !== "copy" || playing !== "main") return;
+    if (!lock || !rec || linesShow !== "copy" || atTheEnd || playing !== "main") return;
     setLines((ls) => {
       let changed = false;
       const next = ls.map((l, i) => {
@@ -1121,7 +1162,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       return changed ? next : ls;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pos, lock, rec, linesShow, playing]);
+  }, [pos, lock, rec, linesShow, atTheEnd, playing]);
 
   /* At the end of the recording, the last line has no next line to lock it,
      and the recording stops before it can run on: it locks a few seconds
@@ -1129,7 +1170,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   atEnd.current = () => {
     setPos(duration);
     setKept((k) => (k ? { ...k, reached: duration } : k));
-    if (!lock || linesShow !== "copy") return;
+    if (!lock || linesShow !== "copy" || atTheEnd) return;
     cancelLastLock();
     lastLock.current = setTimeout(() => {
       lastLock.current = null;
@@ -1157,7 +1198,11 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     return name;
   };
 
-  const shown = rec && kept ? rec.overs.map((o, i) => ({ o, i })).filter(({ o }) => kept.revealed || o.t0 <= reached + 0.05) : [];
+  // Copied at the end, no line shows until your copy is graded, and then every line does.
+  const shown =
+    rec && kept
+      ? rec.overs.map((o, i) => ({ o, i })).filter(({ o }) => kept.revealed || (atTheEnd ? wholeDone : o.t0 <= reached + 0.05))
+      : [];
 
   /** An attempt's score: what it got right of the lines it locked. */
   const scoreOf = (a: Attempt) => {
@@ -1183,7 +1228,11 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
    *  an earlier attempt. */
   const started =
     !!kept &&
-    (kept.attempts.length > 1 || kept.reached > 0 || pos > 0 || lines.some((l) => l.locked || l.typed || l.slots.some(Boolean)));
+    (kept.attempts.length > 1 ||
+      kept.reached > 0 ||
+      pos > 0 ||
+      !!whole?.typed ||
+      lines.some((l) => l.locked || l.typed || l.slots.some(Boolean)));
 
   /** Copy again: this attempt locks, and the next starts from the top, in
    *  Copy in as the settings have it. Each line starts from your last copy,
@@ -1191,10 +1240,16 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
    *  last was perfect. */
   const again = () => {
     if (!rec || !kept) return;
-    const done: Attempt = { input, lines: lines.map((l) => (l.locked ? l : { ...l, locked: true })) };
+    // Copied at the end and not yet graded, it is graded now.
+    const done: Attempt = whole
+      ? gradeWhole(kept.attempts[attempt]!, rec.overs)
+      : { input, lines: lines.map((l) => (l.locked ? l : { ...l, locked: true })) };
     // After a perfect copy, nothing is left to keep: the next starts clean.
-    const fromLast = earlier !== "none" && inputPref === input && !perfect;
-    const fresh: Attempt = { input: inputPref, lines: lines.map((l, i) => nextCopy(rec.overs[i]!, l, fromLast)) };
+    const fromLast = earlier !== "none" && inputPref === way && !perfect;
+    const fresh: Attempt =
+      inputPref === "end"
+        ? attemptIn("end", rec.overs, fromLast ? whole!.typed : "")
+        : { input: inputPref, lines: lines.map((l, i) => nextCopy(rec.overs[i]!, l, fromLast)) };
     setKept({ ...kept, attempts: [...kept.attempts.slice(0, -1), done, fresh], reached: 0, revealed: false });
     setSelected(null);
     play(0);
@@ -1255,6 +1310,10 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   /** Back to the box you were copying in: the line playing now, or the
    *  last open one. In slots, its first empty slot. */
   const focusBox = (): boolean => {
+    if (wholeBox.current?.isConnected) {
+      wholeBox.current.focus();
+      return true;
+    }
     const root = log.current;
     if (!root) return false;
     const inputs = (li: Element | null) => [...(li?.querySelectorAll<HTMLInputElement>("input") ?? [])];
@@ -1364,19 +1423,20 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   };
 
   /* Playback with Option on a Mac or Alt elsewhere, in a box or out of one:
-     R plays the line again, L the selected slot's letter and W its word,
-     Enter plays on from the start of the word you are copying, and the
-     page's keys work in a box. By the key's place, as Option
-     changes the character a Mac types. */
+     L plays on from the start of the Line, W from the start of the Word you
+     are copying, R from the start of the QSO, C plays the selected slot's
+     Character, Space and Enter play and pause, and the page's keys work in
+     a box. By the key's place, as Option changes the character a Mac types. */
   const altKey = (ev: KeyboardEvent): boolean => {
     if (!ev.altKey || ev.metaKey || ev.ctrlKey) return false;
     const plain = !ev.shiftKey;
-    if (plain && ev.code === "KeyR") {
-      if (!ev.repeat) replayLine(isBox(ev.target) ? ev.target : null);
-    } else if (plain && ev.key === "Enter") fromWord(ev.target);
-    else if (plain && ev.code === "KeyL" && input === "slots" && selected) playLetter();
-    else if (plain && ev.code === "KeyW" && input === "slots" && selected) playWord();
-    else if (plain && ev.code === "Space") toggle();
+    if (plain && ev.code === "KeyL") {
+      if (!ev.repeat) replayLine();
+    } else if (plain && ev.code === "KeyR") {
+      if (!ev.repeat) play(0);
+    } else if (plain && ev.code === "KeyW") fromWord(ev.target);
+    else if (plain && ev.code === "KeyC" && input === "slots" && selected) playLetter();
+    else if (plain && (ev.code === "Space" || ev.key === "Enter")) toggle();
     else return moveKey(ev);
     ev.preventDefault();
     return true;
@@ -1652,7 +1712,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
 
   /** Edit, on a locked copy of the attempt under way. */
   const lineEdit = (i: number): React.ReactElement | null => {
-    if (!allowEdits || linesShow !== "copy") return null;
+    if (!allowEdits || linesShow !== "copy" || atTheEnd) return null;
     // Its place kept on a line that cannot be edited, so every line's speed
     // and play button line up.
     if (!lines[i]?.locked) return <span className="lspace" aria-hidden="true" />;
@@ -1670,18 +1730,13 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     );
   };
 
-  /** Option+R or Alt+R: the line plays again. The line of the box you are in,
-   *  or else the line playing, or the last one heard. As the QSO page's
-   *  Option+R plays the station's last line. Again while it plays starts it again. */
-  const replayLine = (box: HTMLElement | null) => {
+  /** Option+L or Alt+L: back to the start of the line where the recording
+   *  is, a little before it, and play on. Near its start already, back to
+   *  the line before. */
+  const replayLine = () => {
     if (!rec) return;
-    const inBox = box?.closest<HTMLElement>("li[data-line]")?.dataset.line;
-    const heardLast = rec.overs.reduce((last, o, i) => (o.t0 <= reached + 0.05 ? i : last), -1);
-    const i = inBox !== undefined ? Number(inBox) : nowLine >= 0 ? nowLine : heardLast;
-    const over = rec.overs[i];
-    if (!over) return;
-    // From its start every time, even while it plays.
-    playPart(over.t0, over.t1);
+    const to = skipSpan(overs, nowAt ?? posRef.current, -1);
+    play(to === null ? 0 : leadIn(overs, to));
   };
 
   /** The line playing now: the one the recording is in, or the part. A
@@ -1709,6 +1764,14 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       ? recalling
         ? ""
         : "Generate a QSO to copy, write your own, or open a recording of CW."
+      : atTheEnd && !wholeDone
+        ? playing === "main"
+          ? "Type what you hear, a line for each turn."
+          : reached >= duration - 0.05
+            ? `Type what you copied, then press Grade my copy or ${MOD}+Enter.`
+            : pos === 0 && kept?.reached === 0
+              ? "Press Start, then type what you hear."
+              : "Press Play to go on."
       : playing === "main"
         ? linesShow === "copy"
           ? "Type what you hear in each line."
@@ -1719,7 +1782,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
             ? "Type the word you heard, then press Space or Enter to hear the next word."
             : linesShow === "copy" && perfect
               ? "You copied every line. Copy again starts a fresh attempt."
-              : ended
+              : ended || wholeDone
                 ? linesShow === "copy"
                   ? "Copy again to go once more."
                   : file?.script
@@ -1779,6 +1842,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
      slots to type it in. */
   const copyBar = linesShow === "copy" ? null : NEEDS_LINES_COPY;
   const slotsBar = copyBar ?? (inputPref === "slots" ? null : NEEDS_SLOTS);
+  const endBar = copyBar ?? (inputPref === "end" ? NOT_AT_END : null);
 
   /* What the chips and Settings share: one copy of each, drawn wherever it
      is open. */
@@ -1863,7 +1927,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
         <HomeButton onHome={onHome} />
         <PageSwitch page="copy" onPage={onPage} />
         <div className="cornergroup">
-          <PageHelp title="Copy" guide={COPY_GUIDE} keys={COPY_KEYS} />
+          <PageHelp title="Copy" guide={COPY_GUIDE} keys={atTheEnd ? WHOLE_KEYS : COPY_KEYS} />
           <SettingsButton />
         </div>
 
@@ -1963,7 +2027,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                     />
                     <ChoiceGroup
                       id="copy-stop-after"
-                      barred={copyBar}
+                      barred={endBar}
                       label="Stop after"
                       help={STOP_HELP}
                       value={stopPref}
@@ -2042,7 +2106,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
               />
               <ChoiceGroup
                 id="copy-stop-after"
-                barred={copyBar}
+                barred={endBar}
                 label="Stop after"
                 help={STOP_HELP}
                 value={stopPref}
@@ -2103,7 +2167,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                       onChange={setSeekSlot}
                     />
                   </Subgroup>
-                  <Check id="copy-lock" barred={copyBar} label="Lock my copy when the next line starts" help={LOCK_HELP} checked={lock} onChange={setLock} />
+                  <Check id="copy-lock" barred={endBar} label="Lock my copy when the next line starts" help={LOCK_HELP} checked={lock} onChange={setLock} />
                   <ChoiceGroup
                     id="copy-locked-shows" barred={copyBar}
                     label="My locked copy shows"
@@ -2113,7 +2177,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                     onChange={(v) => setLockedShows(v as LockedShows)}
                   />
                   <Check
-                    id="copy-allow-edits" barred={copyBar}
+                    id="copy-allow-edits" barred={endBar}
                     label="Allow edits"
                     help={ALLOW_EDITS_HELP}
                     checked={allowEdits}
@@ -2211,8 +2275,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
               </div>
               {input === "slots" && (
                 <div className="modeswitch" role="group" aria-label="Play the selected slot">
-                  {slotPlay("Letter", `Play the selected letter (${ALT}+L)`, playLetter, "copy-play-letter")}
-                  {slotPlay("Word", `Play the selected word (${ALT}+W)`, playWord, "copy-play-word")}
+                  {slotPlay("Letter", `Play the selected letter (${ALT}+C)`, playLetter, "copy-play-letter")}
+                  {slotPlay("Word", "Play the selected word", playWord, "copy-play-word")}
                 </div>
               )}
             </div>
@@ -2272,6 +2336,15 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
               );
             })}
           </ol>
+        )}
+
+        {rec && kept && atTheEnd && !wholeDone && (
+          <CopyWhole
+            typed={whole!.typed}
+            box={wholeBox}
+            onType={(typed) => setAttempt((a) => (a.whole ? { ...a, whole: { typed } } : a))}
+            onGrade={() => setAttempt((a) => gradeWhole(a, rec.overs))}
+          />
         )}
 
         {rec && kept && (

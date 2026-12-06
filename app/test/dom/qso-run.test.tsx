@@ -291,40 +291,40 @@ describe("playing a line again during a session", () => {
   });
 });
 
-describe("playing the last line again with Option+R", () => {
-  /** Option+R on `el`, or Alt+R off a Mac. */
-  const altR = (el: Element) =>
+describe("playing the last line again with Option+L", () => {
+  /** Option+L on `el`, or Alt+L off a Mac. */
+  const altL = (el: Element) =>
     act(async () => {
-      el.dispatchEvent(new KeyboardEvent("keydown", { key: "r", code: "KeyR", altKey: true, bubbles: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", altKey: true, bubbles: true }));
     });
 
-  it("plays on Option+R in the box, without locking it", async () => {
+  it("plays on Option+L in the box, without locking it", async () => {
     await open({ qsoTheirText: "copy", qsoPlayback: "always" });
     await send("CQ CWT W7YFR");
     const box = $<HTMLInputElement>('[data-testid="qso-type"]')!;
     box.focus();
-    await altR(box);
+    await altL(box);
     expect(state(), "the microphone is not read while it plays").not.toBe("sending");
     await until("the line to end", () => yourTurn());
     expect($('[data-testid="qso-type"]'), "the box is still open").not.toBeNull();
   });
 
-  it("plays again from the start on Option+R while it plays, and does not stop", async () => {
+  it("plays again from the start on Option+L while it plays, and does not stop", async () => {
     await open({ qsoTheirText: "before", qsoPlayback: "always" });
     await send("CQ CWT W7YFR");
     const before = heard.replays.length;
-    await altR(document.body);
-    await altR(document.body);
+    await altL(document.body);
+    await altL(document.body);
     expect(heard.replays.length, "two plays, not a play and a stop").toBe(before + 2);
     expect(state(), "still playing").not.toBe("sending");
     await until("the line to end", () => yourTurn());
   });
 
-  it("plays on Option+R anywhere on the page, not just in a box", async () => {
+  it("plays on Option+L anywhere on the page, not just in a box", async () => {
     await open({ qsoTheirText: "before", qsoPlayback: "always" });
     await send("CQ CWT W7YFR");
     (document.activeElement as HTMLElement | null)?.blur();
-    await altR(document.body);
+    await altL(document.body);
     expect(state(), "the microphone is not read while it plays").not.toBe("sending");
     await until("the line to end", () => yourTurn());
   });
@@ -332,7 +332,7 @@ describe("playing the last line again with Option+R", () => {
   it("stops on Pause, with the session", async () => {
     await open({ qsoTheirText: "before", qsoPlayback: "always" });
     await send("CQ CWT W7YFR");
-    await altR(document.body);
+    await altL(document.body);
     expect(heard.replaying).toBe(true);
     await click($('[data-testid="qso-pause"]'));
     expect(heard.replaying, "the line stops").toBe(false);
@@ -343,7 +343,7 @@ describe("playing the last line again with Option+R", () => {
     await send("CQ CWT W7YFR");
     const box = $<HTMLInputElement>('[data-testid="qso-type"]')!;
     box.focus();
-    await altR(box);
+    await altL(box);
     expect(state()).toBe("sending");
   });
 

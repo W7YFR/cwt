@@ -1054,22 +1054,49 @@ describe("Stop after each word", () => {
 });
 
 describe("the keys the pages share", () => {
-  /** Option+R on a Mac, Alt+R elsewhere, on `el`. */
-  async function altR(el: HTMLElement): Promise<void> {
+  /** Option on a Mac, Alt elsewhere, with the key at `code`, on `el`. */
+  async function alt(el: HTMLElement, code: string): Promise<void> {
     await act(async () => {
-      el.dispatchEvent(new KeyboardEvent("keydown", { key: "®", code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "x", code, altKey: true, bubbles: true, cancelable: true }));
     });
   }
 
-  it("plays the line of the box you are in again on Option or Alt+R", async () => {
+  /** Where line `i` starts: its first character, once the answers show. */
+  const start = (i: number) => Number(lines()[i]!.querySelector<HTMLElement>("[data-t0]")!.dataset.t0);
+  /** Move the recording to `t`, paused. */
+  const seekTo = (t: number) => fill($<HTMLInputElement>(".copyscrub")!, String(t));
+
+  it("plays on from the start of the line where the recording is on Option or Alt+L, not the last line heard", async () => {
     await open();
-    await playTo(1);
-    const before = plays.length;
-    await altR(boxes()[0]!);
-    expect(plays.length).toBe(before + 1);
-    const [, to] = plays[plays.length - 1]!;
-    expect(to, "one line, not the rest of the recording").toBeDefined();
-    expect(boxes()[0]!.value, "nothing typed").toBe("");
+    await playTo(3);
+    await click(button("copy-reveal"));
+    for (const i of [1, 0]) {
+      await seekTo(start(i) + 1);
+      const before = plays.length;
+      await alt(document.body, "KeyL");
+      expect(plays.length).toBe(before + 1);
+      const [from, to] = plays.at(-1)!;
+      // A little before the line, so its first character is heard whole.
+      expect(from).toBeLessThanOrEqual(start(i));
+      expect(from).toBeGreaterThan(i > 0 ? start(i - 1) : -1);
+      expect(to, "on past the line").toBeUndefined();
+      expect(state()).toBe("playing");
+      await key(document.body, "Escape");
+    }
+  });
+
+  it("plays on from the line before on Option or Alt+L near a line's start, and from the start on Option or Alt+R", async () => {
+    await open();
+    await playTo(2);
+    await click(button("copy-reveal"));
+    await seekTo(start(1) + 0.1);
+    await alt(boxes()[0] ?? document.body, "KeyL");
+    expect(plays.at(-1)![0]).toBeLessThanOrEqual(start(0));
+    await key(document.body, "Escape");
+    await seekTo(start(1) + 1);
+    await alt(document.body, "KeyR");
+    expect(plays.at(-1)![0]).toBe(0);
+    expect(state()).toBe("playing");
   });
 
   it("stays in the slot on Option or Alt with an arrow", async () => {
@@ -1086,37 +1113,35 @@ describe("the keys the pages share", () => {
     expect(document.activeElement, "the same slot").toBe(slot);
   });
 
-  /** Option+Enter, or Alt+Enter, on `el`: where it plays from. */
-  async function altEnter(el: HTMLElement): Promise<number> {
+  /** Option+W, or Alt+W, on `el`: where it plays from. */
+  async function altW(el: HTMLElement): Promise<number> {
     const before = plays.length;
-    await act(async () => {
-      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", altKey: true, bubbles: true, cancelable: true }));
-    });
+    await alt(el, "KeyW");
     expect(plays.length).toBe(before + 1);
     await click(button("copy-play"));
     return plays.at(-1)![0];
   }
 
-  it("plays on from the word of the selected slot on Option or Alt+Enter", async () => {
+  it("plays on from the word of the selected slot on Option or Alt+W", async () => {
     await open({ copyInput: "slots" });
     await playTo(1);
     const firstOf = (w: number) => lines()[0]!.querySelectorAll(".slotword")[w]!.querySelector("input")!;
     await act(async () => firstOf(1).focus());
-    const second = await altEnter(firstOf(1));
+    const second = await altW(firstOf(1));
     await act(async () => firstOf(0).focus());
-    const first = await altEnter(firstOf(0));
+    const first = await altW(firstOf(0));
     expect(second, "the second word, after the first").toBeGreaterThan(first);
     expect(first).toBeGreaterThanOrEqual(0);
   });
 
-  it("plays on from the word at the cursor in a box on Option or Alt+Enter", async () => {
+  it("plays on from the word at the cursor in a box on Option or Alt+W", async () => {
     await open();
     await playTo(1);
     const box = boxes()[0]!;
     await fill(box, "CQ CQ");
-    const second = await altEnter(box);
+    const second = await altW(box);
     await fill(box, "");
-    const first = await altEnter(box);
+    const first = await altW(box);
     expect(second, "the second word, after the first").toBeGreaterThan(first);
     expect(box.value, "nothing typed").toBe("");
   });
@@ -1138,34 +1163,7 @@ describe("the keys the pages share", () => {
     expect(box.value, "nothing typed").toBe("");
   });
 
-  it("plays the line again from its start on Option or Alt+R while it plays, and does not stop it", async () => {
-    await open();
-    await playTo(2);
-    const box = lines()[1]!.querySelector<HTMLInputElement>('[data-testid="copy-type"]')!;
-    const before = plays.length;
-    await altR(box);
-    await altR(box);
-    expect(plays.length, "two plays, not a play and a stop").toBe(before + 2);
-    expect(plays[plays.length - 1]).toEqual(plays[plays.length - 2]);
-  });
 
-  it("lights the line it plays again from the start, not the line before", async () => {
-    await open();
-    await playTo(2);
-    await altR(lines()[1]!.querySelector<HTMLInputElement>('[data-testid="copy-type"]')!);
-    expect(lines()[1]!.classList.contains("now"), "line 2 lit").toBe(true);
-    expect(lines()[0]!.classList.contains("now"), "line 1 not lit").toBe(false);
-  });
-
-  it("plays the last line heard again on Option or Alt+R, outside a box", async () => {
-    await open();
-    await playTo(2);
-    (document.activeElement as HTMLElement | null)?.blur();
-    const before = plays.length;
-    await altR(document.body);
-    expect(plays.length).toBe(before + 1);
-    expect(plays[plays.length - 1]![1]).toBeDefined();
-  });
 
   it("pauses a line or a word that plays on Space, Enter and Play, and not the recording from where it was", async () => {
     await open({ copyInput: "slots" });
@@ -1175,10 +1173,9 @@ describe("the keys the pages share", () => {
     const slot = lines()[1]!.querySelector<HTMLInputElement>('[data-testid="copy-slot"]')!;
     const starts = [
       () => click(lines()[0]!.querySelector('[data-testid="copy-line-play"]')),
-      () => altR(document.body),
       async () => {
         await act(async () => slot.focus());
-        await key(slot, "∑", { code: "KeyW", altKey: true });
+        await key(slot, "ç", { code: "KeyC", altKey: true });
       },
     ];
     const stops = [() => key(document.body, " "), () => key(document.body, "Enter"), () => click(button("copy-play"))];
@@ -1277,6 +1274,153 @@ describe("Allow edits", () => {
     await open();
     await playTo(2);
     expect($('[data-testid="copy-line-edit"]')).toBeNull();
+  });
+});
+
+describe("copying at the end", () => {
+  const area = () => $<HTMLTextAreaElement>('[data-testid="copy-whole"]');
+  const all = QSO.map((o) => o.text).join("\n");
+
+  /** Type `text` into the text area, as typing would. */
+  async function write(text: string): Promise<void> {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      area()!.focus();
+      set.call(area()!, text);
+      area()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  /** The attempts as kept. */
+  const saved = () => recallCopy() as { attempts: { whole?: { typed: string }; lines: { typed: string; locked: boolean }[] }[] };
+
+  it("shows the text area from the start, and no line while it plays", async () => {
+    await open({ copyInput: "end" });
+    expect(area()).not.toBeNull();
+    await click(button("copy-play"));
+    await wait(300);
+    expect(state()).toBe("playing");
+    expect(lines()).toHaveLength(0);
+    expect(boxes()).toHaveLength(0);
+    expect(document.activeElement, "in the text area as it plays").toBe(area());
+    await until("the recording to end", () => state() === "over");
+    expect(lines()).toHaveLength(0);
+    expect(area()).not.toBeNull();
+  });
+
+  it("grades the text on Grade my copy, a graded line for each line sent, and keeps it with its score", async () => {
+    await open({ copyInput: "end" });
+    await playThrough();
+    await write(all);
+    await click(button("copy-whole-grade"));
+    expect(area()).toBeNull();
+    expect(lines()).toHaveLength(QSO.length);
+    expect($$('[data-testid="copy-line-score"]').map((el) => el.textContent)).toEqual(
+      QSO.map((o) => `${keyed(o.text)}/${keyed(o.text)}`),
+    );
+    expect($('[data-testid="copy-score"]')).not.toBeNull();
+    const a = saved().attempts[0]!;
+    expect(a.whole?.typed).toBe(all);
+    expect(a.lines.map((l) => l.typed)).toEqual(QSO.map((o) => o.text));
+    expect(a.lines.every((l) => l.locked)).toBe(true);
+  });
+
+  it("grades the text on Cmd or Ctrl+Enter, and starts a new line on Enter", async () => {
+    await open({ copyInput: "end" });
+    await playThrough();
+    await write("CQ CQ");
+    await enter(area()!);
+    expect(area(), "Enter alone grades nothing").not.toBeNull();
+    await enter(area()!, true);
+    expect(area()).toBeNull();
+    expect(lines()[0]!.querySelector('[data-testid="copy-line-score"]')!.textContent).toBe(`4/${keyed(QSO[0]!.text)}`);
+  });
+
+  it("plays and pauses on Option or Alt+Enter in the text area, which starts no new line", async () => {
+    await open({ copyInput: "end" });
+    await write("CQ");
+    const altEnter = async () => {
+      let typed = true;
+      await act(async () => {
+        typed = area()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", altKey: true, bubbles: true, cancelable: true }));
+      });
+      expect(typed, "the key is the page's, not the text area's").toBe(false);
+    };
+    await altEnter();
+    expect(state()).toBe("playing");
+    await wait(300);
+    await altEnter();
+    expect(state()).toBe("paused");
+    expect(area()!.value).toBe("CQ");
+  });
+
+  it("keeps the text typed as it plays, and as it plays again", async () => {
+    await open({ copyInput: "end" });
+    await click(button("copy-play"));
+    await wait(100);
+    await write("CQ CQ");
+    expect(state()).toBe("playing");
+    await until("the recording to end", () => state() === "over");
+    expect(area()!.value).toBe("CQ CQ");
+    // Playing it again keeps the text too.
+    await click(button("copy-play"));
+    await wait(100);
+    expect(area()!.value).toBe("CQ CQ");
+  });
+
+  it("starts Copy again from the text before, with When I copy again, show at Last", async () => {
+    await open({ copyInput: "end" });
+    await playThrough();
+    await write("CQ CQ DE W7YFR K");
+    await click(button("copy-whole-grade"));
+    await click(button("copy-again"));
+    expect($('[data-testid="copy-attempt"]')).not.toBeNull();
+    expect(lines(), "no line shows while it plays").toHaveLength(0);
+    await until("the recording to end", () => state() === "over");
+    expect(area()!.value).toBe("CQ CQ DE W7YFR K");
+    await click(button("copy-whole-grade"));
+    expect(lines()[0]!.querySelector('[data-testid="copy-past"]')).not.toBeNull();
+    expect(saved().attempts).toHaveLength(2);
+  });
+
+  it("starts Copy again clean with When I copy again, show at None, and grades a text not yet graded", async () => {
+    await open({ copyInput: "end", copyEarlier: "none" });
+    await playThrough();
+    await write("CQ CQ DE W7YFR K");
+    await click(button("copy-again"));
+    await until("the recording to end", () => state() === "over");
+    expect(area()!.value).toBe("");
+    // Kept once it stops playing.
+    const first = saved().attempts[0]!;
+    expect(first.lines.every((l) => l.locked)).toBe(true);
+    expect(first.lines[0]!.typed).toBe("CQ CQ DE W7YFR K");
+  });
+
+  it("brings back the text after a reload", async () => {
+    await open({ copyInput: "end" });
+    await playThrough();
+    await write("CQ CQ");
+    await wait(300);
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount({ copyInput: "end" });
+    await until("the recording to come back", () => state() === "over");
+    expect(area()!.value).toBe("CQ CQ");
+  });
+
+  it("brings back a copy kept before At the end, line by line as it was copied", async () => {
+    await open();
+    await playTo(1);
+    await fill(boxes()[0]!, "CQ CQ");
+    await wait(300);
+    act(() => root.unmount());
+    const kept = JSON.parse(localStorage.getItem("cwt:copy")!) as { v: number; attempts: Record<string, unknown>[] };
+    expect(kept.v).toBe(2);
+    expect(kept.attempts[0]).not.toHaveProperty("whole");
+    root = createRoot(host);
+    mount({ copyInput: "end" });
+    await until("the recording to come back", () => state() === "paused");
+    expect(boxes()[0]!.value).toBe("CQ CQ");
+    expect(area()).toBeNull();
   });
 });
 

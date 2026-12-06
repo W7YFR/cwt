@@ -55,14 +55,14 @@ const slotsAnswer = () => exchange({ qsoTheirText: "copy", qsoCopyInput: "slots"
 const secondWord = () => keyableSymbols(lastSent().split(/\s+/)[0]!).length;
 
 describe("the selected slot's letter and word", () => {
-  it("play on Option+L and Option+W, the letter within the word", async () => {
+  it("play on Option+C and the Word button, the letter within the word", async () => {
     await slotsAnswer();
     const slot = slots()[secondWord()]!;
     await act(async () => slot.focus());
 
-    await alt(slot, "KeyL");
+    await alt(slot, "KeyC");
     const letter = lastSpan();
-    await alt(slot, "KeyW");
+    await click($('[data-testid="qso-play-word"]'));
     const word = lastSpan();
     expect(heard.spans).toHaveLength(2);
     expect(letter[0]).toBeGreaterThan(0);
@@ -100,13 +100,14 @@ describe("the selected slot's letter and word", () => {
     expect($('[data-testid="qso-play-word"]')).toBeNull();
   });
 
-  it("play on from the selected slot's word to the end of the line on Option+Enter", async () => {
+  it("play on from the selected slot's word to the end of the line on Option+W", async () => {
     await slotsAnswer();
     const slot = slots()[secondWord()]!;
     await act(async () => slot.focus());
-    await alt(slot, "KeyW");
+    await click($('[data-testid="qso-play-word"]'));
     const word = lastSpan();
-    await alt(slot, "Enter", "Enter");
+    await act(async () => slot.focus());
+    await alt(slot, "KeyW");
     const [from, to] = lastSpan();
     expect(from).toBeCloseTo(word[0], 6);
     expect(to).toBeGreaterThan(word[1]);
@@ -115,13 +116,13 @@ describe("the selected slot's letter and word", () => {
 });
 
 describe("on from the word you copy in a box", () => {
-  it("plays from the word the cursor is in on Option+Enter", async () => {
+  it("plays from the word the cursor is in on Option+W", async () => {
     await exchange({ qsoTheirText: "copy" });
     const box = inLast<HTMLInputElement>('[data-testid="qso-type"]')[0]!;
-    await alt(box, "Enter", "Enter");
+    await alt(box, "KeyW");
     const first = lastSpan();
     await fill(box, `${lastSent().split(/\s+/)[0]} `);
-    await alt(box, "Enter", "Enter");
+    await alt(box, "KeyW");
     const second = lastSpan();
     expect(first[0]).toBe(0);
     expect(second[0], "from the second word").toBeGreaterThan(first[0]);

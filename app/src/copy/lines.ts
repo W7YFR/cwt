@@ -24,11 +24,19 @@ export interface LineCopy {
   readonly kept: readonly boolean[] | null;
 }
 
+/** Your copy of the whole QSO, typed at the end in one text area. */
+export interface WholeCopy {
+  /** What you typed, every line of it. */
+  readonly typed: string;
+}
+
 /** One try at the whole recording: your copy of each line, and how you
- *  copied it. */
+ *  copied it. Copied at the end, it has `whole` too, and its lines take
+ *  their part of it once it is graded. */
 export interface Attempt {
   readonly input: CopyInput;
   readonly lines: readonly LineCopy[];
+  readonly whole?: WholeCopy | undefined;
 }
 
 /** A line not yet copied. */
