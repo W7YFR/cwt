@@ -24,6 +24,7 @@ nothing to the site. The next release carries them.
 ### Development
 
 - `__cwt.mockVail()` puts in a stand-in Vail adapter, for trying the adapter with none plugged in.
+- `make pr` keeps a `## Screenshots` section in the pull request body when it updates the body.
 
 ## v1.44.1 — 2026-11-27
 

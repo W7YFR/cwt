@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { added, entry, sections, stamp, unreleased, verifyEntry } from "../../../scripts/changelog.mjs";
-import { title } from "../../../scripts/pr.mjs";
+import { keepScreenshots, title } from "../../../scripts/pr.mjs";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -120,5 +120,19 @@ describe("the pull request title", () => {
   it("calls a branch whose prefix is not a type a chore, as Dependabot's", () => {
     expect(title("dependabot/npm_and_yarn/npm_and_yarn-89011d1d99", "1.16.1")).toBe("[CHORE] v1.16.1");
     expect(title("docs/guide", "1.0.1")).toBe("[DOCS] v1.0.1");
+  });
+});
+
+describe("the pull request body", () => {
+  const ENTRY = "### Added\n\n- A new thing.\n";
+  const SHOTS = "## Screenshots\n\n![The dialog](https://example.com/a.png)\n";
+
+  it("keeps the screenshots section under the new entry", () => {
+    const old = `### Added\n\n- An old thing.\n\n${SHOTS}`;
+    expect(keepScreenshots(old, ENTRY)).toBe(`### Added\n\n- A new thing.\n\n${SHOTS}`);
+  });
+
+  it("is the entry alone when there are no screenshots", () => {
+    expect(keepScreenshots("### Added\n\n- An old thing.\n", ENTRY)).toBe(ENTRY);
   });
 });

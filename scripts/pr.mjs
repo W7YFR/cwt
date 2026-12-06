@@ -4,7 +4,8 @@
  * there), pushes the branch, and opens the pull request, or updates the one
  * already open. The title is `[TYPE] vX.Y.Z`. The body is the part of the
  * CHANGELOG.md entry that this branch wrote, without the pending lines other
- * branches merged before it. A branch that touches no build input releases no
+ * branches merged before it. A `## Screenshots` section already in the body
+ * stays, under the new entry. A branch that touches no build input releases no
  * version, so its title comes from the branch name and its entry stays under
  * `## Unreleased` for the next release.
  *
@@ -35,6 +36,20 @@ export function title(branch, version, name = null) {
   if (version) return `[${type}] v${version}`;
   const words = (slash < 0 ? branch : branch.slice(slash + 1)).split(/[-_/]+/).filter(Boolean);
   return `[${type}] ${name ?? words.map((w) => w[0]?.toUpperCase() + w.slice(1)).join(" ")}`;
+}
+
+/** The heading of the screenshots section, which an update keeps. */
+export const SCREENSHOTS = "## Screenshots";
+
+/** The new body, with the screenshots section of the old one under it.
+ *
+ * @param {string} old the body on the pull request now
+ * @param {string} body the body from the changelog entry
+ * @returns {string} */
+export function keepScreenshots(old, body) {
+  const at = old.search(/^## Screenshots\s*$/m);
+  if (at < 0) return body;
+  return `${body.trimEnd()}\n\n${old.slice(at).trimEnd()}\n`;
 }
 
 /** @param {string} cmd @param {readonly string[]} args @param {string} [input] */
@@ -107,7 +122,8 @@ function main() {
     // No pull request for this branch yet.
   }
   if (open === "OPEN") {
-    run("gh", ["pr", "edit", branch, "--title", heading, "--body-file", "-"], body);
+    const old = run("gh", ["pr", "view", branch, "--json", "body", "--jq", ".body"]);
+    run("gh", ["pr", "edit", branch, "--title", heading, "--body-file", "-"], keepScreenshots(old, body));
     process.stdout.write(`${run("gh", ["pr", "view", branch, "--json", "url", "--jq", ".url"])}\n`);
   } else {
     process.stdout.write(`${run("gh", ["pr", "create", "--base", "main", "--head", branch, "--title", heading, "--body-file", "-"], body)}\n`);
