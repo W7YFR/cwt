@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.47.0 — 2026-12-06
+
 ### Added
 
 - **At the end** in the Copy page's **Copy in** hides the lines while the QSO plays. You type all you copy in one box, and **Grade my copy** grades each line.
