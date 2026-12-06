@@ -14,7 +14,7 @@ nothing to the site. The next release carries them.
 ### Changed
 
 - On the Copy and QSO pages, Option+L (Alt+L off a Mac) plays the line again, Option+W plays on from the word you are copying, and Option+C plays the selected letter.
-- On the Copy page, Option+L plays on from the start of the line where the recording is. Option+R plays from the start of the QSO, and Option+Enter plays and pauses.
+- On the Copy page, Option+L plays on from the start of the line, and Option+R from the start of the QSO. Option+Enter plays and pauses.
 
 ## v1.46.0 — 2026-12-06
 
