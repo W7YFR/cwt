@@ -18,7 +18,7 @@ nothing to the site. The next release carries them.
 ### Fixed
 
 - On the Copy page, Space, Enter, **Play** and the headphone pause button now pause a line or a word that plays on its own. Before, they started the recording from where it last stopped.
-- On the Copy page, Space and Enter now play and pause with the slider under **Play** selected. The arrows now move a word with a button under **Play** selected. Before, these keys did nothing there.
+- On the Copy page, Space and Enter now play and pause with the slider under **Play** selected. The arrows now move a word with any button on the page selected. Before, these keys did nothing there.
 
 ## v1.45.0 — 2026-12-06
 
