@@ -118,11 +118,11 @@ export async function open(prefs: Prefs): Promise<void> {
   await wait(500);
 }
 
-/** Mount the page with these choices. Every station keys on a keyer unless
- *  `prefs` says otherwise: a station on a straight key sends no faster than
- *  20 WPM, and the stations are picked at random. */
+/** Mount the page with these choices. Every station keys on a keyer, as at
+ *  Paddle's default, unless `prefs` says otherwise: a station on a straight
+ *  key sends no faster than 20 WPM, and the stations are picked at random. */
 export function mount(prefs: Prefs): void {
-  savePrefs({ charWpm: WPM, farnsworthWpm: WPM, qsoLength: "short", keyStyle: "only", styleKeys: ["keyer"], ...prefs });
+  savePrefs({ charWpm: WPM, farnsworthWpm: WPM, qsoLength: "short", ...prefs });
   act(() =>
     root.render(
       withSettings(

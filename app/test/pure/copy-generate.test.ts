@@ -7,6 +7,7 @@ import { PITCH_APART_HZ, makeScript, recordingScript, sendScript, type Kind } fr
 import { charsOf } from "@/copy/lines";
 import { GUIDE_IDS } from "@/qso/examples";
 import { previewClip } from "@/ui/usePreview";
+import type { KeyKind } from "@/timing/fist";
 
 /** A fixed sequence, so each QSO is the same every run. */
 function seeded(seed: number): () => number {
@@ -136,6 +137,28 @@ describe("Station pitch on a generated QSO", () => {
   it("sends every station at one pitch when the range is one pitch", () => {
     const script = makeScript({ kind: "cwt", rand: seeded(4), qsos: 3, pitch: { lowHz: 700, highHz: 700 } });
     expect(new Set(script.stations.map((s) => s.toneHz))).toEqual(new Set([700]));
+  });
+});
+
+describe("Paddle on a generated QSO", () => {
+  /** Each station's key over 30 plain CQs: null for a keyer. */
+  const keysOf = (keys: readonly KeyKind[] | null) =>
+    Array.from({ length: 30 }, (_, i) => makeScript({ kind: "cq", rand: seeded(i + 1), keys }).stations)
+      .flat()
+      .map((s) => s.fist?.key ?? null);
+
+  it("sends every station on a keyer at Keyer", () => {
+    expect(new Set(keysOf(["keyer"]))).toEqual(new Set([null]));
+  });
+
+  it("sends some stations on a bug or a straight key at Mixed", () => {
+    const keys = keysOf(null);
+    expect(keys.filter((k) => k !== null).length).toBeGreaterThan(0);
+    expect(keys.filter((k) => k === null).length).toBeGreaterThan(keys.length / 2);
+  });
+
+  it("sends every station on the keys checked at Custom", () => {
+    expect(new Set(keysOf(["straight"]))).toEqual(new Set(["straight"]));
   });
 });
 

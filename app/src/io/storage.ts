@@ -400,6 +400,9 @@ export async function forgetCalibrationsFor(profileId: string): Promise<void> {
 
 const SETTINGS_KEY = "cwt:prefs";
 
+/** What the stations on the Copy and QSO pages send with, from Paddle. */
+export type KeyStyle = "keyer" | "mixed" | "only";
+
 /** Preferences that should outlive a take, kept small enough for localStorage.
  *
  * Deliberately not the whole ReviewSettings: the speed and the intended message
@@ -628,9 +631,9 @@ export interface Prefs {
   /** The lowest and highest pitch of the stations on the Copy and QSO
    *  pages, in Hz. Absent: 550 to 750. */
   stationPitch?: { lowHz: number; highHz: number };
-  /** How the stations on the Copy and QSO pages key: by default as on the
-   *  air, or only on `styleKeys`. Absent: by default. */
-  keyStyle?: "default" | "only";
+  /** How the stations on the Copy and QSO pages key: on a keyer, mixed as
+   *  on the air, or only on `styleKeys` (Custom). Absent: on a keyer. */
+  keyStyle?: KeyStyle;
   /** The keys the stations key on when `keyStyle` is only. Kept while it is
    *  not. Absent: a keyer. */
   styleKeys?: KeyKind[];
@@ -943,7 +946,9 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   qrn: isNum,
   qrmDb: isNum,
   bandOn: isBool,
-  keyStyle: (v) => v === "default" || v === "only",
+  // A "default" stored before Keyer meant Mixed. It fails here, so it reads
+  // as absent: a keyer.
+  keyStyle: oneOf("keyer", "mixed", "only"),
   styleKeys: (v) => Array.isArray(v) && v.length > 0 && v.every((k) => KEY_KINDS.includes(k as KeyKind)),
   agc: oneOf("off", "slow", "fast"),
   stationPitch: (v) => {
