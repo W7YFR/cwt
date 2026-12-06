@@ -181,6 +181,7 @@ export function QsoGuide({
           </li>
           <li>Made a mistake? Send a row of dits, then send the word again.</li>
           <li>If you get stuck, send what the station asked for.</li>
+          <li>Key into your microphone, or connect a Vail adapter in Settings, under Input.</li>
         </ul>
 
         {settingsOpen ? (

@@ -629,6 +629,30 @@ export interface Prefs {
   /** The keys the stations key on when `keyStyle` is only. Kept while it is
    *  not. Absent: a keyer. */
   styleKeys?: KeyKind[];
+  /** The Vail adapter's settings, sent to it on every connect. */
+  vail?: VailPrefs;
+}
+
+/** The Vail adapter's settings. The adapter cannot report its own, so the
+ *  app keeps them. A setting that is absent is left as the adapter has it. */
+export interface VailPrefs {
+  /** Connect again on load: it was connected when the page last closed. */
+  connected?: boolean;
+  /** The MIDI port last connected, by name. */
+  port?: string;
+  /** A keyer, by its program number. */
+  keyer?: number;
+  /** Paddle swap, as the CC3 value. */
+  swap?: number;
+  /** The sidetone pitch, as a MIDI note. */
+  pitch?: number;
+  /** The adapter's buzzer. Absent: on. */
+  buzzer?: boolean;
+  /** The sidetone plays on this computer too. Absent: off. */
+  computerTone?: boolean;
+  /** Where the sidetone plays was chosen, on the first connect. Absent: the
+   *  next connect asks. */
+  toneChosen?: boolean;
 }
 
 /** A drill the user wrote. The text is stored as `normalizeDrill` leaves it,
@@ -797,6 +821,22 @@ const isCustomDrills: Check = (v) =>
     return isStr(c.id) && isStr(c.text);
   });
 
+const isVail: Check = (v) => {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const p = v as Record<string, unknown>;
+  const opt = (key: string, check: Check) => p[key] === undefined || check(p[key]);
+  return (
+    opt("connected", isBool) &&
+    opt("port", isStr) &&
+    opt("keyer", isNum) &&
+    opt("swap", isNum) &&
+    opt("pitch", isNum) &&
+    opt("buzzer", isBool) &&
+    opt("computerTone", isBool) &&
+    opt("toneChosen", isBool)
+  );
+};
+
 const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   deviceId: isStr,
   profileId: isStr,
@@ -904,6 +944,7 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
     const p = v as { lowHz?: unknown; highHz?: unknown } | null;
     return typeof p === "object" && p !== null && isNum(p.lowHz) && isNum(p.highHz) && (p.lowHz as number) <= (p.highHz as number);
   },
+  vail: isVail,
 };
 
 export function loadPrefs(): Prefs {
@@ -956,6 +997,16 @@ export function loadSpeed(): { charWpm: number; farnsworthWpm: number } | null {
 
 export function saveSpeed(charWpm: number, farnsworthWpm: number): void {
   savePrefs({ ...loadPrefs(), charWpm, farnsworthWpm: Math.min(farnsworthWpm, charWpm) });
+  for (const heard of speedHeard) heard(charWpm);
+}
+
+const speedHeard = new Set<(charWpm: number) => void>();
+
+/** Call `heard` with the character speed each time it is saved. The Vail
+ *  adapter keys at it. Returns an unsubscribe. */
+export function onSpeedSaved(heard: (charWpm: number) => void): () => void {
+  speedHeard.add(heard);
+  return () => speedHeard.delete(heard);
 }
 
 /* ---- the session you were last looking at -------------------------------- */

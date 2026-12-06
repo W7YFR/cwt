@@ -306,6 +306,46 @@ export interface RecordOptions {
 
 export const DEFAULT_MAX_SECONDS = 300;
 
+/** Load the capture and band gate worklets into `ctx`. */
+export async function loadWorklets(ctx: AudioContext): Promise<void> {
+  const blobUrl = URL.createObjectURL(
+    new Blob([WORKLET_SOURCE], { type: "application/javascript" }),
+  );
+  try {
+    await ctx.audioWorklet.addModule(blobUrl);
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+  }
+}
+
+/** The band, played to the speakers and cut while `input` keys. The worklets
+ *  must be loaded first. */
+export function bandGate(ctx: AudioContext, input: AudioNode): { node: AudioWorkletNode; band: BandGate } {
+  const gate = new AudioWorkletNode(ctx, "cw-band-gate", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+  input.connect(gate);
+  gate.connect(ctx.destination);
+  /** From the performance clock to this context's. */
+  const ctxAt = (atMs: number) => {
+    const ts = ctx.getOutputTimestamp?.();
+    return ts?.contextTime !== undefined && ts.performanceTime !== undefined
+      ? ts.contextTime + (atMs - ts.performanceTime) / 1000
+      : ctx.currentTime + (atMs - performance.now()) / 1000;
+  };
+  let bandSec = 0;
+  const band: BandGate = {
+    set: (b) => {
+      bandSec = b ? b.samples.length / b.rate : 0;
+      gate.port.postMessage({ type: "band", samples: b?.samples ?? null, rate: b?.rate ?? 0 });
+    },
+    level: (gain) => gate.port.postMessage({ type: "level", level: gain }),
+    delay: (sec) => gate.port.postMessage({ type: "delay", sec }),
+    arm: (armed) => gate.port.postMessage({ type: "arm", armed }),
+    duck: (gain, step, atMs) => gate.port.postMessage({ type: "duck", gain, step, at: ctxAt(atMs) }),
+    bandAt: (atMs) => (bandSec > 0 ? ctxAt(atMs) % bandSec : 0),
+  };
+  return { node: gate, band };
+}
+
 export async function startRecording(options: RecordOptions = {}): Promise<Recorder> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error("this browser cannot record audio");
@@ -359,14 +399,7 @@ export async function startRecording(options: RecordOptions = {}): Promise<Recor
   });
   ctx.addEventListener("statechange", () => micLog("context state", ctx.state));
 
-  const blobUrl = URL.createObjectURL(
-    new Blob([WORKLET_SOURCE], { type: "application/javascript" }),
-  );
-  try {
-    await ctx.audioWorklet.addModule(blobUrl);
-  } finally {
-    URL.revokeObjectURL(blobUrl);
-  }
+  await loadWorklets(ctx);
 
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "cw-capture");
@@ -383,28 +416,7 @@ export async function startRecording(options: RecordOptions = {}): Promise<Recor
   monitor.gain.value = 0;
   source.connect(monitor).connect(ctx.destination);
 
-  const gate = new AudioWorkletNode(ctx, "cw-band-gate", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-  source.connect(gate);
-  gate.connect(ctx.destination);
-  /** From the performance clock to this context's. */
-  const ctxAt = (atMs: number) => {
-    const ts = ctx.getOutputTimestamp?.();
-    return ts?.contextTime !== undefined && ts.performanceTime !== undefined
-      ? ts.contextTime + (atMs - ts.performanceTime) / 1000
-      : ctx.currentTime + (atMs - performance.now()) / 1000;
-  };
-  let bandSec = 0;
-  const band: BandGate = {
-    set: (b) => {
-      bandSec = b ? b.samples.length / b.rate : 0;
-      gate.port.postMessage({ type: "band", samples: b?.samples ?? null, rate: b?.rate ?? 0 });
-    },
-    level: (gain) => gate.port.postMessage({ type: "level", level: gain }),
-    delay: (sec) => gate.port.postMessage({ type: "delay", sec }),
-    arm: (armed) => gate.port.postMessage({ type: "arm", armed }),
-    duck: (gain, step, atMs) => gate.port.postMessage({ type: "duck", gain, step, at: ctxAt(atMs) }),
-    bandAt: (atMs) => (bandSec > 0 ? ctxAt(atMs) % bandSec : 0),
-  };
+  const { node: gate, band } = bandGate(ctx, source);
 
   let chunks: Float32Array[] = [];
   let total = 0;

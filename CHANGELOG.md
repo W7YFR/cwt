@@ -7,6 +7,25 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.45.0 — 2026-12-06
+
+### Added
+
+- A Vail adapter can connect over MIDI, in Settings under **Input**. While it is connected, the Send and QSO pages record your keying from the adapter.
+- **Disconnect** puts the adapter back in keyboard mode.
+- The adapter keys at your character speed, and your sending is graded at the speed the adapter keys.
+- Settings sets the adapter's **Keyer**, **Paddle swap** and **Sidetone pitch**. The first connect asks whether the sidetone plays on the adapter, on the computer or on both.
+- A banner says when the adapter's keyer is set to passthrough, which the app can't read.
+
+### Changed
+
+- The **Microphone** tab in Settings is now **Input**.
+
+### Development
+
+- `__cwt.mockVail()` puts in a stand-in Vail adapter, for trying the adapter with none plugged in.
+- `make pr` keeps a `## Screenshots` section in the pull request body when it updates the body.
+
 ## v1.44.1 — 2026-11-27
 
 ### Added

@@ -24,7 +24,7 @@ import {
   savePrefs,
   watchUpgradeBlocked,
 } from "@/io/storage";
-import type { AudioClip } from "@/types";
+import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
 import { APP_VERSION } from "@/build-info";
 import { Calibrate } from "./Calibrate";
 import { LANDING_VERSION, Landing } from "./Landing";
@@ -32,6 +32,8 @@ import { CalibrationSettings, DrillSettings, FriendSettings, UserSettings } from
 import { SettingsDrawer, SettingsProvider, useSettings } from "./SettingsDrawer";
 import { MicrophoneSection, SettingsForm } from "./Controls";
 import { useInputs } from "./useInputs";
+import { useAdapter } from "./useAdapter";
+import { restoreAdapter } from "@/capture/adapter";
 import { UnsetNotesText, type UnsetNotes } from "./SlotMenu";
 import { ReviewScreen } from "./ReviewScreen";
 import { CopyScreen } from "./CopyScreen";
@@ -64,6 +66,7 @@ function AppBody(): React.ReactElement {
   const inputs = useInputs();
   const take = useTake();
   const micAccess = useMicAccess();
+  const adapter = useAdapter();
   const [error, setError] = useState<string | null>(null);
   /* What kind of thing the banner is reporting, beside the sentence itself.
      The sentence is for a person and is expected to be reworded; this is what
@@ -96,6 +99,8 @@ function AppBody(): React.ReactElement {
      page waits for it to close. */
   const [upgradeBlocked, setUpgradeBlocked] = useState(false);
   useEffect(() => watchUpgradeBlocked(setUpgradeBlocked), []);
+  // Connected as the page last closed: connect again.
+  useEffect(restoreAdapter, []);
   const [opening, setOpening] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
   /* Dev only: `?calexample` lists real calibrations, one for each outcome,
@@ -341,8 +346,9 @@ function AppBody(): React.ReactElement {
             // who made it left it, and trimming it would move their clock.
             trim: fromMic,
             // And for much the same reason a file is never corrected — see
-            // profileForSource.
-            profile: profileForSource(profile, fromMic),
+            // profileForSource. Nor is a take keyed on the Vail adapter: its
+            // timing comes from the key, with no microphone in the path.
+            profile: profileForSource(profile, source === MIC_SOURCE),
           },
           data,
         );
@@ -354,8 +360,10 @@ function AppBody(): React.ReactElement {
         if (e instanceof NoKeyingError) {
           setErrorKind("no-keying");
           setError(
-            `${e.message} Check that the tone is reaching the input you picked, ` +
-              "and that your microphone can hear it.",
+            source === ADAPTER_SOURCE
+              ? `${e.message} Check that the Vail adapter is still connected in Settings, under Input.`
+              : `${e.message} Check that the tone is reaching the input you picked, ` +
+                  "and that your microphone can hear it.",
           );
           return;
         }
@@ -440,7 +448,9 @@ function AppBody(): React.ReactElement {
           picker on every screen correctly hides itself when there is nothing
           to pick, which leaves a page with no controls and nothing saying
           why — the thing that reads as broken. */}
-      {micAccess === "denied" && (
+      {/* Not while the Vail adapter is connected, on a page that records
+          from it: there is something to record from. */}
+      {micAccess === "denied" && !(adapter.status === "connected" && page !== "live" && !calibrating) && (
         <p className="banner error" role="alert" data-testid="mic-blocked">
           Microphone access is blocked, so there is nothing to record from.
           Allow it for this site — the control is on the icon at the left of
@@ -453,6 +463,22 @@ function AppBody(): React.ReactElement {
           {/* One span, or the banner's flex gap opens after the name. */}
           <span>
             <AppName /> is open in another tab. Close that tab to continue.
+          </span>
+        </p>
+      )}
+
+      {/* The adapter sends raw paddles, so there is no keying to record. Said
+          on the page, not only in Settings, or a take is silent for no reason
+          anyone can see. */}
+      {adapter.status === "connected" && adapter.passthrough && page !== "live" && (
+        <p className="banner info" role="status" data-testid="vail-passthrough-banner">
+          {/* One span, or the banner's flex gap opens around the link. */}
+          <span>
+            The Vail adapter is set to passthrough, so your keying can&rsquo;t be read. Pick a{" "}
+            <button className="link" onClick={() => settings.show("microphone")}>
+              keyer
+            </button>{" "}
+            under Input.
           </span>
         </p>
       )}

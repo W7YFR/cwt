@@ -66,3 +66,23 @@ export function farnsworthFromCharGap(
   if (!(denom > 0)) return charWpm;
   return Math.min(60 / denom, charWpm);
 }
+
+/* ---- the Vail adapter's speed -------------------------------------------- */
+
+/** The CC1 value for a character speed: the dit length in 2 ms steps. */
+export function speedValue(wpm: number): number {
+  const v = Math.round(600 / wpm);
+  return Math.min(127, Math.max(1, Number.isFinite(v) ? v : 50));
+}
+
+/** The character speed the Vail adapter keys for a CC1 value. */
+export function valueWpm(value: number): number {
+  return 600 / value;
+}
+
+/** The character speed the adapter keys when the app's speed is `wpm`. The
+ *  adapter sets the dit in 2 ms steps, so above about 25 WPM this can differ
+ *  from `wpm` by a WPM or more. */
+export function keyedWpm(wpm: number): number {
+  return valueWpm(speedValue(wpm));
+}

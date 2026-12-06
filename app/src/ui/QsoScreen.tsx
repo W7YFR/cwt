@@ -154,7 +154,11 @@ const PART_PAD_SEC = 0.15;
 
 const BAND_NOISE_HELP =
   "Noise, QRN and QRM play all through the QSO, as on a radio, not only while the station sends. " +
-  "They cut while you key. Through speakers, the microphone hears them, and can read QRM as your " +
+  "They cut while you key.";
+/** Said only with the microphone as the input. The Vail adapter hears no
+ *  speakers. */
+const BAND_NOISE_MIC_HELP =
+  " Through speakers, the microphone hears them, and can read QRM as your " +
   "sending; headphones or a line in keep them out.";
 
 /** The rate a tape is made at when it holds none of your recording. */
@@ -285,11 +289,12 @@ const PLAYBACKS: ReadonlyArray<Option<Playback>> = [
   { value: "always", label: "Always", note: "On every line. During a QSO, they play on your turn." },
   { value: "end", label: "At end", note: "On every line, and under the QSO, once the QSO is over." },
 ];
-const PLAYBACK_HELP =
+/** The microphone's part only with the microphone as the input. */
+const playbackHelp = (mic: boolean) =>
   "When the play buttons show: on each line, and under a QSO that is over. " +
   "*Always* shows them on every line. During a QSO they play on your turn, before you start " +
-  "sending, and the microphone is not copied while they play. *At end* " +
-  "shows them once the QSO is over. Where they show, a click on a word of the station's line " +
+  (mic ? "sending, and the microphone is not copied while they play. " : "sending. ") +
+  "*At end* shows them once the QSO is over. Where they show, a click on a word of the station's line " +
   "plays that word.";
 
 const SCRIPT_REPORT_HELP =
@@ -1023,6 +1028,7 @@ export function QsoScreen({
 
   const rec = useRecorder({
     deviceId,
+    adapter: true,
     onClip: () => {},
     onError,
     onStart: quiet,
@@ -1105,12 +1111,13 @@ export function QsoScreen({
     () => (recorder ? { recorder, ...speed } : null),
     [recorder, speed],
   );
-  /* The calibration in use, as the decoder takes it. Always the microphone
-     here, so it always applies. */
+  /* The calibration in use, as the decoder takes it: the microphone's, and
+     none for the Vail adapter. */
+  const keyed = rec.keyed;
   const calibration = useMemo(() => {
-    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, true);
+    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, !keyed);
     return profile ? calibrationOf(profile) : null;
-  }, [profiles, profileId]);
+  }, [profiles, profileId, keyed]);
   /* The words your next over may hold, to read your spacing by: yours from
      User, and the station's call and name. */
   const user = loadUser();
@@ -2997,7 +3004,7 @@ export function QsoScreen({
     <Check
       id="qso-band-noise"
       label="Play the band between the station's lines"
-      help={BAND_NOISE_HELP}
+      help={keyed ? BAND_NOISE_HELP : BAND_NOISE_HELP + BAND_NOISE_MIC_HELP}
       barred={!bandShown ? NEEDS_BAND_ON : hasBandShown ? null : NEEDS_BAND}
       checked={bandNoise}
       onChange={setBandNoise}
@@ -3012,7 +3019,7 @@ export function QsoScreen({
         <HomeButton onHome={onHome} disabled={recorder !== null} />
         <PageSwitch page="qso" onPage={onPage} disabled={recorder !== null} />
         <div className="cornergroup">
-          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />
+          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
           <PageHelp
             title="QSO"
             guide={
@@ -3203,7 +3210,7 @@ export function QsoScreen({
                     <ChoiceGroup
                       id="qso-playback"
                       label="Play buttons"
-                      help={PLAYBACK_HELP}
+                      help={playbackHelp(!keyed)}
                       value={playback}
                       options={PLAYBACKS}
                       onChange={(v) => setPlayback(v as Playback)}
@@ -3284,7 +3291,7 @@ export function QsoScreen({
           { id: "speed", label: "Speed", scope: "The same on the Send and QSO pages.", content: speedSection },
           {
             id: "microphone",
-            label: "Microphone",
+            label: "Input",
             content: (
               <MicrophoneSection
                 audio={{

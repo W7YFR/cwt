@@ -17,6 +17,7 @@ import { decodeAudioFile } from "@/dsp";
 import { PACE_LEAD_DEFAULT_SEC } from "@/render/geometry";
 import {
   MIC_SOURCE,
+  isLiveSource,
   analyzeClip,
   blankTake,
   isBlankTake,
@@ -393,7 +394,7 @@ export function useTake(): TakeState {
        * else, possibly by somebody else, and nobody declared anything about
        * it. */
       const aimed: AnalyzeOptions =
-        options.source === MIC_SOURCE && options.targetWpm === undefined
+        isLiveSource(options.source) && options.targetWpm === undefined
           ? {
               ...options,
               targetWpm: settingsRef.current.charWpm,

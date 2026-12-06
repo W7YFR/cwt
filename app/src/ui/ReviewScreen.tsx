@@ -48,7 +48,7 @@ import { Report } from "./Report";
 import { Scores } from "./Scores";
 import { HomeButton } from "./Wordmark";
 import { PageSwitch, type Page } from "./PageSwitch";
-import { MIC_SOURCE, blankTake, isBlankTake } from "@/io/take";
+import { ADAPTER_SOURCE, MIC_SOURCE, blankTake, isBlankTake, isLiveSource } from "@/io/take";
 import { reviewTake } from "@/timing";
 import { recentCount, runOrder } from "./runOrder";
 import { NewSession } from "./NewSession";
@@ -122,6 +122,7 @@ const SEND_GUIDE = (
     <p>Send a message and see how you sent it. Each run is drawn against the target: every dit, dah and gap.</p>
     <ul>
       <li>Set the message, then press Record and key it. Stop and review when you finish.</li>
+      <li>Key into your microphone, or connect a Vail adapter in Settings, under Input.</li>
       <li>Click a character to hear it, or a gap to hear what it separates.</li>
       <li>Click a run&rsquo;s name to pick it up; its play button plays it.</li>
       <li>Click the ruler to seek. Drag it to pick a range to play.</li>
@@ -252,8 +253,9 @@ export function ReviewScreen({
   const rec = useRecorder({
     deviceId,
     maxSeconds,
+    adapter: true,
     onClip: useCallback(
-      (clip: AudioClip) => onAudio(clip, MIC_SOURCE, true, null),
+      (clip: AudioClip, source: string) => onAudio(clip, source, true, null),
       [onAudio],
     ),
     onError,
@@ -288,9 +290,9 @@ export function ReviewScreen({
      since a recording comes from the microphone. Live progress reads it the
      same way, so what it colors is what the review will grade. */
   const liveCalibration = useMemo(() => {
-    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, true);
+    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, !rec.keyed);
     return profile ? calibrationOf(profile) : null;
-  }, [profiles, profileId]);
+  }, [profiles, profileId, rec.keyed]);
   const incoming = useMemo(
     () =>
       reviewTake(
@@ -816,6 +818,7 @@ export function ReviewScreen({
             profiles={profiles}
             profileId={profileId}
             applies={loaded.take.source === MIC_SOURCE}
+            keyed={rec.keyed}
           />
           <PageHelp title="Send" guide={SEND_GUIDE} keys={SEND_KEYS} />
           <SettingsButton />
@@ -826,7 +829,7 @@ export function ReviewScreen({
             <>
               <RecordBar
                 rec={rec}
-                appliesToTake={loaded.take.source === MIC_SOURCE}
+                appliesToTake={isLiveSource(loaded.take.source)}
                 leadLeft={leadLeft}
                 onClear={blank && !settings.expected && settings.times === 1 ? undefined : onClear}
                 onNewSession={() => setStarting(true)}
@@ -940,7 +943,7 @@ export function ReviewScreen({
           },
           {
             id: "microphone",
-            label: "Microphone",
+            label: "Input",
             content: (
               <MicrophoneSection
                 audio={{
@@ -951,6 +954,7 @@ export function ReviewScreen({
                   profileId,
                   onProfileChange: chooseProfile,
                   appliesToTake: loaded.take.source === MIC_SOURCE,
+                  keyedTake: loaded.take.source === ADAPTER_SOURCE,
                   rereading,
                   onCalibrate,
                 }}
@@ -969,7 +973,7 @@ export function ReviewScreen({
       <Controls
         settings={settings}
         onChange={onChange}
-        fromFile={loaded.take.source !== MIC_SOURCE}
+        fromFile={!isLiveSource(loaded.take.source)}
         locked={recording}
         onUnsetNotes={onUnsetNotes}
       />

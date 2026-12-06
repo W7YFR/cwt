@@ -48,6 +48,7 @@ const IDLE: RecorderHandle = {
   elapsed: 0,
   level: 0,
   busy: false,
+  keyed: false,
   start: async () => {},
   restart: () => {},
   finish: async () => {},

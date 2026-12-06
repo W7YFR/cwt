@@ -271,6 +271,7 @@ export const NEEDS_RUNS = "Needs more than one run.";
 export const NEEDS_RUNS_SHOWN = "Needs more than one run on the chart.";
 export const ONE_INPUT = "This is the only input the browser offers.";
 export const CAL_FILE = "Not for a recording opened from disk. A file is read exactly as recorded.";
+export const CAL_ADAPTER = "Not for a take keyed on the Vail adapter. The adapter sends the timing straight from the key.";
 export const CAL_NONE = "No calibration is saved for this input. *Calibrate* to make one.";
 export const CAL_REREADING = "Re-reading the session.";
 export const NEEDS_BAND = "Needs *Noise*, *QRN* or *QRM* on.";

@@ -34,6 +34,8 @@ such as `fix: caption a matched prosign`. It has no body and no trailer.
 4. The contributor runs `make pr`, or asks Claude to. It bumps the version,
    pushes, and opens the pull request. The title is `[TYPE] vX.Y.Z`. The body
    is the branch's changelog entry. A second run updates the pull request.
+   When the branch changes how the app looks, Claude then adds screenshots to
+   the body. See "Screenshots" below.
 5. The contributor merges when CI is green, or asks Claude to.
 6. The contributor runs `make release`, or asks Claude to. It updates `main`,
    tags and pushes the version with the entry as its notes, and deletes the
@@ -53,10 +55,29 @@ same time can go on one branch. Write the Development entry, such as
 `- Vite is 6.4.5.`, then run `make pr`. Dependabot closes its own pull request
 when the update reaches `main`.
 
+### Screenshots
+
+A pull request that changes how the app looks shows the change. After
+`make pr`, Claude adds a `## Screenshots` section to the end of the pull
+request body.
+
+- Capture each changed screen, control, dialog and state from the dev server.
+  Mute the page before anything can play.
+- Use a stand-in for hardware, such as `__cwt.mockVail()`. Never use the
+  contributor's own device.
+- Crop each image to the part that changed.
+- Upload the images with `gh pr edit <number> --body-file <file> --attach
+  <image>`, one `--attach` per image. In the body file, give each image a
+  one-line caption and a reference such as `![alt text](./dialog.png)`. The
+  upload rewrites each reference to the uploaded image.
+- Never push images to a branch, and never commit them.
+- `make pr` keeps the section when it updates the body.
+
 ## Changelog
 
 Every branch adds an entry to `CHANGELOG.md`. The entry is also the pull
-request body, so it is the only description the change gets.
+request body, so it is the only written description the change gets.
+Screenshots go under it.
 
 ### When
 

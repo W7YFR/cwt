@@ -1420,6 +1420,21 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .dialog .numbers .group { flex: 1 1 120px; }
 .dialog .numbers input { width: 100%; }
 .dialog .confirm { margin-top: 6px; }
+/* Three big choices, one click each: where the Vail adapter's sidetone plays. */
+.dialog .tonepick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.dialog .tonepick button {
+  height: auto;
+  padding: 16px 8px 14px;
+  font-size: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.dialog .tonepick .toneicons { display: flex; gap: 6px; font-size: 34px; color: var(--you); }
+.dialog .tonepick button:hover .toneicons { transform: scale(1.08); }
+.dialog .tonepick .toneicons { transition: transform .12s ease; }
+@media (max-width: 480px) { .dialog .tonepick { grid-template-columns: 1fr; } }
 .dialog .fieldrow {
   display: flex;
   flex-wrap: wrap;
@@ -1773,6 +1788,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .banner.warn .unsetnotes button.link { color: inherit; }
 .banner.warn button.link:hover:not(:disabled) { color: inherit; opacity: 0.7; }
 .banner.info { background: var(--panel-2); color: var(--ink-dim); }
+.banner.info button.link { color: var(--you); padding: 0; height: auto; font: inherit; vertical-align: baseline; }
 /* Over the header, a banner is the top strip of the header's panel: in from
    the sides by the same margin, with its text in line with the header's. With
    no header under it, it closes the panel the way the header does. */
@@ -3103,7 +3119,11 @@ header .modeswitch button { white-space: nowrap; }
 }
 .viewpanel.formpanel .panelrow > .panelgroups { padding: 6px 14px; }
 .viewpanel.formpanel .panelrow > .panelgroups > .group,
+.viewpanel.formpanel .panelgroups > .panelpart > .group,
 .viewpanel.formpanel .subgroup > .group { padding: 5px 0; }
+/* A line across the panel between two parts of one section: the microphone
+   and the Vail adapter, under Input. */
+.viewpanel.formpanel .panelgroups > .paneldivider { border-top: 1px solid var(--line); margin: 6px 0; }
 /* A line between groups of settings that belong together, and none between
    the settings inside one. */
 /* A group of settings that belong together, on a faintly shaded block
@@ -3326,7 +3346,7 @@ header .modeswitch button { white-space: nowrap; }
 }
 
 /* The microphone in use, in the header corner: a button, so it reads like
-   the calibration chip but opens Settings at Microphone. */
+   the calibration chip but opens Settings at Input. */
 .micchip {
   border: 1px solid var(--line);
   border-radius: 999px;

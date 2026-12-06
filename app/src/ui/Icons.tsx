@@ -272,3 +272,29 @@ export function IconDice(): React.ReactElement {
     </Icon>
   );
 }
+
+/** The Vail adapter: a USB stick with its plug and a speaker grille. Where
+ *  its sidetone plays. */
+export function IconAdapter(): React.ReactElement {
+  return (
+    <Icon name="adapter" stroke>
+      <rect x="1.5" y="4.8" width="10" height="6.4" rx="1.6" />
+      <path d="M11.5 6.4h2.6v3.2h-2.6" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="4.2" cy="8" r=".75" />
+        <circle cx="6.5" cy="8" r=".75" />
+        <circle cx="8.8" cy="8" r=".75" />
+      </g>
+    </Icon>
+  );
+}
+
+/** A laptop: this computer. */
+export function IconComputer(): React.ReactElement {
+  return (
+    <Icon name="computer" stroke>
+      <rect x="3" y="3" width="10" height="7.2" rx="1" />
+      <path d="M1.2 12.8h13.6l-1.2-2.6H2.4z" />
+    </Icon>
+  );
+}

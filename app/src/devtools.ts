@@ -160,3 +160,13 @@ addHelper(
     return on ? "The debug panel shows." : "The debug panel is hidden.";
   },
 );
+
+/* ---- a stand-in Vail adapter --------------------------------------------- */
+
+addHelper(
+  "mockVail",
+  "mockVail() puts in a stand-in Vail adapter, for this tab, until a reload. Then Connect in Settings, under Microphone. " +
+    "It resolves to the adapter: `v = await __cwt.mockVail()`, then `v.key(\"CQ TEST\")` keys text at the app's speed, " +
+    "`v.press(true)` and `v.press(false)` key by hand, and `v.unplug()` and `v.plug()` unplug it and plug it in.",
+  () => import("./capture/mockVail").then((m) => m.installMockVail()),
+);

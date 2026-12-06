@@ -96,6 +96,19 @@ its own speed, so it can start a session but not join one.
 A virtual loopback device (BlackHole, Loopback, VB-Cable) shows up as an
 ordinary input, so you can key an app on the same machine and record it.
 
+A [Vail adapter](https://vailadapter.com) connects over MIDI, in Settings under
+**Input**. While it is connected, the Send and QSO pages record your keying from
+the adapter, with no microphone and no calibration. The adapter sends the time
+of each key-down and key-up, and the app builds a clean tone from them, so the
+rest of the app reads it as it reads a microphone take. The adapter keys at
+your character speed, and Settings also sets its keyer, paddle swap and sidetone
+pitch. The first connect asks whether the sidetone plays on the adapter, on the
+computer, or on both. **Disconnect** puts the adapter back in keyboard mode for
+other apps. Chrome and Edge can connect to it; Safari has no MIDI. `__cwt.mockVail()` in the console puts in
+a stand-in adapter, for trying it with none plugged in. The Vail adapter is made
+by KE9BOS, at [vailadapter.com](https://vailadapter.com). CWT is not affiliated
+with it.
+
 Reloading does not lose the session: every attempt — audio and all — is kept in
 IndexedDB with the settings you were looking at them under, and a refresh comes
 back to the one you were reading. Nothing leaves the machine, and the last ten
@@ -165,8 +178,8 @@ Two things are worth knowing about how gaps get classified:
 
 ## What calibration does
 
-If your keyer's sidetone reaches the computer directly, skip this — there is
-nothing in the path to correct. Calibration is for when a microphone is
+If your keyer's sidetone reaches the computer directly, or you key through a
+Vail adapter, skip this — there is nothing in the path to correct. Calibration is for when a microphone is
 listening to a speaker. **Need help?** under the calibration panel on the
 landing screen says the same thing in the app, with the measurements behind it.
 
@@ -344,7 +357,7 @@ app/src/
   timing/     segments + text → a graded review. Pure.
   render/     the canvas. Framework-free; React never enters the draw loop
   audio/      playback and the target synthesizer
-  capture/    microphone and file input
+  capture/    microphone, Vail adapter and file input
   io/         take building, the JSON report, storage, calibration
   ui/         React
 ```

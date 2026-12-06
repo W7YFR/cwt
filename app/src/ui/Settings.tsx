@@ -1,5 +1,5 @@
 /* The app's own tabs in Settings: You, Friends, Drills, and the saved
- * calibrations under Microphone. These are set once and then left alone.
+ * calibrations under Input. These are set once and then left alone.
  *
  * The calibration recordings are kept so a calibration that failed leaves
  * something to look at. Each one can be saved as a file or deleted here.
