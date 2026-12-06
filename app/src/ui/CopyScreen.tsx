@@ -27,6 +27,7 @@ import type { Over, Recording } from "@/copy/decode";
 import { isScript, makeScript, nameOf, recordingScript, sendScript, timeIn, type Kind, type Script } from "@/copy/generate";
 import { speedOf, speedsOf } from "@/copy/measure";
 import { textScript } from "@/copy/text";
+import { HOLD_PAD_SEC, heldSlot, heldWord, slotTime, stopAt, type StopAfter } from "@/copy/stop";
 import {
   charsOf,
   clock,
@@ -234,18 +235,22 @@ const GAP_HELP =
   "A change applies to the QSO on the page. An opened recording keeps its own silences, " +
   "unless it plays at your speeds.";
 
-const WAIT_HELP =
-  "It stops after each line, in a recording too, until you type what you heard and press " +
-  `${MOD}+Enter, which locks the line and goes on, as Enter does once every character is copied. ` +
-  "*Play*, or Enter before then, goes on without locking it.";
+const STOPS: ReadonlyArray<Option<StopAfter>> = [
+  { value: "nothing", label: "Nothing", note: "It plays on to the end." },
+  { value: "line", label: "Each line", note: "It stops after each line, until you lock the line." },
+  { value: "word", label: "Each word", note: "It stops after each word, so you can type the word." },
+];
+const STOP_HELP =
+  "Where it stops so you can type what you heard, in a recording too.\n\n" +
+  "*Each line*: it stops after each line. " +
+  `${MOD}+Enter locks the line and goes on, as Enter does once every character is copied. ` +
+  "*Play*, or Enter before then, goes on without locking it.\n\n" +
+  "*Each word*: it stops after each word. " +
+  "Space at the end of your copy, Enter or *Play* plays the next word.";
 
-/** The silence between lines with Stop after each line, for when you play
- *  on. */
+/** The silence between lines when it stops after each line or word, for
+ *  when you play on. */
 const WAIT_GAP_SEC = 1;
-
-/** Stopping after each line, how far past the end of its line the QSO stops, so the line's
- *  last character is heard whole. */
-const HOLD_PAD_SEC = 0.2;
 
 type SpeedChoice = "format" | "mine";
 const SPEEDS: ReadonlyArray<Option<SpeedChoice>> = [
@@ -358,7 +363,6 @@ type OnOffKey =
   | "copyShowSpeed"
   | "copyShowDownload"
   | "copyRecordingAtMine"
-  | "copyWait"
   | "bandOn";
 
 /** An on or off setting kept as a preference, with its default. */
@@ -382,6 +386,7 @@ function useChoice<
     | "copyRunQsos"
     | "copyChatLength"
     | "copyGap"
+    | "copyStopAfter"
     | "copySpeed"
     | "qsbDb"
     | "noiseDb"
@@ -408,6 +413,9 @@ function attrsOf(over: Over): SentAttrs {
     return c ? { "data-t0": c.t0, "data-t1": c.t1 } : {};
   };
 }
+
+/** The keys the slider under Play keeps for itself. */
+const SLIDER_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
 /** Whether `el` is a box to copy in. */
 function isBox(el: EventTarget | null): el is HTMLInputElement {
@@ -451,6 +459,7 @@ const COPY_KEYS: readonly KeyGroup[] = [
     rows: [
       { keys: [["Enter"]], does: "Play or pause; on a line copied in full, lock it and go on" },
       { keys: [[MOD, "Enter"]], does: "Lock the line" },
+      { keys: [["Space"]], does: "Stopped after a word, at the end of your copy: play the next word" },
       { keys: [["Esc"]], does: "Leave the box" },
       { keys: [[ALT]], does: "Hold it for the page's keys" },
     ],
@@ -503,10 +512,10 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   const [runQsos, setRunQsos] = useChoice("copyRunQsos", 3);
   const [qsoLength, setQsoLength] = useChoice("copyChatLength", "full");
   const [gapPref, setGap] = useChoice("copyGap", "1");
-  /** Stop after each line: kept on its own now, but once one of the gaps. */
-  const [wait, setWait] = useOnOff("copyWait", gapPref === "wait");
+  /** Stop after: once Stop after each line, and before that one of the gaps. */
+  const [stopPref, setStopAfter] = useChoice("copyStopAfter", (loadPrefs().copyWait ?? gapPref === "wait") ? "line" : "nothing");
   const gap: Gap = gapPref === "wait" ? "1" : gapPref;
-  const gapSec = wait ? WAIT_GAP_SEC : Number(gap);
+  const gapSec = stopPref !== "nothing" ? WAIT_GAP_SEC : Number(gap);
   const [speedChoice, setSpeedChoice] = useChoice("copySpeed", "format");
   // The sliders' settings, and what plays: nothing added while the band is
   // switched off.
@@ -938,9 +947,11 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     save(new Blob([`${text.join("\n\n")}\n`], { type: "text/plain" }), `${stem()}.txt`);
   };
 
-  /** Wait between lines: the QSO stops after each line you copy, generated
-   *  or opened, until you press Cmd+Enter (Ctrl+Enter off a Mac) in its box. */
-  const waits = wait && linesShow === "copy";
+  /** Where the QSO stops, generated or opened: after each line you copy,
+   *  until you press Cmd+Enter (Ctrl+Enter off a Mac) in its box, or after
+   *  each word. Only while you copy. */
+  const stopAfter: StopAfter = linesShow === "copy" ? stopPref : "nothing";
+  const waits = stopAfter !== "nothing";
 
   /* ---- playing ---------------------------------------------------------- */
 
@@ -952,18 +963,18 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     mode.current = "main";
     setPlaying("main");
     setPos(at);
-    // Stopping after each line, it stops at the end of the next line still open. Starting
-    // from the stop, that line is behind it, and it goes on to the next.
-    const hold = waits && rec ? rec.overs.findIndex((o, i) => o.t1 + HOLD_PAD_SEC > at + 0.01 && !unlocked[i]?.locked) : -1;
-    // Not into the next line, which in a recording can start close after.
-    const next = hold >= 0 ? rec!.overs[hold + 1] : undefined;
-    const to = next ? Math.min(rec!.overs[hold]!.t1 + HOLD_PAD_SEC, next.t0 - 0.02, duration) : null;
+    // It stops at the end of the next line or word still open.
+    const to = rec ? stopAt(rec, at, stopAfter, unlocked) : null;
     holdAt.current = to;
     void player.playBuffer(file.audio, at, to ?? undefined);
     requestAnimationFrame(backToSlot);
   };
   const pause = () => player.stop();
-  const toggle = () => (mode.current === "main" ? pause() : play());
+  /** Play on from where it is. Stopped after a word, from a little before
+   *  the next word, so its first character is heard whole. */
+  const resume = () => play(held ? leadIn(words, held.next) : posRef.current);
+  /** Pause what plays, the recording or a part of it, or play on. */
+  const toggle = () => (mode.current !== null ? pause() : resume());
 
   /** Where the last skip back landed, while nothing else has moved the
    *  recording since. */
@@ -1019,7 +1030,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   const selectSlot = (line: number, slot: number) => {
     setSelected({ line, slot });
     if (document.activeElement instanceof HTMLInputElement) lastSlot.current = document.activeElement;
-    if (!seekSlot || mode.current !== null || !rec) return;
+    // Stopped after a word, it stays stopped there while you type the word.
+    if (!seekSlot || mode.current !== null || !rec || held) return;
     const over = rec.overs[line];
     const c = over && charsOf(over)[slot];
     if (c) setPos(Math.max(0, c.t0 - PART_PAD_SEC));
@@ -1027,10 +1039,15 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
 
   const words = useMemo(() => (rec ? wordSpans(rec) : []), [rec]);
   const overs = useMemo(() => (rec ? overSpans(rec) : []), [rec]);
+  /** Stopping after each word, the word it stopped after, or null. */
+  const held = stopAfter === "word" && rec && playing === null ? heldWord(rec, pos, lines) : null;
+  /** In slots, the slot to type that word in. */
+  const heldAt = held && rec && input === "slots" && lines[held.line] ? slotTime(rec, held.line, heldSlot(rec, held, lines[held.line]!)) : null;
   /** Back to the start of the word or line, or the one before. Pressed
    *  again while that word or line plays, back one more. */
   const skipBack = (spans: readonly [number, number][]) => {
-    const to = skipSpan(spans, posRef.current, -1, lastBack.current);
+    // Stopped after a word, back to its start, to hear it again.
+    const to = held && spans === words ? held.t0 : skipSpan(spans, posRef.current, -1, lastBack.current);
     seek(to === null ? null : leadIn(spans, to));
     lastBack.current = to;
   };
@@ -1060,7 +1077,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   };
   /** On to the next word or line, a little before it. */
   const skipOn = (spans: readonly [number, number][]) => {
-    const to = skipSpan(spans, posRef.current, 1);
+    // Stopped after a word, on to the next word.
+    const to = held && spans === words ? held.next : skipSpan(spans, posRef.current, 1);
     seek(to === null ? null : leadIn(spans, to));
   };
   const back = (sec: number) => seek(posRef.current - sec);
@@ -1216,9 +1234,9 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   });
   useHeadphones({
     title: file?.name ?? null,
-    playing: playing === "main",
+    playing: playing !== null,
     onPlay: () => {
-      if (mode.current !== "main") play();
+      if (mode.current === null) resume();
     },
     onPause: pause,
     // Next track: while the QSO plays, it starts over. Next track twice, or
@@ -1268,6 +1286,18 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     }
     backToSlot();
   });
+
+  /* Stopped after a word, in slots: to the first empty slot of that word, to
+     type it. Not when you have gone on to something else. */
+  useEffect(() => {
+    if (!held || input !== "slots") return;
+    const at = document.activeElement;
+    if (at && at !== document.body && !log.current?.contains(at)) return;
+    const word = log.current?.querySelector(`li[data-line="${held.line}"]`)?.querySelectorAll(".slotword")[held.word];
+    [...(word?.querySelectorAll("input") ?? [])].find((el) => !el.value)?.focus();
+    // Once each time it stops after a word.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held?.line, held?.word]);
 
   /** After a click on a playback control: back to your slot, so you can
    *  type on. */
@@ -1366,6 +1396,12 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     }
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (isBox(el)) {
+      // Stopped after a word, Space at the end of your copy of its line plays
+      // the next word. In a box, the space is typed too.
+      if (ev.key === " " && held && lineOf(el) === held.line && (input === "slots" || el.selectionStart === el.value.length)) {
+        resume();
+        return;
+      }
       if (ev.key === "Enter") {
         ev.preventDefault();
         // With every character of the line copied, Enter locks it and goes
@@ -1376,7 +1412,11 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       }
       return;
     }
-    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+    // The slider under Play keeps its arrows, Home, End and Page keys, and
+    // the page takes the rest.
+    const scrub = el instanceof HTMLInputElement && el.type === "range" && !!el.closest("main.copy");
+    if (el && !scrub && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+    if (scrub && SLIDER_KEYS.has(ev.key)) return;
     if (ev.key === "Escape") {
       if (mode.current) {
         ev.preventDefault();
@@ -1389,7 +1429,9 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       backToSlot();
       return;
     }
-    if (el?.tagName === "BUTTON") return;
+    // A button keeps Space and Enter, which press it. On the page and its
+    // toolbar, the arrows are the page's.
+    if (el?.tagName === "BUTTON" && (ev.key === " " || ev.key === "Enter" || !el.closest("main.copy, .toolactions"))) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
       toggle();
@@ -1502,7 +1544,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           over={over}
           copy={copy}
           label={label}
-          at={follow && nowAt !== null ? nowAt : undefined}
+          at={follow ? (nowAt ?? heldAt ?? undefined) : undefined}
           grade={gradeTyping}
           onSlots={(slots) => setLine(i, { slots })}
           onSelect={(slot) => selectSlot(i, slot)}
@@ -1657,7 +1699,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
 
   /** Stopping after each line, the line it stopped after, waiting for Enter, or -1. */
   const heldLine =
-    waits && rec && playing === null
+    stopAfter === "line" && rec && playing === null
       ? rec.overs.findIndex((o, i) => !lines[i]?.locked && pos >= o.t1 - 0.05 && pos <= o.t1 + HOLD_PAD_SEC + 0.1)
       : -1;
 
@@ -1673,19 +1715,21 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           : "Listen along."
         : heldLine >= 0
           ? `Type what you heard, then press ${MOD}+Enter to lock it and go on.`
-          : linesShow === "copy" && perfect
-            ? "You copied every line. Copy again starts a fresh attempt."
-            : ended
-              ? linesShow === "copy"
-                ? "Copy again to go once more."
-                : file?.script
-                  ? "The QSO is over."
-                  : "The recording is over."
-              : pos > 0
-                ? "Press Play to go on."
-                : linesShow === "copy"
-                  ? "Press Start, then type what you hear."
-                  : "Press Start to listen.";
+          : held
+            ? "Type the word you heard, then press Space or Enter to hear the next word."
+            : linesShow === "copy" && perfect
+              ? "You copied every line. Copy again starts a fresh attempt."
+              : ended
+                ? linesShow === "copy"
+                  ? "Copy again to go once more."
+                  : file?.script
+                    ? "The QSO is over."
+                    : "The recording is over."
+                : pos > 0
+                  ? "Press Play to go on."
+                  : linesShow === "copy"
+                    ? "Press Start, then type what you hear."
+                    : "Press Start to listen.";
 
   /** Where things are, in a word, over the sentence that says what to do. */
   const state: CopyState | null = reading
@@ -1917,7 +1961,15 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                       options={LINES_SHOW}
                       onChange={(v) => setLinesShow(v as LinesShow)}
                     />
-                    <Check id="copy-wait" barred={copyBar} label="Stop after each line" help={WAIT_HELP} checked={wait} onChange={setWait} />
+                    <ChoiceGroup
+                      id="copy-stop-after"
+                      barred={copyBar}
+                      label="Stop after"
+                      help={STOP_HELP}
+                      value={stopPref}
+                      options={STOPS}
+                      onChange={(v) => setStopAfter(v as StopAfter)}
+                    />
                   </div>
                 </Section>
               </QuickChip>
@@ -1988,7 +2040,15 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                 options={LINES_SHOW}
                 onChange={(v) => setLinesShow(v as LinesShow)}
               />
-              <Check id="copy-wait" barred={copyBar} label="Stop after each line" help={WAIT_HELP} checked={wait} onChange={setWait} />
+              <ChoiceGroup
+                id="copy-stop-after"
+                barred={copyBar}
+                label="Stop after"
+                help={STOP_HELP}
+                value={stopPref}
+                options={STOPS}
+                onChange={(v) => setStopAfter(v as StopAfter)}
+              />
               <Check
                 id="copy-hide-calls"
                 label="Hide the station's call until I copy it"
@@ -2089,7 +2149,12 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
         <div className="copytop">
           <div className="copyhead" role="status" aria-live="polite">
             {state && (
-              <span className="uplabel" data-testid="copy-state" data-state={state}>
+              <span
+                className="uplabel"
+                data-testid="copy-state"
+                data-state={state}
+                data-held={heldLine >= 0 ? "line" : held ? "word" : undefined}
+              >
                 {STATE_WORDS[state]}
                 {kept && kept.attempts.length > 1 && <span data-testid="copy-attempt"> · Attempt {kept.attempts.length}</span>}
               </span>
@@ -2102,8 +2167,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           <>
             <div className="qsocontrols" onClick={afterControl}>
               <button className="primary copyplay" data-testid="copy-play" onClick={toggle}>
-                <i className="ico">{playing === "main" ? <IconPause /> : <IconPlay />}</i>
-                {playing === "main" ? "Pause" : fresh ? "Start" : "Play"}
+                <i className="ico">{playing !== null ? <IconPause /> : <IconPlay />}</i>
+                {playing !== null ? "Pause" : fresh ? "Start" : "Play"}
               </button>
               <span className="copyclock" data-testid="copy-clock">
                 {clock(pos)} / {clock(duration)}

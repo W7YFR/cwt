@@ -582,9 +582,14 @@ export interface Prefs {
    *  Absent is 1. Wait was one of these once; it is `copyWait` now, and a
    *  kept wait reads as 1 with `copyWait` on. */
   copyGap?: "1" | "2" | "3" | "5" | "wait";
-  /** The Copy page stops after each line until you lock it. Absent is off,
-   *  or on with a kept `copyGap` of wait. */
+  /** The Copy page stopped after each line until you locked it. Kept to
+   *  read: `copyStopAfter` has it now, and absent reads this as its line
+   *  choice. */
   copyWait?: boolean;
+  /** Where the Copy page stops so you can type: nowhere, after each line,
+   *  or after each word. Absent is after each line with `copyWait` on or a
+   *  kept `copyGap` of wait, else nowhere. */
+  copyStopAfter?: "nothing" | "line" | "word";
   /** A generated QSO's stations send at the speeds of its format, or all at
    *  the Copy page's sliders. Absent is the format's. */
   copySpeed?: "format" | "mine";
@@ -919,6 +924,7 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   copyShowDownload: isBool,
   copyRecordingAtMine: isBool,
   copyWait: isBool,
+  copyStopAfter: oneOf("nothing", "line", "word"),
   copyEarlier: oneOf("all", "last", "none"),
   copyKind: oneOf("cq", "cwt", "sst", "mst", "pota"),
   copyRunQsos: isNum,
