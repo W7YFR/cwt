@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.45.0 — 2026-12-06
+
 ### Added
 
 - A Vail adapter can connect over MIDI, in Settings under **Input**. While it is connected, the Send and QSO pages record your keying from the adapter.
