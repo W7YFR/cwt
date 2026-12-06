@@ -152,6 +152,7 @@ export function MicChip({
   profiles,
   profileId,
   applies = true,
+  keyed = false,
 }: {
   devices: readonly InputDevice[];
   deviceId: string | undefined;
@@ -160,8 +161,26 @@ export function MicChip({
   /** False for a recording opened from a file, which no calibration
    *  corrects. */
   applies?: boolean;
+  /** The next take records from the Vail adapter. */
+  keyed?: boolean;
 }): React.ReactElement {
   const host = useSettings();
+  if (keyed) {
+    return (
+      <button
+        className="calchip micchip ok"
+        data-testid="mic-chip"
+        data-state="adapter"
+        title="Recording from the Vail adapter. Change it in Settings."
+        onClick={() => host.show("microphone")}
+      >
+        <span className="dot" aria-hidden="true" />
+        <span className="micname">Vail adapter</span>
+        <span aria-hidden="true">·</span>
+        <span>Connected</span>
+      </button>
+    );
+  }
   const active = profiles.find((p) => p.id === profileId) ?? null;
   const input = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label ?? "Default input";
   const state = !applies ? "Not corrected" : active ? "Calibrated" : "Not calibrated";

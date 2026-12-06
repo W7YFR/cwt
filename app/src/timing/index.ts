@@ -7,8 +7,10 @@
  */
 
 import { PACE_LEAD_DEFAULT_SEC } from "@/render/geometry";
+import { keyedWpm } from "@/capture/vail";
 import {
-  MIC_SOURCE,
+  ADAPTER_SOURCE,
+  isLiveSource,
   type Review,
   type ReviewSettings,
   type Segment,
@@ -79,8 +81,18 @@ export function targetText(expected: string, times: number): string {
   return one && n > 1 ? Array.from({ length: n }, () => one).join(` ${BREAK} `) : one;
 }
 
+/** The timing a take is graded against. The Vail adapter sets its dit in
+ *  2 ms steps, so a take keyed on it is graded at the speed it keys. */
+export function targetFor(take: Take, settings: ReviewSettings): Timing {
+  if (take.source !== ADAPTER_SOURCE) return targetTiming(settings.charWpm, settings.farnsworthWpm);
+  const charWpm = keyedWpm(settings.charWpm);
+  const farnsworthWpm =
+    settings.farnsworthWpm >= settings.charWpm ? charWpm : Math.min(settings.farnsworthWpm, charWpm);
+  return targetTiming(charWpm, farnsworthWpm);
+}
+
 export function reviewTake(take: Take, settings: ReviewSettings): Review {
-  const ref = targetTiming(settings.charWpm, settings.farnsworthWpm);
+  const ref = targetFor(take, settings);
   /* The one place the repeat is applied. Everything downstream of here — the
      ideal timeline, the row the chart draws, the audio the player synthesizes
      from it, the pacing schedule, and the text the decode is compared against
@@ -93,7 +105,7 @@ export function reviewTake(take: Take, settings: ReviewSettings): Review {
      failing score for something the operator never did. Barred in the panel
      too, but decided here, so it cannot come back by the setting being changed
      while the file is on screen. */
-  const passes = take.source === MIC_SOURCE ? settings.times : 1;
+  const passes = isLiveSource(take.source) ? settings.times : 1;
   const expected = targetText(settings.expected, passes);
 
   const actual = buildTimeline(

@@ -64,6 +64,7 @@ import {
   PACE_LEAD_HELP,
   BREAK_HELP,
   ZOOM_HELP,
+  CAL_ADAPTER,
   CAL_FILE,
   CAL_HELP,
   CAL_NONE,
@@ -880,6 +881,9 @@ export interface AudioSetup {
   onProfileChange(id: string | undefined): void;
   /** False for a file, which is read exactly as recorded. */
   appliesToTake: boolean;
+  /** The take on screen was keyed on the Vail adapter, which no calibration
+   *  corrects either. */
+  keyedTake?: boolean;
   /** The session is being re-read under a new calibration. */
   rereading: boolean;
   onCalibrate?: (() => void) | undefined;
@@ -1770,7 +1774,9 @@ export function AudioGroups({ audio }: { audio: AudioSetup }): React.ReactElemen
   const choices = profilesFor([...audio.profiles], audio.deviceId, audio.profileId);
   const active = audio.profiles.find((p) => p.id === audio.profileId) ?? null;
   const calBarred = !audio.appliesToTake
-    ? CAL_FILE
+    ? audio.keyedTake
+      ? CAL_ADAPTER
+      : CAL_FILE
     : audio.rereading
       ? CAL_REREADING
       : choices.length === 0

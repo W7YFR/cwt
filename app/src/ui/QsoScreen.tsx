@@ -1023,6 +1023,7 @@ export function QsoScreen({
 
   const rec = useRecorder({
     deviceId,
+    adapter: true,
     onClip: () => {},
     onError,
     onStart: quiet,
@@ -1105,12 +1106,13 @@ export function QsoScreen({
     () => (recorder ? { recorder, ...speed } : null),
     [recorder, speed],
   );
-  /* The calibration in use, as the decoder takes it. Always the microphone
-     here, so it always applies. */
+  /* The calibration in use, as the decoder takes it: the microphone's, and
+     none for the Vail adapter. */
+  const keyed = rec.keyed;
   const calibration = useMemo(() => {
-    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, true);
+    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, !keyed);
     return profile ? calibrationOf(profile) : null;
-  }, [profiles, profileId]);
+  }, [profiles, profileId, keyed]);
   /* The words your next over may hold, to read your spacing by: yours from
      User, and the station's call and name. */
   const user = loadUser();
@@ -3012,7 +3014,7 @@ export function QsoScreen({
         <HomeButton onHome={onHome} disabled={recorder !== null} />
         <PageSwitch page="qso" onPage={onPage} disabled={recorder !== null} />
         <div className="cornergroup">
-          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />
+          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
           <PageHelp
             title="QSO"
             guide={

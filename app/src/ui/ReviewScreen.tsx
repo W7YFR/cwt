@@ -48,7 +48,7 @@ import { Report } from "./Report";
 import { Scores } from "./Scores";
 import { HomeButton } from "./Wordmark";
 import { PageSwitch, type Page } from "./PageSwitch";
-import { MIC_SOURCE, blankTake, isBlankTake } from "@/io/take";
+import { ADAPTER_SOURCE, MIC_SOURCE, blankTake, isBlankTake, isLiveSource } from "@/io/take";
 import { reviewTake } from "@/timing";
 import { recentCount, runOrder } from "./runOrder";
 import { NewSession } from "./NewSession";
@@ -252,8 +252,9 @@ export function ReviewScreen({
   const rec = useRecorder({
     deviceId,
     maxSeconds,
+    adapter: true,
     onClip: useCallback(
-      (clip: AudioClip) => onAudio(clip, MIC_SOURCE, true, null),
+      (clip: AudioClip, source: string) => onAudio(clip, source, true, null),
       [onAudio],
     ),
     onError,
@@ -288,9 +289,9 @@ export function ReviewScreen({
      since a recording comes from the microphone. Live progress reads it the
      same way, so what it colors is what the review will grade. */
   const liveCalibration = useMemo(() => {
-    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, true);
+    const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, !rec.keyed);
     return profile ? calibrationOf(profile) : null;
-  }, [profiles, profileId]);
+  }, [profiles, profileId, rec.keyed]);
   const incoming = useMemo(
     () =>
       reviewTake(
@@ -816,6 +817,7 @@ export function ReviewScreen({
             profiles={profiles}
             profileId={profileId}
             applies={loaded.take.source === MIC_SOURCE}
+            keyed={rec.keyed}
           />
           <PageHelp title="Send" guide={SEND_GUIDE} keys={SEND_KEYS} />
           <SettingsButton />
@@ -826,7 +828,7 @@ export function ReviewScreen({
             <>
               <RecordBar
                 rec={rec}
-                appliesToTake={loaded.take.source === MIC_SOURCE}
+                appliesToTake={isLiveSource(loaded.take.source)}
                 leadLeft={leadLeft}
                 onClear={blank && !settings.expected && settings.times === 1 ? undefined : onClear}
                 onNewSession={() => setStarting(true)}
@@ -951,6 +953,7 @@ export function ReviewScreen({
                   profileId,
                   onProfileChange: chooseProfile,
                   appliesToTake: loaded.take.source === MIC_SOURCE,
+                  keyedTake: loaded.take.source === ADAPTER_SOURCE,
                   rereading,
                   onCalibrate,
                 }}
@@ -969,7 +972,7 @@ export function ReviewScreen({
       <Controls
         settings={settings}
         onChange={onChange}
-        fromFile={loaded.take.source !== MIC_SOURCE}
+        fromFile={!isLiveSource(loaded.take.source)}
         locked={recording}
         onUnsetNotes={onUnsetNotes}
       />

@@ -89,6 +89,16 @@ export type BlockKind =
  * imports `timing`. */
 export const MIC_SOURCE = "microphone";
 
+/** The `source` of a take keyed on the Vail adapter. Recorded as it was sent,
+ *  as a microphone take is, but no calibration applies to it. */
+export const ADAPTER_SOURCE = "vail-adapter";
+
+/** A take recorded here as it was sent, from the microphone or the adapter,
+ *  not opened from a file. */
+export function isLiveSource(source: string): boolean {
+  return source === MIC_SOURCE || source === ADAPTER_SOURCE;
+}
+
 export const GRADED_KINDS = [
   "dit",
   "dah",

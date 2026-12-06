@@ -142,6 +142,7 @@ export function Landing(props: LandingProps): React.ReactElement {
      starts a take: no record key, and no button that calls `start`. */
   const rec = useRecorder({
     deviceId: props.deviceId,
+    adapter: true,
     onClip: NO_CLIP,
     onError: props.onError,
   });

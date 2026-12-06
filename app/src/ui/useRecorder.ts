@@ -20,16 +20,23 @@ import {
   type InputDevice,
   type Recorder,
 } from "@/capture/mic";
+import { startKeyedRecording } from "@/capture/keyed";
 import { micLog } from "@/micdebug";
-import type { AudioClip } from "@/types";
+import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
+import { useAdapter } from "./useAdapter";
 import { noteMicOpened, noteMicRefused, useMicAccess } from "./useMicAccess";
 import { drawerOpen } from "./Drawer";
 
 export interface UseRecorderOptions {
   deviceId: string | undefined;
-  /** A finished recording, at the level it was captured. `busy` holds until
-   *  a returned promise settles. */
-  onClip(clip: AudioClip): void | Promise<void>;
+  /** A finished recording, at the level it was captured, and where it came
+   *  from: MIC_SOURCE or ADAPTER_SOURCE. `busy` holds until a returned
+   *  promise settles. */
+  onClip(clip: AudioClip, source: string): void | Promise<void>;
+  /** Record from the Vail adapter while it is connected, in place of the
+   *  microphone. For a page that grades your sending. Off for a page that
+   *  listens to the air or measures the microphone. */
+  adapter?: boolean | undefined;
   onError(message: string): void;
   /** Called just before the device is opened.
    *
@@ -102,6 +109,8 @@ export interface RecorderHandle {
   blocked: boolean;
   /** Non-null while capturing. */
   recorder: Recorder | null;
+  /** The take under way, or the next one, records from the Vail adapter. */
+  keyed: boolean;
   elapsed: number;
   level: number;
   /** True while a finished recording is being analyzed. */
@@ -159,7 +168,12 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     onRestartKey,
     enterStarts = false,
     startKey = false,
+    adapter = false,
   } = options;
+  const vail = useAdapter();
+  const keyedNext = adapter && vail.status === "connected";
+  /** Where the take under way records from, fixed when it starts. */
+  const [keyedNow, setKeyedNow] = useState(false);
   const [devices, setDevices] = useState<InputDevice[]>([]);
   /** The device list came back with nothing in it worth picking between. */
   const [unnamed, setUnnamed] = useState(false);
@@ -225,7 +239,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
    * explained by the banner at the top of the app. Neither is a prompt worth
    * offering. */
   const access = useMicAccess();
-  const blocked = access === "denied" || (access !== "granted" && refused);
+  const blocked = !keyedNext && (access === "denied" || (access !== "granted" && refused));
   /* A count cannot be read off a list that has been anonymized.
      
      This briefly skipped the asking step when the browser reported exactly one
@@ -247,7 +261,8 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
      nothing to pick once it is granted. That is a wasted tap and not a bug:
      the step now clears itself the moment the grant lands, which is the thing
      that was actually broken, and it reads the same on every platform. */
-  const needAccess = blocked
+  /* The adapter needs no microphone, so nothing to ask and nothing barred. */
+  const needAccess = blocked || keyedNext
     ? false
     : access === "granted"
       ? false
@@ -274,16 +289,24 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     setLevel(0);
     onStart?.();
     try {
-      const rec = await startRecording({
+      const recordOptions = {
         deviceId,
         maxSeconds,
         keepSeconds,
-        onLevel: (peak, seconds) => {
+        onLevel: (peak: number, seconds: number) => {
           setLevel(peak);
           setElapsed(seconds);
         },
         onLimit: () => void finishRef.current(),
-      });
+      };
+      if (keyedNext) {
+        const rec = await startKeyedRecording(recordOptions);
+        setKeyedNow(true);
+        setRecorder(rec);
+        return;
+      }
+      const rec = await startRecording(recordOptions);
+      setKeyedNow(false);
       setRecorder(rec);
       /* A device opened, which is the browser having said yes — the one
          answer every browser gives, including the ones that will not answer
@@ -302,7 +325,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       }
       onError(micError(e));
     }
-  }, [deviceId, maxSeconds, keepSeconds, onError, onStart, refreshDevices]);
+  }, [deviceId, maxSeconds, keepSeconds, keyedNext, onError, onStart, refreshDevices]);
 
   const grantAccess = useCallback(async () => {
     try {
@@ -348,11 +371,11 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
         onError("That recording came back empty — check the input device and try again.");
         return;
       }
-      await onClip(clip);
+      await onClip(clip, keyedNow ? ADAPTER_SOURCE : MIC_SOURCE);
     } finally {
       setBusy(false);
     }
-  }, [onClip, onError, recorder]);
+  }, [onClip, onError, recorder, keyedNow]);
 
   finishRef.current = finish;
 
@@ -402,7 +425,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
          only one of them obeys is not a rule. Blocked, there is nothing
          for either to do; unasked, both ask rather than recording from a
          device that has not been chosen yet. */
-      if (blocked || !probed) return;
+      if (blocked || (!probed && !keyedNext)) return;
       ev.preventDefault();
       if (needAccess) void grantAccess();
       else if (onStartKey) onStartKey();
@@ -430,11 +453,12 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
 
   return {
     devices,
-    probing: !probed,
+    probing: !probed && !keyedNext,
     needAccess,
     blocked,
     grantAccess,
     recorder,
+    keyed: recorder ? keyedNow : keyedNext,
     elapsed,
     level,
     busy,
