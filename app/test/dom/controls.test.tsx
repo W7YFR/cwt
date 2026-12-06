@@ -17,6 +17,7 @@ import {
   SettingsForm,
   SpeedSliders,
   ToleranceSlider,
+  paddleLabel,
   useKeyStyle,
   ViewControls,
 } from "@/ui/Controls";
@@ -779,22 +780,54 @@ describe("Paddle: what the stations send with", () => {
     return (
       <>
         <KeyStyleGroup ks={ks} />
-        <output data-testid="style-out">{ks.keys === null ? "default" : ks.keys.join(",")}</output>
+        <output data-testid="style-out">{ks.keys === null ? "mixed" : ks.keys.join(",")}</output>
+        <output data-testid="style-chip">{paddleLabel(ks)}</output>
       </>
     );
   }
   const box = (key: string) => document.getElementById(`style-key-${key}`) as HTMLInputElement;
   const keys = () => screen.getByTestId("style-out").textContent;
+  const choices = () => screen.getByTestId("key-style").querySelectorAll("button");
   const pressed = () => screen.getByTestId("key-style").querySelector("[aria-pressed=true]");
+  // Keyer, Mixed, Custom.
+  const [KEYER, MIXED, CUSTOM] = [0, 1, 2];
 
-  it("is Default at first, with the keys barred until Only these", async () => {
+  it("is Keyer at first: every station on a keyer, with the keys barred until Custom", () => {
+    localStorage.clear();
+    render(<PaddleHarness />);
+    expect(keys()).toBe("keyer");
+    expect(pressed()).toBe(choices()[KEYER]);
+    expect(screen.getByTestId("style-chip").textContent).toBe(paddleLabel({ keys: ["keyer"] }));
+    expect([box("keyer").disabled, box("bug").disabled, box("straight").disabled]).toEqual([true, true, true]);
+  });
+
+  it("gives the mix at Mixed, and keeps it", async () => {
     localStorage.clear();
     const user = userEvent.setup();
     render(<PaddleHarness />);
-    expect(keys()).toBe("default");
-    expect(pressed()).toBe(screen.getByTestId("key-style").querySelectorAll("button")[0]);
-    expect([box("keyer").disabled, box("bug").disabled]).toEqual([true, true]);
-    await user.click(screen.getByTestId("key-style").querySelectorAll("button")[1]!);
+    await user.click(choices()[MIXED]!);
+    expect(keys()).toBe("mixed");
+    expect(box("bug").disabled).toBe(true);
+    expect(loadPrefs()).toMatchObject({ keyStyle: "mixed" });
+    await user.click(choices()[KEYER]!);
+    expect(keys()).toBe("keyer");
+    expect(loadPrefs()).toMatchObject({ keyStyle: "keyer" });
+  });
+
+  it("reads a Default stored before Keyer as Keyer", () => {
+    localStorage.clear();
+    localStorage.setItem("cwt:prefs", JSON.stringify({ keyStyle: "default", styleKeys: ["bug"] }));
+    render(<PaddleHarness />);
+    expect(keys()).toBe("keyer");
+    expect(pressed()).toBe(choices()[KEYER]);
+    expect(loadPrefs().keyStyle).toBeUndefined();
+  });
+
+  it("sets the keys at Custom", async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    render(<PaddleHarness />);
+    await user.click(choices()[CUSTOM]!);
     expect(keys()).toBe("keyer");
     expect(box("bug").disabled).toBe(false);
     // The last key checked cannot be cleared.
@@ -806,14 +839,14 @@ describe("Paddle: what the stations send with", () => {
     expect(loadPrefs()).toMatchObject({ keyStyle: "only", styleKeys: ["bug"] });
   });
 
-  it("keeps the keys checked while Default, and brings them back", async () => {
+  it("keeps the keys checked while not Custom, and brings them back", async () => {
     localStorage.clear();
-    savePrefs({ ...loadPrefs(), keyStyle: "default", styleKeys: ["bug"] });
+    savePrefs({ ...loadPrefs(), keyStyle: "mixed", styleKeys: ["bug"] });
     const user = userEvent.setup();
     render(<PaddleHarness />);
-    expect(keys()).toBe("default");
+    expect(keys()).toBe("mixed");
     expect(box("bug").checked).toBe(true);
-    await user.click(screen.getByTestId("key-style").querySelectorAll("button")[1]!);
+    await user.click(choices()[CUSTOM]!);
     expect(keys()).toBe("bug");
   });
 
@@ -822,7 +855,7 @@ describe("Paddle: what the stations send with", () => {
     const user = userEvent.setup();
     render(<PaddleHarness />);
     expect(box("straight").disabled).toBe(true);
-    await user.click(screen.getByTestId("key-style").querySelectorAll("button")[1]!);
+    await user.click(choices()[CUSTOM]!);
     await user.click(box("straight"));
     expect(keys()).toBe("keyer,straight");
     await user.click(box("bug"));

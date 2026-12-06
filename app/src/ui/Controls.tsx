@@ -22,7 +22,7 @@ import { TIMES_MAX, TIMES_MIN } from "@/timing";
 import { NOISE_MAX_DB, NOISE_OFF_DB, NOISE_STEP_DB, noiseOn, QRN_LEVELS, QSB_MAX_DB, QSB_STEP_DB } from "@/audio/qsb";
 import type { AgcMode } from "@/audio/agc";
 import { QRM_MAX_DB, QRM_OFF_DB, QRM_STEP_DB, qrmOn } from "@/copy/band";
-import { loadPrefs, loadUser, savePrefs } from "@/io/storage";
+import { loadPrefs, loadUser, savePrefs, type KeyStyle } from "@/io/storage";
 import { STRAIGHT_MOST_WPM, type Fist, type KeyKind } from "@/timing/fist";
 import type { PreviewMode } from "./usePreview";
 import { DEFAULT_PITCH, PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_STEP_HZ, type PitchRange } from "@/qso/station";
@@ -1440,37 +1440,41 @@ export function ModelMark({ writing }: { writing?: keyof typeof WRITING }): Reac
   );
 }
 
-/** What Paddle's chip shows: Default, Any with every key checked, or the
- *  keys it sets. */
+/** What Paddle's chip shows: Keyer, Mixed, Any with every key checked, or
+ *  the keys it sets. */
 export function paddleLabel(ks: { keys: readonly KeyKind[] | null }): string {
-  if (ks.keys === null) return "Default";
+  if (ks.keys === null) return "Mixed";
   return KEY_OPTIONS.every((k) => ks.keys!.includes(k.key)) ? "Any" : keysLabel(ks.keys);
 }
 
 const ONE_KEY = "One must stay checked. Check another first.";
 
-/** What the stations send with: Default as on the air, or only the ones
- *  you check. */
-const KEY_STYLES: ReadonlyArray<{ value: "default" | "only"; label: string; note: string }> = [
-  { value: "default", label: "Default", note: "Mostly a keyer, now and then a bug or a straight key, as on the air." },
-  { value: "only", label: "Only these", note: "Each station uses one of the ones you check." },
+/** The keys at Keyer: a keyer alone. */
+const KEYER_ONLY: readonly KeyKind[] = ["keyer"];
+
+/** What the stations send with: a keyer, a mix as on the air, or only the
+ *  ones you check. */
+const KEY_STYLES: ReadonlyArray<{ value: KeyStyle; label: string; note: string }> = [
+  { value: "keyer", label: "Keyer", note: "Every station sends with a keyer." },
+  { value: "mixed", label: "Mixed", note: "Mostly a keyer, now and then a bug or a straight key, as on the air." },
+  { value: "only", label: "Custom", note: "Each station uses one of the keys you check." },
 ];
 
 /** Paddle, kept as a preference the Copy and QSO pages share. `keys` is the
- *  keys every station sends with, or null for Default. */
+ *  keys every station sends with, or null for Mixed. */
 export function useKeyStyle(): {
-  style: "default" | "only";
+  style: KeyStyle;
   checked: readonly KeyKind[];
   keys: readonly KeyKind[] | null;
-  setStyle(style: "default" | "only"): void;
+  setStyle(style: KeyStyle): void;
   setChecked(keys: KeyKind[]): void;
 } {
-  const [style, setStyleRaw] = useState(() => loadPrefs().keyStyle ?? "default");
+  const [style, setStyleRaw] = useState(() => loadPrefs().keyStyle ?? "keyer");
   const [checked, setCheckedRaw] = useState<readonly KeyKind[]>(() => loadPrefs().styleKeys ?? ["keyer"]);
   return {
     style,
     checked,
-    keys: style === "only" ? checked : null,
+    keys: style === "only" ? checked : style === "mixed" ? null : KEYER_ONLY,
     setStyle: (next) => {
       setStyleRaw(next);
       savePrefs({ ...loadPrefs(), keyStyle: next });
@@ -1493,12 +1497,12 @@ export function KeyStyleGroup({ ks }: { ks: ReturnType<typeof useKeyStyle> }): R
         help={KEY_STYLE_HELP}
         value={ks.style}
         options={KEY_STYLES}
-        onChange={(v) => ks.setStyle(v as "default" | "only")}
+        onChange={(v) => ks.setStyle(v as KeyStyle)}
       />
       <KeyChecks
         idPrefix="style-"
         keys={ks.checked}
-        barred={ks.style === "only" ? null : "Pick *Only these* to choose."}
+        barred={ks.style === "only" ? null : "Pick *Custom* to choose."}
         onChange={ks.setChecked}
       />
     </>

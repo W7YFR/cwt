@@ -151,8 +151,8 @@ export const BAND_ON_HELP =
   "their settings for when you turn them on again.";
 
 export const KEY_STYLE_HELP =
-  "What the stations send with. *Default*: mostly a keyer, now and then a bug, as on the air. " +
-  "*Only these*: each station uses one of the ones you check. Friends use their own.";
+  "What the stations send with. *Keyer*: every station sends with a keyer. *Mixed*: mostly a keyer, now and " +
+  "then a bug or a straight key, as on the air. *Custom*: each station uses one of the keys you check. Friends use their own.";
 export const AGC_HELP =
   "How the receiver keeps what you hear at one level, as a radio's AGC does. Under a strong " +
   "signal the band goes quiet, and it comes back up between characters and words: fast at " +

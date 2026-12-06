@@ -24,6 +24,10 @@ import "@/ui/base.css";
 /** How much faster than real time the stand-in player runs. */
 const SPEED = 8;
 
+/* Every station in a plain CQ is on a bug as on the air, so the key on each
+   line shows what Paddle let through. */
+vi.mock("@/qso/station", async (real) => ({ ...(await real<typeof import("@/qso/station")>()), STANDARD_KEYS: { bug: 1 } }));
+
 vi.mock("@/audio/player", async (real) => {
   const actual = await real<typeof import("@/audio/player")>();
   /** How long a WAV file made by encodeWavBuffer plays, in seconds. */
@@ -628,6 +632,23 @@ describe("a generated QSO", () => {
     await makeUp({ copyKind: "sst", copyRunQsos: 1, copyGap: "1", copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40, keyStyle: "only", styleKeys: ["straight"] });
     await playTo(2);
     expect(keyOf()).toEqual(["straight", "straight"]);
+  });
+
+  describe("Paddle", () => {
+    const keyOf = () => lines().map((l) => l.querySelector('[data-testid="copy-line-wpm"] [data-key]')?.getAttribute("data-key") ?? null);
+    const cq: Prefs = { copyKind: "cq", copyGap: "1", copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40 };
+
+    it("sends every line on a keyer by default", async () => {
+      await makeUp(cq);
+      await playTo(2);
+      expect(keyOf()).toEqual([null, null]);
+    });
+
+    it("lets a bug through at Mixed", async () => {
+      await makeUp({ ...cq, keyStyle: "mixed" });
+      await playTo(2);
+      expect(keyOf()).toContain("bug");
+    });
   });
 
   it("is sent again at a new speed, with your copy and the attempt kept", async () => {
