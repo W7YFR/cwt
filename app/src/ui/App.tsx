@@ -32,7 +32,6 @@ import { CalibrationSettings, DrillSettings, FriendSettings, UserSettings } from
 import { SettingsDrawer, SettingsProvider, useSettings } from "./SettingsDrawer";
 import { MicrophoneSection, SettingsForm } from "./Controls";
 import { useInputs } from "./useInputs";
-import { VailAdapterSection } from "./VailAdapter";
 import { useAdapter } from "./useAdapter";
 import { restoreAdapter } from "@/capture/adapter";
 import { UnsetNotesText, type UnsetNotes } from "./SlotMenu";
@@ -362,7 +361,7 @@ function AppBody(): React.ReactElement {
           setErrorKind("no-keying");
           setError(
             source === ADAPTER_SOURCE
-              ? `${e.message} Check that the Vail adapter is still connected in Settings, under Microphone.`
+              ? `${e.message} Check that the Vail adapter is still connected in Settings, under Input.`
               : `${e.message} Check that the tone is reaching the input you picked, ` +
                   "and that your microphone can hear it.",
           );
@@ -464,6 +463,22 @@ function AppBody(): React.ReactElement {
           {/* One span, or the banner's flex gap opens after the name. */}
           <span>
             <AppName /> is open in another tab. Close that tab to continue.
+          </span>
+        </p>
+      )}
+
+      {/* The adapter sends raw paddles, so there is no keying to record. Said
+          on the page, not only in Settings, or a take is silent for no reason
+          anyone can see. */}
+      {adapter.status === "connected" && adapter.passthrough && page !== "live" && (
+        <p className="banner info" role="status" data-testid="vail-passthrough-banner">
+          {/* One span, or the banner's flex gap opens around the link. */}
+          <span>
+            The Vail adapter is set to passthrough, so your keying can&rsquo;t be read. Pick a{" "}
+            <button className="link" onClick={() => settings.show("microphone")}>
+              keyer
+            </button>{" "}
+            under Input.
           </span>
         </p>
       )}
@@ -651,9 +666,6 @@ function AppBody(): React.ReactElement {
                 />
                 </SettingsForm>
               )}
-              <SettingsForm>
-                <VailAdapterSection />
-              </SettingsForm>
               <CalibrationSettings profileId={profileId} onProfilesChanged={profilesChanged} />
             </>
           ) : null

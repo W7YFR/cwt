@@ -122,6 +122,7 @@ const SEND_GUIDE = (
     <p>Send a message and see how you sent it. Each run is drawn against the target: every dit, dah and gap.</p>
     <ul>
       <li>Set the message, then press Record and key it. Stop and review when you finish.</li>
+      <li>Key into your microphone, or connect a Vail adapter in Settings, under Input.</li>
       <li>Click a character to hear it, or a gap to hear what it separates.</li>
       <li>Click a run&rsquo;s name to pick it up; its play button plays it.</li>
       <li>Click the ruler to seek. Drag it to pick a range to play.</li>
@@ -942,7 +943,7 @@ export function ReviewScreen({
           },
           {
             id: "microphone",
-            label: "Microphone",
+            label: "Input",
             content: (
               <MicrophoneSection
                 audio={{

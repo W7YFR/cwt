@@ -1,23 +1,22 @@
-/* The Vail adapter's settings, under Microphone. Connect and Disconnect,
- * then the adapter's own settings while it is connected. See
- * capture/adapter.ts. */
+/* The Vail adapter's settings, in the Input panel under the microphone's.
+ * Connect and Disconnect, then the adapter's own settings while it is
+ * connected. See capture/adapter.ts. */
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appWpm, connectAdapter, disconnectAdapter, setAdapterSettings, type AdapterState } from "@/capture/adapter";
 import { KEYERS, PITCH_NOTES, SWAPS, keyedWpm, noteHz } from "@/capture/vail";
 import { onSpeedSaved } from "@/io/storage";
-import { ActionGroup, Check, Section, SelectGroup } from "./Controls";
+import { ActionGroup, Check, SelectGroup, useTip } from "./Controls";
+import { IconAdapter, IconComputer } from "./Icons";
 import { useAdapter } from "./useAdapter";
 import { useSettings } from "./SettingsDrawer";
 
 const ABOUT =
-  "Connect a Vail adapter to record your keying from the adapter, with no microphone. " +
-  "While the adapter is connected, the Send and QSO pages record from it. " +
-  "The Live page still listens through the microphone.";
+  "Connect a Vail adapter to record your keying from the adapter. " +
+  "While the adapter is connected, the Send and QSO pages record from it.";
 const NO_MIDI = "This browser can't connect to MIDI devices. Use Chrome or Edge.";
-const DISCONNECT_HELP =
-  "Disconnect puts the adapter back in keyboard mode. Apps such as VBand then work with the adapter again.";
+const DISCONNECT_HELP = "Disconnecting puts the adapter back in keyboard mode.";
 /** The choice that sends nothing, so the adapter keeps its own setting. */
 const AS_IS = { value: "", label: "As the adapter has it" };
 const KEYER_HELP =
@@ -28,30 +27,36 @@ const KEYER_HELP =
 const SWAP_HELP = "Swaps the dit and dah paddles.";
 const PITCH_HELP =
   "The pitch of the adapter's buzzer. The adapter plays the notes of a musical scale, so only these pitches are possible.";
-const BUZZER_HELP = "The adapter beeps as you key. Turn this off to hear only this computer.";
+const BUZZER_HELP =
+  "The adapter beeps as you key. Turn this off to hear only this computer. " +
+  "Turning the beep off or on needs adapter firmware 5.2 or later. " +
+  "On older firmware, hold the dit paddle for 5 seconds to turn the beep off. The beep comes back when you unplug the adapter.";
 const COMPUTER_TONE_HELP =
   "This computer beeps as you key, at the sidetone pitch. This computer's beep comes a little later than the adapter's.";
 
 /** Where the sidetone plays, as the first connect asks it. */
 type ToneChoice = "adapter" | "computer" | "both";
-const TONE_CHOICES: ReadonlyArray<{ value: ToneChoice; label: string; note: string }> = [
-  { value: "adapter", label: "The adapter", note: "The adapter's buzzer beeps as you key. The buzzer has no delay." },
+const TONE_CHOICES: ReadonlyArray<{ value: ToneChoice; label: string; icon: React.ReactNode }> = [
+  { value: "adapter", label: "On the adapter", icon: <IconAdapter /> },
+  { value: "computer", label: "On the computer", icon: <IconComputer /> },
   {
-    value: "computer",
-    label: "This computer",
-    note: "This computer beeps through your speakers or headphones. The beep comes a little later than the adapter's.",
+    value: "both",
+    label: "Both",
+    icon: (
+      <>
+        <IconAdapter />
+        <IconComputer />
+      </>
+    ),
   },
-  { value: "both", label: "Both", note: "The adapter's buzzer and this computer both beep as you key." },
 ];
 
-/** Ask where the sidetone plays. Over the Settings drawer. */
+/** Ask where the sidetone plays. Over the Settings drawer. A click picks. */
 function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void; onCancel(): void }): React.ReactElement {
-  const [chosen, setChosen] = useState<ToneChoice>("adapter");
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     box.current?.focus();
   }, []);
-  const note = TONE_CHOICES.find((c) => c.value === chosen)!.note;
   return createPortal(
     <div
       className="sheet overdrawer"
@@ -73,26 +78,38 @@ function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void
         }}
       >
         <h2 id="vail-tone-title">Where should your sidetone play?</h2>
-        <p>The sidetone is the beep you hear as you key.</p>
-        <div className="pick">
-          <div className="modeswitch" role="group" aria-label="Sidetone" data-testid="vail-tone-pick">
-            {TONE_CHOICES.map((c) => (
-              <button key={c.value} type="button" data-value={c.value} aria-pressed={chosen === c.value} onClick={() => setChosen(c.value)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p>{note}</p>
-        <p>You can change this later in Settings, under Microphone.</p>
-        <div className="confirm">
-          <button type="button" className="primary" data-testid="vail-tone-save" onClick={() => onChoose(chosen)}>
-            Save
-          </button>
+        <div className="tonepick" data-testid="vail-tone-pick">
+          {TONE_CHOICES.map((c) => (
+            <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
+              <span className="toneicons">{c.icon}</span>
+              {c.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Connected, with the device's name in its tip. */
+function ConnectedBadge({ port }: { port: string }): React.ReactElement {
+  const t = useTip<HTMLSpanElement>(`Connected to ${port}.`);
+  return (
+    <>
+      <span
+        ref={t.anchor}
+        className="calchip ok"
+        data-testid="vail-badge"
+        tabIndex={0}
+        aria-describedby={t.id}
+        {...t.on}
+      >
+        <span className="dot" aria-hidden="true" />
+        Connected
+      </span>
+      {t.box}
+    </>
   );
 }
 
@@ -130,7 +147,8 @@ function speedText(wpm: number): string {
   return `The adapter keys at ${keyed.toFixed(1)} WPM. That is as close as the adapter gets to your speed of ${wpm} WPM. Your sending is graded at ${keyed.toFixed(1)} WPM.`;
 }
 
-export function VailAdapterSection(): React.ReactElement {
+/** The adapter's rows, for the inside of the Input panel. */
+export function VailAdapterGroups(): React.ReactElement {
   const s = useAdapter();
   const wpm = useSpeed();
   // A take records from the adapter: connecting or letting go now would
@@ -146,11 +164,15 @@ export function VailAdapterSection(): React.ReactElement {
   }, [s.status]);
   const askTone = s.status === "connected" && !v.toneChosen && !toneLater;
 
+  /* A line under the microphone's settings, then the adapter's. */
+  const divider = <div className="paneldivider" role="separator" />;
+
   if (s.status !== "connected") {
     return (
-      <Section name="vail" title="Vail adapter">
-        <div className="panelgroups" inert={locked} data-locked={locked}>
-          <ActionGroup help={s.supported ? ABOUT : `${ABOUT} ${NO_MIDI}`}>
+      <>
+        {divider}
+        <div className="panelpart" inert={locked} data-locked={locked}>
+          <ActionGroup label="Vail adapter" help={s.supported ? ABOUT : `${ABOUT} ${NO_MIDI}`}>
             <button
               type="button"
               data-testid="vail-connect"
@@ -168,23 +190,21 @@ export function VailAdapterSection(): React.ReactElement {
             </div>
           )}
         </div>
-      </Section>
+      </>
     );
   }
 
   return (
-    <Section name="vail" title="Vail adapter">
-      <div className="panelgroups" data-testid="vail-connected">
-        <div className="group" inert={locked} data-locked={locked}>
-          <div className="actionrow">
-            <button type="button" data-testid="vail-disconnect" onClick={disconnectAdapter}>
-              Disconnect
-            </button>
-          </div>
-          <p className="note">
-            Connected to {s.port}. {DISCONNECT_HELP}
-          </p>
-        </div>
+    <>
+      {divider}
+      {/* Barred while a take records: the adapter is its input. */}
+      <div className="panelpart" data-testid="vail-connected" inert={locked} data-locked={locked}>
+        <ActionGroup label="Vail adapter" help={DISCONNECT_HELP}>
+          <ConnectedBadge port={s.port ?? "the Vail adapter"} />
+          <button type="button" data-testid="vail-disconnect" onClick={disconnectAdapter}>
+            Disconnect
+          </button>
+        </ActionGroup>
         {s.passthrough && (
           <div className="group">
             <p className="note" data-testid="vail-passthrough">
@@ -244,6 +264,6 @@ export function VailAdapterSection(): React.ReactElement {
           }
         />
       )}
-    </Section>
+    </>
   );
 }

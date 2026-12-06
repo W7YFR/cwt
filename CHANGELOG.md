@@ -9,8 +9,15 @@ nothing to the site. The next release carries them.
 
 ### Added
 
-- A Vail adapter can connect over MIDI, in Settings under **Microphone**. While it is connected, the Send and QSO pages record your keying from the adapter, with no microphone. **Disconnect** puts the adapter back in keyboard mode.
-- The adapter keys at your character speed. Settings also sets its **Keyer**, **Paddle swap** and **Sidetone pitch**. The first connect asks whether the sidetone plays on the adapter, on this computer or on both.
+- A Vail adapter can connect over MIDI, in Settings under **Input**. While it is connected, the Send and QSO pages record your keying from the adapter.
+- **Disconnect** puts the adapter back in keyboard mode.
+- The adapter keys at your character speed, and your sending is graded at the speed the adapter keys.
+- Settings sets the adapter's **Keyer**, **Paddle swap** and **Sidetone pitch**. The first connect asks whether the sidetone plays on the adapter, on the computer or on both.
+- A banner says when the adapter's keyer is set to passthrough, which the app can't read.
+
+### Changed
+
+- The **Microphone** tab in Settings is now **Input**.
 
 ### Development
 

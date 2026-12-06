@@ -2,7 +2,7 @@
  *
  * The drawer has the same tabs in the same order everywhere. First come the
  * page's own tabs (the page, Typing, Sound, Speed), then the tabs that
- * belong to the whole app (Microphone, You, Drills). A page fills its tabs
+ * belong to the whole app (Input, You, Drills). A page fills its tabs
  * from its own state through a portal, so nothing a page sets moves out of
  * the page. The app fills the rest.
  */
@@ -23,7 +23,7 @@ const ORDER: readonly SettingsTab[] = ["page", "copy", "sound", "speed", "microp
 /** The app's own tabs, on every screen. */
 const EVERY_PAGE = "The same on every page.";
 const APP_TABS: readonly PageTab[] = [
-  { id: "microphone", label: "Microphone", scope: EVERY_PAGE },
+  { id: "microphone", label: "Input", scope: EVERY_PAGE },
   { id: "you", label: "You", scope: EVERY_PAGE },
   { id: "friends", label: "Friends", scope: EVERY_PAGE },
   { id: "drills", label: "Drills", scope: EVERY_PAGE },
@@ -145,7 +145,7 @@ export function SettingsButton(): React.ReactElement {
 }
 
 /** The microphone in use and whether it is calibrated, in the header of a
- *  page that records. Opens Settings at Microphone. */
+ *  page that records. Opens Settings at Input. */
 export function MicChip({
   devices,
   deviceId,

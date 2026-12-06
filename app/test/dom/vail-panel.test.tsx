@@ -11,7 +11,7 @@ import { installMockVail, type MockVail } from "@/capture/mockVail";
 let vail: MockVail = installMockVail();
 
 const { adapterState, disconnectAdapter } = await import("@/capture/adapter");
-const { VailAdapterSection } = await import("@/ui/VailAdapter");
+const { VailAdapterGroups } = await import("@/ui/VailAdapter");
 const { SettingsForm } = await import("@/ui/Controls");
 const { MicChip } = await import("@/ui/SettingsDrawer");
 const { loadPrefs, saveSpeed } = await import("@/io/storage");
@@ -19,7 +19,7 @@ const { loadPrefs, saveSpeed } = await import("@/io/storage");
 function panel() {
   return render(
     <SettingsForm>
-      <VailAdapterSection />
+      <VailAdapterGroups />
     </SettingsForm>,
   );
 }
@@ -46,6 +46,7 @@ describe("connecting", () => {
     await connect();
     expect(adapterState().status).toBe("connected");
     expect(vail.keyboard).toBe(false);
+    expect(screen.getByTestId("vail-badge")).toBeTruthy();
   });
 
   it("says so when no adapter answers", async () => {
@@ -59,7 +60,7 @@ describe("connecting", () => {
   it("disconnects, and the adapter is back in keyboard mode", async () => {
     panel();
     await connect();
-    fireEvent.click(screen.getByTestId("vail-tone-save"));
+    fireEvent.click(screen.getByTestId("vail-tone-pick").querySelector("[data-value=adapter]")!);
     fireEvent.click(screen.getByTestId("vail-disconnect"));
     expect(vail.keyboard).toBe(true);
     expect(screen.getByTestId("vail-connect")).toBeTruthy();
@@ -72,7 +73,6 @@ describe("where the sidetone plays", () => {
     await connect();
     expect(screen.getByTestId("vail-tone-dialog")).toBeTruthy();
     fireEvent.click(screen.getByTestId("vail-tone-pick").querySelector("[data-value=computer]")!);
-    fireEvent.click(screen.getByTestId("vail-tone-save"));
     expect(screen.queryByTestId("vail-tone-dialog")).toBeNull();
     expect(loadPrefs().vail).toMatchObject({ buzzer: false, computerTone: true, toneChosen: true });
     expect(vail.sent).toContainEqual([0xb0, 0x05, 0x00]);
@@ -83,7 +83,7 @@ describe("where the sidetone plays", () => {
   it("is not asked again once chosen", async () => {
     panel();
     await connect();
-    fireEvent.click(screen.getByTestId("vail-tone-save"));
+    fireEvent.click(screen.getByTestId("vail-tone-pick").querySelector("[data-value=adapter]")!);
     fireEvent.click(screen.getByTestId("vail-disconnect"));
     await connect();
     expect(screen.queryByTestId("vail-tone-dialog")).toBeNull();
@@ -106,7 +106,7 @@ describe("the adapter's settings", () => {
   beforeEach(async () => {
     panel();
     await connect();
-    fireEvent.click(screen.getByTestId("vail-tone-save"));
+    fireEvent.click(screen.getByTestId("vail-tone-pick").querySelector("[data-value=adapter]")!);
   });
 
   it("sends each one as it changes", () => {
@@ -131,7 +131,10 @@ describe("the adapter's settings", () => {
   });
 
   it("says so when the adapter's keyer is passthrough, until a keyer is chosen", () => {
-    act(() => vail.paddle(true));
+    act(() => {
+      vail.paddle("dit", true);
+      vail.paddle("dah", true);
+    });
     expect(screen.getByTestId("vail-passthrough")).toBeTruthy();
     fireEvent.change(document.getElementById("vail-keyer")!, { target: { value: "8" } });
     expect(screen.queryByTestId("vail-passthrough")).toBeNull();

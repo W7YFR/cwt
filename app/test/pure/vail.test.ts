@@ -24,12 +24,14 @@ describe("the adapter's messages", () => {
     expect(speedValue(1000)).toBe(1);
   });
 
-  it("reads the key, the paddles and the mode", () => {
-    expect(readMessage([0x90, 0, 0x7f])).toEqual({ kind: "key", down: true });
-    expect(readMessage([0x80, 0, 0])).toEqual({ kind: "key", down: false });
-    expect(readMessage([0x90, 0, 0])).toEqual({ kind: "key", down: false });
-    expect(readMessage([0x90, 1, 0x7f])).toEqual({ kind: "paddle", down: true });
-    expect(readMessage([0x90, 2, 0x7f])).toEqual({ kind: "paddle", down: true });
+  it("reads the key on any of its notes, and the mode", () => {
+    expect(readMessage([0x90, 0, 0x7f])).toEqual({ kind: "key", note: 0, down: true });
+    expect(readMessage([0x80, 0, 0])).toEqual({ kind: "key", note: 0, down: false });
+    expect(readMessage([0x90, 0, 0])).toEqual({ kind: "key", note: 0, down: false });
+    // A keyer's dit and dah, as the firmware sends them.
+    expect(readMessage([0x90, 1, 0x7f])).toEqual({ kind: "key", note: 1, down: true });
+    expect(readMessage([0x80, 2, 0])).toEqual({ kind: "key", note: 2, down: false });
+    expect(readMessage([0x90, 60, 0x7f]).kind).toBe("other");
     expect(readMessage([0xb0, 0, 0])).toEqual({ kind: "mode", keyboard: false });
     expect(readMessage([0xb0, 0, 0x7f])).toEqual({ kind: "mode", keyboard: true });
     expect(readMessage([0xb0, 1, 50]).kind).toBe("other");

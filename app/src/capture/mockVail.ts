@@ -10,7 +10,7 @@
 
 import { keyingPlan } from "@/audio/synth";
 import { targetTiming } from "@/timing/model";
-import { DIT_NOTE, KEY_NOTE } from "./vail";
+import { DAH_NOTE, DIT_NOTE, KEY_NOTE } from "./vail";
 
 type Listener = (ev: { data: Uint8Array; timeStamp: number }) => void;
 
@@ -23,12 +23,13 @@ export interface MockVail {
   readonly ditMs: number;
   /** The keyer a program change set. */
   readonly keyer: number;
-  /** Key `text` at the speed the app set. Resolves when it is sent. */
+  /** Key `text` at the speed the app set, as the adapter's keyer does.
+   *  Resolves when it is sent. */
   key(text: string): Promise<void>;
-  /** The key down or up now. */
-  press(down: boolean): void;
-  /** The dit paddle down or up now, as the adapter sends it in passthrough. */
-  paddle(down: boolean): void;
+  /** The key down or up now, stamped `timeStamp` (default: now). */
+  press(down: boolean, timeStamp?: number): void;
+  /** A paddle down or up now, as the adapter sends it in passthrough. */
+  paddle(which: "dit" | "dah", down: boolean): void;
   /** Unplug the adapter, or plug it in again. */
   unplug(): void;
   plug(): void;
@@ -120,13 +121,15 @@ export function installMockVail(options: { answers?: boolean } = {}): MockVail {
         if (on) {
           const down = start + at * 1000;
           const up = start + (at + sec) * 1000;
+          // As the adapter's keyer sends them: a dit on note 1, a dah on 2.
+          const note = sec < 2 * timing.unitSec ? DIT_NOTE : DAH_NOTE;
           timers.push(
             new Promise((resolve) => setTimeout(() => {
-              emit([0x90, KEY_NOTE, 0x7f], down);
+              emit([0x90, note, 0x7f], down);
               resolve();
             }, down - performance.now())),
             new Promise((resolve) => setTimeout(() => {
-              emit([0x80, KEY_NOTE, 0], up);
+              emit([0x80, note, 0], up);
               resolve();
             }, up - performance.now())),
           );
@@ -135,11 +138,12 @@ export function installMockVail(options: { answers?: boolean } = {}): MockVail {
       }
       return Promise.all(timers).then(() => undefined);
     },
-    press(down) {
-      emit(down ? [0x90, KEY_NOTE, 0x7f] : [0x80, KEY_NOTE, 0]);
+    press(down, timeStamp) {
+      emit(down ? [0x90, KEY_NOTE, 0x7f] : [0x80, KEY_NOTE, 0], timeStamp);
     },
-    paddle(down) {
-      emit(down ? [0x90, DIT_NOTE, 0x7f] : [0x80, DIT_NOTE, 0]);
+    paddle(which, down) {
+      const note = which === "dit" ? DIT_NOTE : DAH_NOTE;
+      emit(down ? [0x90, note, 0x7f] : [0x80, note, 0]);
     },
     unplug() {
       connected = false;

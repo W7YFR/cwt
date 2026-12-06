@@ -12,6 +12,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { VailAdapterGroups } from "./VailAdapter";
 import { createPortal } from "react-dom";
 import { ZOOM_MAX, ZOOM_MIN } from "@/render/geometry";
 import type { LetterSize, ReviewSettings, Timing, ViewMode } from "@/types";
@@ -858,10 +859,20 @@ export function TipButton({
 }
 
 /** A setting that is a button, with its help: as the rag chew's Enable. */
-export function ActionGroup({ help, children }: { help: string; children: React.ReactNode }): React.ReactElement {
+export function ActionGroup({
+  label,
+  help,
+  children,
+}: {
+  /** Its name, in the name column. */
+  label?: string;
+  help: string;
+  children: React.ReactNode;
+}): React.ReactElement {
   const about = useHelp(help);
   return (
     <div className="group">
+      {label && <span className="caption">{label}</span>}
       <div className="actionrow" title={about.title}>
         {children}
       </div>
@@ -975,6 +986,7 @@ export function MicrophoneSection({ audio }: { audio: AudioSetup }): React.React
     <Section name="microphone" title="In use">
       <div className="panelgroups">
         <AudioGroups audio={audio} />
+        <VailAdapterGroups />
       </div>
     </Section>
   );

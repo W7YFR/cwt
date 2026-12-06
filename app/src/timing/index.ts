@@ -7,7 +7,6 @@
  */
 
 import { PACE_LEAD_DEFAULT_SEC } from "@/render/geometry";
-import { keyedWpm } from "@/capture/vail";
 import {
   ADAPTER_SOURCE,
   isLiveSource,
@@ -29,7 +28,7 @@ import {
   PAUSE_FACTOR,
 } from "./timeline";
 import { estimateTiming } from "./estimate";
-import { targetTiming } from "./model";
+import { keyedWpm, targetTiming } from "./model";
 
 export * from "./align";
 export * from "./estimate";

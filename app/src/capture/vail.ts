@@ -6,14 +6,20 @@
  * vail-adapter repository. Pure: adapter.ts owns the Web MIDI ports.
  */
 
+import { speedValue } from "@/timing/model";
+
+export { keyedWpm, speedValue, valueWpm } from "@/timing/model";
+
 /** One MIDI message, as raw bytes. */
 export type MidiBytes = readonly number[];
 
-/** The note the adapter's keyers and a straight key send for each keyed
- *  element. */
+/** The notes the adapter sends for the key. A straight key sends note 0.
+ *  A keyer sends note 1 for each element it keys from the dit paddle and
+ *  note 2 for each from the dah paddle, already timed, one at a time.
+ *  Passthrough sends notes 1 and 2 for the paddles as they are held, not
+ *  timed, so two can be down at once. (The adapter's MIDI spec says a keyer
+ *  sends note 0. Its firmware sends 1 and 2.) */
 export const KEY_NOTE = 0;
-/** The notes the adapter sends in passthrough, for the dit and dah paddles,
- *  not timed. */
 export const DIT_NOTE = 1;
 export const DAH_NOTE = 2;
 
@@ -65,24 +71,6 @@ export function noteHz(note: number): number {
   return 440 * Math.pow(2, (note - 69) / 12);
 }
 
-/** The CC1 value for a character speed: the dit length in 2 ms steps. */
-export function speedValue(wpm: number): number {
-  const v = Math.round(600 / wpm);
-  return Math.min(127, Math.max(1, Number.isFinite(v) ? v : 50));
-}
-
-/** The character speed the adapter keys for a CC1 value. */
-export function valueWpm(value: number): number {
-  return 600 / value;
-}
-
-/** The character speed the adapter keys when the app's speed is `wpm`. The
- *  adapter sets the dit in 2 ms steps, so above about 25 WPM this can differ
- *  from `wpm` by a WPM or more. */
-export function keyedWpm(wpm: number): number {
-  return valueWpm(speedValue(wpm));
-}
-
 export function speedMessage(wpm: number): MidiBytes {
   return [0xb0, 0x01, speedValue(wpm)];
 }
@@ -105,9 +93,8 @@ export function keyerMessage(program: KeyerProgram): MidiBytes {
 
 /** What one message from the adapter says. */
 export type AdapterEvent =
-  | { readonly kind: "key"; readonly down: boolean }
-  /** A paddle in passthrough: the adapter is not timing the keying. */
-  | { readonly kind: "paddle"; readonly down: boolean }
+  /** One of the key notes, by number. */
+  | { readonly kind: "key"; readonly note: number; readonly down: boolean }
   /** The adapter's answer to CC0. */
   | { readonly kind: "mode"; readonly keyboard: boolean }
   | { readonly kind: "other" };
@@ -121,8 +108,7 @@ export function readMessage(data: ArrayLike<number>): AdapterEvent {
   const type = status & 0xf0;
   if (type === 0x90 || type === 0x80) {
     const down = type === 0x90 && b > 0;
-    if (a === KEY_NOTE) return { kind: "key", down };
-    if (a === DIT_NOTE || a === DAH_NOTE) return { kind: "paddle", down };
+    if (a === KEY_NOTE || a === DIT_NOTE || a === DAH_NOTE) return { kind: "key", note: a, down };
     return { kind: "other" };
   }
   if (type === 0xb0 && a === 0) return { kind: "mode", keyboard: b > 0x3f };

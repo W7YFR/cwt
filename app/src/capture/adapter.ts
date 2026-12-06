@@ -30,6 +30,11 @@ import {
 
 /** How long a port has to answer CC0, ms. The adapter answers in a few. */
 const PROBE_MS = 400;
+/** A key message stamped further than this from now is on another clock,
+ *  ms. */
+const STAMP_SLACK_MS = 1000;
+/** The note about such a message is made once. */
+let warnedStamp = false;
 /** How long after the adapter is plugged in again it is connected, ms. */
 const REPLUG_MS = 500;
 /** The sidetone on this computer when no pitch is set, Hz. */
@@ -88,6 +93,8 @@ let access: MIDIAccess | null = null;
 let input: MIDIInput | null = null;
 let output: MIDIOutput | null = null;
 let down = false;
+/** The key notes held now. */
+const held = new Set<number>();
 let dropSpeed: (() => void) | null = null;
 /** Bumped by each connect and disconnect, so a connect overtaken by another
  *  stops. */
@@ -185,17 +192,29 @@ function onMessage(ev: MIDIMessageEvent): void {
   if (!ev.data) return;
   const msg = readMessage(ev.data);
   if (msg.kind === "key") {
-    // The time the message arrived. A browser that gives none gets now.
-    const at = ev.timeStamp > 0 ? ev.timeStamp : performance.now();
-    if (msg.down === down) return;
-    down = msg.down;
-    tone(down);
-    for (const l of keyListeners) l(down, at);
-  } else if (msg.kind === "paddle") {
-    if (!state.passthrough) {
-      micLog("vail: paddles arrive raw: the adapter is in passthrough");
+    // The time the message arrived, on the performance clock. A browser that
+    // gives none, or a time on some other clock, gets now.
+    const now = performance.now();
+    const stamped = ev.timeStamp > 0 && Math.abs(ev.timeStamp - now) < STAMP_SLACK_MS;
+    if (!stamped && !warnedStamp) {
+      warnedStamp = true;
+      micLog("vail: key message times are not on the page clock; using now", { timeStamp: ev.timeStamp, now });
+    }
+    const at = stamped ? ev.timeStamp : now;
+    // Two notes down at once: a keyer never does that, so these are the
+    // paddles as they are held. The adapter is in passthrough.
+    if (msg.down && held.size > 0 && !held.has(msg.note) && !state.passthrough) {
+      micLog("vail: two notes down at once: the adapter is in passthrough");
       set({ passthrough: true });
     }
+    if (msg.down) held.add(msg.note);
+    else held.delete(msg.note);
+    // The key is down while any of its notes is.
+    const keyed = held.size > 0;
+    if (keyed === down) return;
+    down = keyed;
+    tone(down);
+    for (const l of keyListeners) l(down, at);
   }
 }
 
@@ -244,6 +263,7 @@ function release(): void {
   output = null;
   dropSpeed?.();
   dropSpeed = null;
+  held.clear();
   if (down) {
     down = false;
     tone(false);

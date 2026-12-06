@@ -60,6 +60,44 @@ describe("the Vail adapter", () => {
     expect(heard).toEqual([true, false]);
   });
 
+  it("hears a keyer's dits on note 1 and dahs on note 2, one at a time", async () => {
+    await connectAdapter();
+    const heard: boolean[] = [];
+    const drop = onKey((down) => heard.push(down));
+    vail.paddle("dit", true);
+    vail.paddle("dit", false);
+    vail.paddle("dah", true);
+    vail.paddle("dah", false);
+    drop();
+    expect(heard).toEqual([true, false, true, false]);
+    expect(adapterState().passthrough).toBe(false);
+  });
+
+  it("takes two notes down at once as passthrough, and keys while either is down", async () => {
+    await connectAdapter();
+    const heard: boolean[] = [];
+    const drop = onKey((down) => heard.push(down));
+    vail.paddle("dit", true);
+    vail.paddle("dah", true);
+    vail.paddle("dit", false);
+    vail.paddle("dah", false);
+    drop();
+    expect(adapterState().passthrough).toBe(true);
+    expect(heard).toEqual([true, false]);
+  });
+
+  it("places a key message stamped on another clock at now", async () => {
+    await connectAdapter();
+    const times: number[] = [];
+    const drop = onKey((_down, at) => times.push(at));
+    const before = performance.now();
+    vail.press(true, Date.now());
+    vail.press(false, Date.now());
+    drop();
+    expect(times).toHaveLength(2);
+    for (const at of times) expect(Math.abs(at - before)).toBeLessThan(100);
+  });
+
   it("puts the adapter back in keyboard mode on disconnect", async () => {
     await connectAdapter();
     disconnectAdapter();
