@@ -56,6 +56,7 @@ import {
 } from "./SlotMenu";
 import { breakLines } from "@/morse";
 import { AppName } from "./Wordmark";
+import { keepPreset } from "@/io/presets";
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -144,8 +145,11 @@ export function ResetSettings(): React.ReactElement {
     opener.current?.focus();
   }, []);
   const confirm = async (kind: ResetKind) => {
-    if (kind === "settings") resetSettings();
-    else await clearAllData();
+    if (kind === "settings") {
+      resetSettings();
+      // Back to my settings would undo the reset.
+      keepPreset();
+    } else await clearAllData();
     location.reload();
   };
   return (
@@ -154,7 +158,7 @@ export function ResetSettings(): React.ReactElement {
         <h3>Reset settings</h3>
         <p className="lede">
           Reset settings puts every setting on every page back to its default. Your name and call, friends, custom
-          drills, calibrations, recordings, scripts and logs stay.
+          drills, presets, calibrations, recordings, scripts and logs stay.
         </p>
         <div className="resetact">
           <button data-testid="reset-settings" onClick={ask("settings")}>
@@ -224,15 +228,15 @@ function ResetDialog({
               it again.
             </p>
             <p className="hint">
-              Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
-              then reloads.
+              Your name and call, friends, custom drills, presets, calibrations, recordings, scripts and logs stay.
+              The page then reloads.
             </p>
           </>
         ) : (
           <>
             <p className="hint">
               This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
-              friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
+              friends, custom drills, presets, calibrations, recordings, scripts, logs and downloaded language models.
             </p>
             <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
           </>

@@ -64,6 +64,7 @@ import { IconChevron, IconEdit, IconPlay, IconStop } from "./Icons";
 import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
 import { drawerOpen } from "./Drawer";
 import { DownloadItem, MenuHeading, MoreMenu, PlayItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { PresetItems } from "./Share";
 import { ALT, altOf, MOD } from "./modKey";
 import { DebugDownload } from "./DebugDownload";
 import { DebugTools } from "./DebugPanel";
@@ -3130,6 +3131,7 @@ export function QsoScreen({
               </QuickChip>
             </>
           }
+          more={<PresetItems page="qso" />}
         />
       </header>
 

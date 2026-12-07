@@ -639,6 +639,9 @@ export interface Prefs {
   styleKeys?: KeyKind[];
   /** The Vail adapter's settings, sent to it on every connect. */
   vail?: VailPrefs;
+  /** Presets you saved, by name: each a preset encoded as a share link
+   *  carries it (`io/share.ts`). Yours: never in a link. */
+  presets?: SavedPreset[];
 }
 
 /** The Vail adapter's settings. The adapter cannot report its own, so the
@@ -663,10 +666,18 @@ export interface VailPrefs {
   toneChosen?: boolean;
 }
 
+/** A preset you saved: a name, and the preset as a share link's hash holds
+ *  it. */
+export interface SavedPreset {
+  id: string;
+  name: string;
+  preset: string;
+}
+
 /** The fields of `Prefs` that are the user's own, not settings: who they are,
- *  their friends and drills, what they gave a page to send or copy, the
- *  recording a reload comes back to, and the calibration in use. Also the
- *  rag chew's model: it names gigabytes on disk, and the default could make
+ *  their friends, drills and saved presets, what they gave a page to send or
+ *  copy, the recording a reload comes back to, and the calibration in use.
+ *  Also the rag chew's model: it names gigabytes on disk, and the default could make
  *  Enable offer to download another. Reset settings keeps these and drops
  *  every other field. A new field is a setting until it is added here. */
 export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
@@ -684,6 +695,7 @@ export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
   "profileId",
   "landingSeen",
   "qsoRagChewModel",
+  "presets",
 ];
 
 /** A drill the user wrote. The text is stored as `normalizeDrill` leaves it,
@@ -979,7 +991,20 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
     return typeof p === "object" && p !== null && isNum(p.lowHz) && isNum(p.highHz) && (p.lowHz as number) <= (p.highHz as number);
   },
   vail: isVail,
+  presets: (v) =>
+    Array.isArray(v) &&
+    v.every((s: unknown) => {
+      if (typeof s !== "object" || s === null) return false;
+      const r = s as Record<string, unknown>;
+      return isStr(r.id) && isStr(r.name) && isStr(r.preset);
+    }),
 };
+
+/** Whether `value` is a good value for the preference `key`, as `loadPrefs`
+ *  reads it. A share link's values are checked by the same rules. */
+export function checkPref(key: keyof Prefs, value: unknown): boolean {
+  return value !== undefined && PREF_SHAPE[key](value);
+}
 
 export function loadPrefs(): Prefs {
   try {

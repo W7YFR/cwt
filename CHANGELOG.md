@@ -7,6 +7,18 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.50.0 — 2026-12-07
+
+### Added
+
+- **Share this preset…** in ⋯ on the Send, Copy and QSO pages makes a link to the page's settings. Your name, call, friends and microphone stay out of the link.
+- A shared link shows what it sets, with **Use this preset** and **Keep mine**. **Use this preset** gets the page ready for a new session, and **Back to my settings** in the banner puts your settings back.
+- **Save this preset…** saves the page's settings by name. ⋯ lists your presets and four of the app's, to switch to in one click. **Reset settings** keeps your presets.
+
+### Development
+
+- `CLAUDE.md` says to check Reset settings and share links when a setting is added or removed.
+
 ## v1.49.0 — 2026-12-07
 
 ### Added
