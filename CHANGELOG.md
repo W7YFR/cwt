@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.50.0 — 2026-12-07
+
 ### Added
 
 - **Share this preset…** in ⋯ on the Send, Copy and QSO pages makes a link to the page's settings. Your name, call, friends and microphone stay out of the link.
