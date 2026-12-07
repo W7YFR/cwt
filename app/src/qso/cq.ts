@@ -152,8 +152,9 @@ function ditCount(word: string): number {
 }
 
 /** A word with the error sign keyed against it, as in EEEQSO or QEEEEEEE,
- *  split into the word and the sign. */
+ *  split into the word and the sign. A call stays whole, as K7EEE. */
 function unglue(word: string): string[] {
+  if (isCall(word)) return [word];
   const m = /^(.*?)(E{3,})(.*)$/.exec(word);
   if (!m || (!m[1] && !m[3])) return [word];
   return [...(m[1] ? [m[1]] : []), m[2]!, ...(m[3] ? unglue(m[3]) : [])];

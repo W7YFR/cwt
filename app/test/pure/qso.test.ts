@@ -138,6 +138,11 @@ describe("reading an over", () => {
     expect(erased(wordsOf("TOM 55 E E"))).toEqual(["TOM", "55", "E", "E"]);
   });
 
+  it("keeps a call with EEE in it whole", () => {
+    expect(erased(wordsOf("CQ DE K7EEE K"))).toEqual(["CQ", "DE", "K7EEE", "K"]);
+    expect(erased(wordsOf("CQ DE K7EEE EEE W7YFR K"))).toEqual(["CQ", "DE", "W7YFR", "K"]);
+  });
+
   it("splits a prosign keyed against a word", () => {
     expect(wordsOf("73<SK> ee")).toEqual(["73", "<SK>", "EE"]);
   });
@@ -229,6 +234,10 @@ describe("a QSO from your CQ", () => {
     // The CQ from the screenshot.
     const t = answer(start(), "CQ W EEE POTA DE W7YR EEE W7YFR W7YFR K", FIRST);
     expect(t.qso.you).toBe("W7YFR");
+  });
+
+  it("answers a CQ from a call with EEE in it", () => {
+    expect(answer(start(), "CQ CQ DE K7EEE K7EEE K", FIRST).qso.you).toBe("K7EEE");
   });
 
   it("takes the call you sent most after DE", () => {
