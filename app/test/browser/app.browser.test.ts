@@ -12,7 +12,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { App, BOOT_MESSAGE_DELAY_MS } from "@/ui/App";
 import { LANDING_VERSION } from "@/ui/Landing";
-import { loadPrefs, recallTake, rememberTake, watchUpgradeBlocked } from "@/io/storage";
+import { clearAllData, loadPrefs, recallTake, rememberTake, watchUpgradeBlocked } from "@/io/storage";
 import { encodeWavBuffer } from "@/audio/wav";
 import { synthesize } from "@/audio/synth";
 import { targetTiming } from "@/timing";
@@ -360,6 +360,24 @@ describe("the app", () => {
     // Back to the version this build opens, for the tests after this one.
     await settled(indexedDB.deleteDatabase("cwt"));
     expect(await recallTake()).toBeNull();
+  });
+
+  it("clears all data: the database, the caches and every key", async () => {
+    /* This tab holds the database open from the save. The delete must not
+       wait on it, or Clear all data reloads with the takes still there. */
+    await served();
+    await storedSourceIs(TAKE.source);
+    const models = await caches.open("webllm/model");
+    await models.put("https://example.com/model.bin", new Response("weights"));
+    localStorage.setItem("cwt:qso", "{}");
+    sessionStorage.setItem("cwt:landing", "1");
+
+    await clearAllData();
+
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain("cwt");
+    expect(await caches.keys()).toEqual([]);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith("cwt:"))).toEqual([]);
+    expect(Object.keys(sessionStorage).filter((k) => k.startsWith("cwt:"))).toEqual([]);
   });
 
   it("opens on the recording it was left with", async () => {

@@ -2281,7 +2281,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 /* A checkbox for each key, all on one row: a friend's keys, and Paddle's. */
 .keyrow { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .friendcall { font-family: var(--mono); font-weight: 600; }
-.friendsadd { display: flex; }
+.friendsadd, .resetact { display: flex; }
 
 /* Overriding the measurement. Below the preview, because a slider whose
    effect you cannot see is guesswork with extra steps. */

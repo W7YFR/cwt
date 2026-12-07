@@ -2,9 +2,9 @@
  *
  * The drawer has the same tabs in the same order everywhere. First come the
  * page's own tabs (the page, Typing, Sound, Speed), then the tabs that
- * belong to the whole app (Input, You, Drills). A page fills its tabs
- * from its own state through a portal, so nothing a page sets moves out of
- * the page. The app fills the rest.
+ * belong to the whole app (Input, You, Friends, Drills, Reset). A page
+ * fills its tabs from its own state through a portal, so nothing a page sets
+ * moves out of the page. The app fills the rest.
  */
 
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
@@ -18,8 +18,8 @@ import type { InputDevice } from "@/capture/mic";
 import type { Profile } from "@/io/profiles";
 
 /** Every tab, in the order the drawer shows them. */
-export type SettingsTab = "page" | "copy" | "sound" | "speed" | "microphone" | "you" | "friends" | "drills";
-const ORDER: readonly SettingsTab[] = ["page", "copy", "sound", "speed", "microphone", "you", "friends", "drills"];
+export type SettingsTab = "page" | "copy" | "sound" | "speed" | "microphone" | "you" | "friends" | "drills" | "reset";
+const ORDER: readonly SettingsTab[] = ["page", "copy", "sound", "speed", "microphone", "you", "friends", "drills", "reset"];
 /** The app's own tabs, on every screen. */
 const EVERY_PAGE = "The same on every page.";
 const APP_TABS: readonly PageTab[] = [
@@ -27,6 +27,7 @@ const APP_TABS: readonly PageTab[] = [
   { id: "you", label: "You", scope: EVERY_PAGE },
   { id: "friends", label: "Friends", scope: EVERY_PAGE },
   { id: "drills", label: "Drills", scope: EVERY_PAGE },
+  { id: "reset", label: "Reset", scope: EVERY_PAGE },
 ];
 const isApp = (id: SettingsTab) => APP_TABS.some((a) => a.id === id);
 /** How long the drawer, open over a reload, waits for the page's tabs. */

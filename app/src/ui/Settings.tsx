@@ -1,11 +1,12 @@
-/* The app's own tabs in Settings: You, Friends, Drills, and the saved
+/* The app's own tabs in Settings: You, Friends, Drills, Reset, and the saved
  * calibrations under Input. These are set once and then left alone.
  *
  * The calibration recordings are kept so a calibration that failed leaves
  * something to look at. Each one can be saved as a file or deleted here.
  */
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconDownload, IconHelp } from "./Icons";
 import {
   SLOT_LABELS,
@@ -24,6 +25,7 @@ import {
 } from "@/io/profiles";
 import {
   KEEP_CALIBRATIONS,
+  clearAllData,
   forgetCalibration,
   forgetCalibrationsFor,
   getCalibrationAudio,
@@ -33,6 +35,7 @@ import {
   loadCustomDrills,
   loadFriends,
   loadUser,
+  resetSettings,
   saveCustomDrills,
   saveFriends,
   saveUser,
@@ -52,6 +55,7 @@ import {
   useInsertAtCursor,
 } from "./SlotMenu";
 import { breakLines } from "@/morse";
+import { AppName } from "./Wordmark";
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -119,6 +123,139 @@ export function DrillSettings(): React.ReactElement {
     <div className="configpanel">
       <DrillSection user={user} />
     </div>
+  );
+}
+
+/** Which of Reset's two actions is being confirmed. */
+type ResetKind = "settings" | "all";
+
+/** Reset: put every setting back, or clear everything the app keeps. Each
+ *  asks first, then reloads the page. Nearly every part of the page reads
+ *  the settings once, as it opens, and would save the old ones back. */
+export function ResetSettings(): React.ReactElement {
+  const [asking, setAsking] = useState<ResetKind | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const ask = (kind: ResetKind) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    opener.current = e.currentTarget;
+    setAsking(kind);
+  };
+  const cancel = useCallback(() => {
+    setAsking(null);
+    opener.current?.focus();
+  }, []);
+  const confirm = async (kind: ResetKind) => {
+    if (kind === "settings") resetSettings();
+    else await clearAllData();
+    location.reload();
+  };
+  return (
+    <div className="configpanel">
+      <section className="panelsec">
+        <h3>Reset settings</h3>
+        <p className="lede">
+          Reset settings puts every setting on every page back to its default. Your name and call, friends, custom
+          drills, calibrations, recordings, scripts and logs stay.
+        </p>
+        <div className="resetact">
+          <button data-testid="reset-settings" onClick={ask("settings")}>
+            Reset settings
+          </button>
+        </div>
+      </section>
+      <section className="panelsec">
+        <h3>Clear all data</h3>
+        <p className="lede">
+          Clear all data removes everything <AppName /> keeps in this browser. The page then opens as on a first visit.
+        </p>
+        <div className="resetact">
+          <button className="primary" data-testid="clear-data" onClick={ask("all")}>
+            Clear all data
+          </button>
+        </div>
+      </section>
+      {asking && <ResetDialog kind={asking} onCancel={cancel} onConfirm={() => void confirm(asking)} />}
+    </div>
+  );
+}
+
+/** What goes and what stays, and a last chance to say no. */
+function ResetDialog({
+  kind,
+  onCancel,
+  onConfirm,
+}: {
+  kind: ResetKind;
+  onCancel(): void;
+  onConfirm(): void;
+}): React.ReactElement {
+  const no = useRef<HTMLButtonElement | null>(null);
+  const [working, setWorking] = useState(false);
+  // On Cancel, so Enter or a stray Space keeps everything.
+  useEffect(() => {
+    no.current?.focus();
+  }, []);
+  const title = kind === "settings" ? "Reset settings" : "Clear all data";
+  /* On the body, over the Settings drawer. */
+  return createPortal(
+    <div
+      className="sheet overdrawer"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !working) onCancel();
+      }}
+    >
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reset-title"
+        data-testid="reset-dialog"
+        data-kind={kind}
+        data-own-escape=""
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !working) onCancel();
+        }}
+      >
+        <h2 id="reset-title">{title}</h2>
+        {kind === "settings" ? (
+          <>
+            <p className="hint">
+              Every setting on every page goes back to its default. This includes the input, sound, band and speed
+              settings. Input goes back to the default microphone. A Vail adapter stays disconnected until you connect
+              it again.
+            </p>
+            <p className="hint">
+              Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
+              then reloads.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="hint">
+              This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
+              friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
+            </p>
+            <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
+          </>
+        )}
+        <div className="confirm">
+          <button ref={no} data-testid="reset-cancel" disabled={working} onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            className="primary"
+            data-testid="reset-confirm"
+            disabled={working}
+            onClick={() => {
+              setWorking(true);
+              onConfirm();
+            }}
+          >
+            {title}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

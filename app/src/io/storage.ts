@@ -663,6 +663,29 @@ export interface VailPrefs {
   toneChosen?: boolean;
 }
 
+/** The fields of `Prefs` that are the user's own, not settings: who they are,
+ *  their friends and drills, what they gave a page to send or copy, the
+ *  recording a reload comes back to, and the calibration in use. Also the
+ *  rag chew's model: it names gigabytes on disk, and the default could make
+ *  Enable offer to download another. Reset settings keeps these and drops
+ *  every other field. A new field is a setting until it is added here. */
+export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
+  "user",
+  "friends",
+  "customDrills",
+  "copyText",
+  "copyPicks",
+  "qsoScript",
+  "qsoScriptPicks",
+  "qsoScriptYou",
+  "expected",
+  "currentId",
+  "session",
+  "profileId",
+  "landingSeen",
+  "qsoRagChewModel",
+];
+
 /** A drill the user wrote. The text is stored as `normalizeDrill` leaves it,
  *  slots and all. */
 export interface CustomDrill {
@@ -993,6 +1016,54 @@ export function savePrefs(prefs: Prefs): void {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs));
   } catch {
     /* private mode, quota, or storage disabled — all survivable */
+  }
+}
+
+/** Put every setting back to its default. Keeps the fields in
+ *  `KEPT_ON_RESET`, and everything kept outside the preferences. */
+export function resetSettings(): void {
+  const prefs = loadPrefs();
+  const kept: Record<string, unknown> = {};
+  for (const key of KEPT_ON_RESET) if (prefs[key] !== undefined) kept[key] = prefs[key];
+  savePrefs(kept as Prefs);
+}
+
+/** How long Clear all data waits on another tab that holds the database
+ *  open. */
+const DELETE_WAIT_MS = 1000;
+
+/** Remove everything the app keeps in this browser: the database, every
+ *  cache, and every `cwt:` key in local and session storage. The caller
+ *  reloads straight after, before anything writes a key back. */
+export async function clearAllData(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    try {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+      /* A tab on an older release holds the database open and does not let
+         go. This build's tabs close it on a delete. The delete stays queued
+         until that tab closes, and the page reloads anyway. */
+      req.onblocked = () => setTimeout(resolve, DELETE_WAIT_MS);
+    } catch {
+      // No IndexedDB: nothing to delete.
+      resolve();
+    }
+  });
+  try {
+    // The rag chew's language models, and any other cache this site holds.
+    for (const name of await caches.keys()) await caches.delete(name);
+  } catch {
+    /* no Cache API, or it is blocked: nothing to delete */
+  }
+  for (const storage of [() => localStorage, () => sessionStorage]) {
+    try {
+      const s = storage();
+      const keys = Array.from({ length: s.length }, (_, i) => s.key(i) ?? "");
+      for (const key of keys) if (key.startsWith("cwt:")) s.removeItem(key);
+    } catch {
+      /* storage disabled: nothing kept there */
+    }
   }
 }
 
