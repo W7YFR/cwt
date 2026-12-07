@@ -8,14 +8,15 @@
  * clears the selection rather than leaving an id pointing at nothing.
  */
 
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CalibrationSettings, DrillSettings, FriendSettings, UserSettings } from "@/ui/Settings";
+import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, UserSettings } from "@/ui/Settings";
 import { loadProfiles, saveProfile, selectProfile, activeProfile } from "@/io/profiles";
 import {
   EMPTY_USER,
   FRIEND_WPM,
+  KEPT_ON_RESET,
   loadCustomDrills,
   loadFriends,
   loadPrefs,
@@ -510,5 +511,109 @@ describe("the friends section", () => {
     await user.click(save());
     expect(loadFriends()[0]!.keys).toEqual(["keyer", "bug", "straight"]);
     expect(line()).not.toBe(both);
+  });
+});
+
+describe("Reset", () => {
+  /** The page reloads after either action. jsdom cannot navigate, so the
+   *  reload is a stand-in that only counts. */
+  let reload: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    sessionStorage.clear();
+    reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A visitor with something in every place the app keeps things. */
+  function seed() {
+    savePrefs({
+      user: { name: "BOB", callsign: "W7YFR" },
+      friends: [{ ...EMPTY_USER, id: "friend/a", callsign: "K7ABC", wpm: 20, farnsworthWpm: 20, keys: ["keyer"] }],
+      customDrills: [{ id: "d1", text: "CQ TEST" }],
+      copyText: "CQ CQ",
+      copyPicks: [null],
+      qsoScript: "W7YFR DE K7ABC",
+      qsoScriptPicks: [1],
+      qsoScriptYou: 1,
+      expected: "PARIS",
+      currentId: "take-1",
+      session: { ids: ["take-1"], selected: 0 },
+      profileId: "p1",
+      landingSeen: 3,
+      qsoRagChewModel: "gemma-4-E2B-it-q4f16_1-MLC",
+      deviceId: "usb-mic",
+      charWpm: 30,
+      farnsworthWpm: 18,
+      noiseDb: 12,
+      settingsOpen: true,
+      settingsTab: "reset",
+      page: "copy",
+      qsoGuide: "sst",
+      qsoRagChew: true,
+      copyStopAfter: "word",
+      keyStyle: "mixed",
+      vail: { connected: true, port: "Vail", keyer: 1, toneChosen: true },
+    });
+    saveProfile(PROFILE());
+    for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms"]) localStorage.setItem(key, "{}");
+    for (const key of ["cwt:live-page", "cwt:debug", "cwt:debugLLM"]) localStorage.setItem(key, "1");
+    localStorage.setItem("other:key", "1");
+    sessionStorage.setItem("cwt:landing", "1");
+    sessionStorage.setItem("cwt:micdebug", "1");
+    sessionStorage.setItem("other:key", "1");
+  }
+
+  const kept = () => Object.keys(loadPrefs()).sort();
+  const cwtKeys = (s: Storage) => Object.keys(s).filter((k) => k.startsWith("cwt:"));
+
+  it("opens a dialog for each action, and Cancel changes nothing", async () => {
+    seed();
+    const before = localStorage.getItem("cwt:prefs");
+    const user = userEvent.setup();
+    render(<ResetSettings />);
+    for (const [button, kind] of [["reset-settings", "settings"], ["clear-data", "all"]] as const) {
+      await user.click(screen.getByTestId(button));
+      const dialog = screen.getByTestId("reset-dialog");
+      expect(dialog).toHaveAttribute("data-kind", kind);
+      expect(dialog).toHaveAttribute("aria-modal", "true");
+      expect(document.activeElement).toBe(screen.getByTestId("reset-cancel"));
+      await user.click(screen.getByTestId("reset-cancel"));
+      expect(screen.queryByTestId("reset-dialog")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId(button));
+    }
+    expect(localStorage.getItem("cwt:prefs")).toBe(before);
+    expect(loadProfiles()).toHaveLength(1);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("puts the settings back and keeps the user's own things", async () => {
+    seed();
+    const user = userEvent.setup();
+    render(<ResetSettings />);
+    await user.click(screen.getByTestId("reset-settings"));
+    await user.click(screen.getByTestId("reset-confirm"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(kept()).toEqual([...KEPT_ON_RESET].sort());
+    expect(loadPrefs()).toMatchObject({ user: { callsign: "W7YFR" }, profileId: "p1", qsoScriptYou: 1 });
+    expect(loadProfiles()).toHaveLength(1);
+    for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms", "cwt:live-page", "cwt:debug", "cwt:debugLLM"]) {
+      expect(localStorage.getItem(key)).not.toBeNull();
+    }
+    expect(cwtKeys(sessionStorage).sort()).toEqual(["cwt:landing", "cwt:micdebug"]);
+  });
+
+  it("clears every key the app keeps, and nothing else", async () => {
+    // jsdom has no IndexedDB and no Cache API: the delete fails quietly.
+    seed();
+    const user = userEvent.setup();
+    render(<ResetSettings />);
+    await user.click(screen.getByTestId("clear-data"));
+    await user.click(screen.getByTestId("reset-confirm"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(cwtKeys(localStorage)).toEqual([]);
+    expect(cwtKeys(sessionStorage)).toEqual([]);
+    expect(localStorage.getItem("other:key")).toBe("1");
+    expect(sessionStorage.getItem("other:key")).toBe("1");
   });
 });

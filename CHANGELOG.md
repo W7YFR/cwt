@@ -7,6 +7,13 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.49.0 — 2026-12-07
+
+### Added
+
+- **Reset settings** in the new **Reset** tab of **Settings** puts every setting on every page back to its default. Your name and call, friends, custom drills, calibrations, recordings, scripts, logs and the rag chew's model stay.
+- **Clear all data** in the **Reset** tab removes everything CWT keeps in this browser, after you confirm.
+
 ## v1.48.1 — 2026-12-07
 
 ### Fixed

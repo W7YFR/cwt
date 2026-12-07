@@ -11,6 +11,7 @@ import { QuickChip, Toolbar } from "@/ui/Toolbar";
 import { PageHelp } from "@/ui/Help";
 import { drawerOpen } from "@/ui/Drawer";
 import { ChoiceGroup, Section } from "@/ui/Controls";
+import { ResetSettings } from "@/ui/Settings";
 
 /** A page in the shell: a choice in a chip and on its own tab. */
 function Page({ locked = false }: { locked?: boolean }) {
@@ -80,7 +81,7 @@ describe("Settings", () => {
     const user = userEvent.setup();
     shell();
     await user.click(screen.getByTestId("panel-toggle"));
-    expect(tabs()).toEqual(["page", "sound", "microphone", "you", "friends", "drills"]);
+    expect(tabs()).toEqual(["page", "sound", "microphone", "you", "friends", "drills", "reset"]);
     const sep = document.querySelector("[data-testid='settings-tab'] .tabsep")!;
     expect(sep.previousElementSibling!.getAttribute("data-tab")).toBe("sound");
     expect(sep.nextElementSibling!.getAttribute("data-tab")).toBe("microphone");
@@ -143,6 +144,24 @@ describe("Settings", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("leaves Esc in a dialog over it to the dialog", async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingsProvider>
+        <Page />
+        <SettingsDrawer app={(tab) => (tab === "reset" ? <ResetSettings /> : null)} />
+      </SettingsProvider>,
+    );
+    await user.click(screen.getByTestId("panel-toggle"));
+    await user.click(document.querySelector("[data-tab='reset']")!);
+    await user.click(screen.getByTestId("reset-settings"));
+    expect(screen.getByTestId("reset-dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("reset-dialog")).toBeNull();
+    expect(drawerOpen()).toBe(true);
+    expect(document.activeElement).toBe(screen.getByTestId("reset-settings"));
   });
 });
 
