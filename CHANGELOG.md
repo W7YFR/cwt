@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Fixed
+
+- A call with three E's in a row, such as K7EEE, is no longer read as the error sign. Stations answer it, and **Generate QSO** no longer fails now and then.
+
 ### Development
 
 - The browser tests no longer fail now and then at a word stop on the Copy page.
