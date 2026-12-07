@@ -46,6 +46,8 @@ import { OPEN_FILE_CLOSED } from "./copy";
 import { useMicAccess } from "./useMicAccess";
 import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
+import { PresetBanner, ShareConfirm, ShareDialogs } from "./Share";
+import type { Decoded } from "@/io/share";
 
 /** How long the boot may take before it says anything.
  *
@@ -53,15 +55,17 @@ import { AppName } from "./Wordmark";
  * genuinely slow one does not look broken. */
 export const BOOT_MESSAGE_DELAY_MS = 400;
 
-export function App(): React.ReactElement {
+export function App({ link = null }: { link?: Decoded | null }): React.ReactElement {
   return (
     <SettingsProvider>
-      <AppBody />
+      <AppBody link={link} />
     </SettingsProvider>
   );
 }
 
-function AppBody(): React.ReactElement {
+function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
+  /* A share link opened, to ask about. */
+  const [incoming, setIncoming] = useState(link);
   const settings = useSettings();
   const inputs = useInputs();
   const take = useTake();
@@ -482,6 +486,7 @@ function AppBody(): React.ReactElement {
           </span>
         </p>
       )}
+      <PresetBanner />
 
       {unset && (
         <p className="banner warn" role="status" data-testid="unset-notes">
@@ -673,6 +678,9 @@ function AppBody(): React.ReactElement {
           ) : null
         }
       />
+
+      <ShareDialogs />
+      {incoming && <ShareConfirm link={incoming} onClose={() => setIncoming(null)} />}
 
       <Footer />
       <DebugPanel />

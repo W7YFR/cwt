@@ -1745,3 +1745,20 @@ describe("skipping by line", () => {
     expect(at()).toBeGreaterThan(start(0));
   });
 });
+
+describe("a preset just used", () => {
+  it("puts a generated QSO on the page, ready to play", async () => {
+    sessionStorage.setItem("cwt:preset-start", "generate");
+    mount({ copyKind: "pota", copyRunQsos: 1 });
+    await until("the QSO to be ready", () => state() === "ready");
+    expect(sessionStorage.getItem("cwt:preset-start")).toBeNull();
+  });
+
+  it("puts the preset's script on the page, ready to play", async () => {
+    sessionStorage.setItem("cwt:preset-start", "script");
+    mount({ copyText: "CQ DE K7ABC K\nK7ABC DE W1AW K" });
+    await until("the script to be ready", () => state() === "ready");
+    await playThrough();
+    expect(lines()).toHaveLength(2);
+  });
+});

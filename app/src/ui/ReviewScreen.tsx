@@ -33,6 +33,7 @@ import {
   fitSpeed,
 } from "./Controls";
 import { DownloadItem, MenuHeading, OpenFileItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { PresetItems } from "./Share";
 import { drawerOpen } from "./Drawer";
 import { ACCEPTED } from "@/capture/file";
 import { OPEN_FILE_CLOSED, OPEN_FILE_HELP } from "./copy";
@@ -912,6 +913,7 @@ export function ReviewScreen({
                 title="Every number on this page as JSON, graded at the settings now set — so sessions stack up into a trend"
                 onClick={downloadJson}
               />
+              <PresetItems page="practice" />
             </>
           }
         />
