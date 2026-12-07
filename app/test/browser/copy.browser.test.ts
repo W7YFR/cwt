@@ -987,6 +987,9 @@ describe("Stop after each word", () => {
 
   /** Whether it plays on: a new play that goes past `stop`. */
   const playsOn = (before: number, stop: number) => plays.length === before + 1 && plays.at(-1)![1]! > stop;
+  /** The box of the line it stopped in: the last box. Found again for each key, as a generated line can be two words long,
+   *  and its box goes when the line locks as the next line starts. */
+  const box = () => boxes().at(-1)!;
 
   it("stops after the first word, and says it is stopped after a word", async () => {
     await generate();
@@ -1017,24 +1020,23 @@ describe("Stop after each word", () => {
   it("plays the next word on a space typed at the end of the box, on Enter and on Option or Alt+Space", async () => {
     await generate();
     let stop = await firstWord();
-    const box = boxes()[0]!;
-    await fill(box, "CQ");
+    await fill(box(), "CQ");
     let before = plays.length;
-    await act(async () => box.setSelectionRange(0, 0));
-    await key(box, " ");
+    await act(async () => box().setSelectionRange(0, 0));
+    await key(box(), " ");
     expect(plays.length, "not from the middle of the box").toBe(before);
-    await act(async () => box.setSelectionRange(2, 2));
-    await key(box, " ");
+    await act(async () => box().setSelectionRange(2, 2));
+    await key(box(), " ");
     expect(playsOn(before, stop), "a space at the end").toBe(true);
     await until("a stop after the second word", () => held() === "word" && where() > stop + 0.1);
     stop = plays.at(-1)![1]!;
     before = plays.length;
-    await enter(box);
+    await enter(box());
     expect(playsOn(before, stop), "Enter").toBe(true);
     await until("a stop after the third word", () => held() === "word" && where() > stop + 0.1);
     stop = plays.at(-1)![1]!;
     before = plays.length;
-    await key(box, "\u00a0", { code: "Space", altKey: true });
+    await key(box(), "\u00a0", { code: "Space", altKey: true });
     expect(playsOn(before, stop), "Option or Alt+Space").toBe(true);
   });
 

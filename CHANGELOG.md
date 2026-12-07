@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Development
+
+- The browser test for Space, Enter and Option or Alt+Space at a word stop no longer fails when a generated first line has two words.
+
 ## v1.48.0 — 2026-12-06
 
 ### Changed
