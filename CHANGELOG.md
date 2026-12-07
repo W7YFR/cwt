@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.48.1 — 2026-12-07
+
 ### Fixed
 
 - A call with three E's in a row, such as K7EEE, is no longer read as the error sign. Stations answer it, and **Generate QSO** no longer fails now and then.
