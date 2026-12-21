@@ -1,0 +1,244 @@
+/* The Echo page's rules: what a run holds, how a returned word is checked,
+ * what it scores, and how the speed moves.
+ *
+ * Pure.
+ */
+
+import { erased } from "@/qso/cq";
+import { faster, slower, type Speed } from "@/qso/speed";
+import type { CallKind, WordList } from "./words";
+
+/** What a run sends. */
+export type Practice = "calls" | "words" | "list";
+/** When a run ends: after a number of words, after a time, or at Stop. */
+export type RunLength = "words" | "time" | "endless";
+/** Tries for each word. 0 is no limit. */
+export type Tries = 0 | 1 | 2 | 3;
+/** Words right in a row for one step faster. 0 is off. */
+export type SpeedUp = 0 | 3 | 5 | 10;
+export type View = "stage" | "log";
+export type Check = "lenient" | "strict";
+
+/** What the Echo page keeps of your choices. */
+export interface EchoSettings {
+  practice: Practice;
+  calls: CallKind;
+  portable: boolean;
+  wordList: WordList;
+  /** The letter range of a word, as "3-5". */
+  letters: string;
+  /** The list My list sends, by id. */
+  listId: string | null;
+  shuffled: boolean;
+  length: RunLength;
+  words: number;
+  minutes: number;
+  tries: Tries;
+  speedUp: SpeedUp;
+  view: View;
+  check: Check;
+  /** Your sending shows as you send it. */
+  showSending: boolean;
+  /** The Log view marks each letter of a finished word. */
+  marks: boolean;
+}
+
+export const DEFAULT_SETTINGS: EchoSettings = {
+  practice: "calls",
+  calls: "any",
+  portable: false,
+  wordList: "ham",
+  letters: "3-5",
+  listId: null,
+  shuffled: true,
+  length: "words",
+  words: 25,
+  minutes: 5,
+  tries: 3,
+  speedUp: 0,
+  view: "stage",
+  check: "lenient",
+  showSending: true,
+  marks: true,
+};
+
+export const LETTER_RANGES = ["2-3", "3-5", "4-6", "5-8", "2-8"] as const;
+export const WORD_COUNTS = [10, 25, 50, 100] as const;
+export const MINUTES = [2, 5, 10, 20] as const;
+
+/** The letter range "3-5" as numbers. */
+export function lettersOf(range: string): { min: number; max: number } {
+  const [a, b] = range.split("-").map(Number);
+  return { min: a ?? 3, max: b ?? a ?? 5 };
+}
+
+function oneOf<T>(v: unknown, values: readonly T[], fallback: T): T {
+  return values.includes(v as T) ? (v as T) : fallback;
+}
+
+/** The settings as stored, checked field by field. What fails takes its
+ *  default. */
+export function settingsOf(raw: unknown): EchoSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof EchoSettings, unknown>>;
+  const d = DEFAULT_SETTINGS;
+  return {
+    practice: oneOf(r.practice, ["calls", "words", "list"] as const, d.practice),
+    calls: oneOf(r.calls, ["any", "us", "dx"] as const, d.calls),
+    portable: typeof r.portable === "boolean" ? r.portable : d.portable,
+    wordList: oneOf(r.wordList, ["ham", "common", "both"] as const, d.wordList),
+    letters: oneOf(r.letters, LETTER_RANGES, d.letters),
+    listId: typeof r.listId === "string" ? r.listId : null,
+    shuffled: typeof r.shuffled === "boolean" ? r.shuffled : d.shuffled,
+    length: oneOf(r.length, ["words", "time", "endless"] as const, d.length),
+    words: oneOf(r.words, WORD_COUNTS, d.words),
+    minutes: oneOf(r.minutes, MINUTES, d.minutes),
+    tries: oneOf(r.tries, [0, 1, 2, 3] as const, d.tries),
+    speedUp: oneOf(r.speedUp, [0, 3, 5, 10] as const, d.speedUp),
+    view: oneOf(r.view, ["stage", "log"] as const, d.view),
+    check: oneOf(r.check, ["lenient", "strict"] as const, d.check),
+    showSending: typeof r.showSending === "boolean" ? r.showSending : d.showSending,
+    marks: typeof r.marks === "boolean" ? r.marks : d.marks,
+  };
+}
+
+/** What you sent back, checked against the word: right, wrong, a ? for the
+ *  word again, or nothing at all. */
+export type Verdict = "right" | "wrong" | "again" | "nothing";
+
+/** Your turn, as the page reads it. `returned` is what shows as yours. */
+export interface Checked {
+  verdict: Verdict;
+  returned: string;
+}
+
+/** Check `heard` against `word`. An error sign takes back the word before
+ *  it. A ? at the end, alone or after part of the word, asks for the word
+ *  again. Lenient joins what you sent, so a letter gap read as a word gap
+ *  still counts. Strict takes only the word, sent as one word. */
+export function check(word: string, heard: string, mode: Check): Checked {
+  const words = erased(heard.trim().split(/\s+/).filter(Boolean));
+  if (words.length === 0) return { verdict: "nothing", returned: "" };
+  const returned = mode === "lenient" ? words.join("") : words.join(" ");
+  if (returned.endsWith("?")) return { verdict: "again", returned };
+  const right = mode === "lenient" ? returned === word : words.length === 1 && words[0] === word;
+  return { verdict: right ? "right" : "wrong", returned };
+}
+
+/** Points for each letter of a word. */
+export const LETTER_POINTS = 10;
+/** The speed a word scores its letters at, in wpm. Faster scores more. */
+export const BASE_WPM = 20;
+/** The streak that doubles a word's points. */
+export const FULL_STREAK = 10;
+
+/** The points a word scores, right on try `tryNo` (from 1), sent at
+ *  `speed`, after `streak` words right in a row. Each try after the first
+ *  halves them. */
+export function pointsFor(word: string, speed: Speed, streak: number, tryNo: number): number {
+  const letters = word.replace(/[^A-Z0-9]/g, "").length;
+  const pace = speed.farnsworthWpm / BASE_WPM;
+  const bonus = 1 + Math.min(streak, FULL_STREAK) / FULL_STREAK;
+  return Math.round(letters * LETTER_POINTS * pace * bonus * 0.5 ** (tryNo - 1));
+}
+
+/** The speed after a word right, with `streak` right in a row now: one step
+ *  faster every `every` in a row. */
+export function afterRight(speed: Speed, streak: number, every: SpeedUp): Speed {
+  return every > 0 && streak > 0 && streak % every === 0 ? faster(speed) : speed;
+}
+
+/** The speed after an X: one step slower, never under `start`. */
+export function afterWrong(speed: Speed, start: Speed, every: SpeedUp): Speed {
+  if (every === 0) return speed;
+  const down = slower(speed);
+  return down.farnsworthWpm < start.farnsworthWpm ? speed : down;
+}
+
+/** How one word ended: right on a try, missed, or skipped. */
+export type Outcome = "right" | "missed" | "skipped";
+
+/** One word of a run. */
+export interface Round {
+  word: string;
+  /** What you sent back on each try. A ? is a try. */
+  tries: string[];
+  outcome: Outcome | null;
+  points: number;
+  /** The speed it was sent at. */
+  speed: Speed;
+}
+
+/** What a run is of, for its best scores. */
+export type BestKey = Practice;
+
+/** The best streak and score, for each kind of practice. */
+export type Bests = Partial<Record<BestKey, { streak: number; score: number }>>;
+
+/** A run's totals. */
+export interface Totals {
+  points: number;
+  right: number;
+  done: number;
+  bestStreak: number;
+  topSpeed: Speed | null;
+  /** Words right on each try, by try (from 1), and missed. */
+  byTry: { 1: number; 2: number; 3: number; more: number; missed: number; skipped: number };
+}
+
+export function totalsOf(rounds: readonly Round[]): Totals {
+  let streak = 0;
+  let best = 0;
+  let top: Speed | null = null;
+  const byTry = { 1: 0, 2: 0, 3: 0, more: 0, missed: 0, skipped: 0 };
+  for (const r of rounds) {
+    if (!r.outcome) continue;
+    if (!top || r.speed.farnsworthWpm > top.farnsworthWpm || r.speed.charWpm > top.charWpm) top = r.speed;
+    // A wrong try breaks the streak, even when the word comes right later.
+    if (r.outcome === "right") {
+      streak = r.tries.length === 1 ? streak + 1 : 1;
+      const n = r.tries.length;
+      if (n === 1) byTry[1]++;
+      else if (n === 2) byTry[2]++;
+      else if (n === 3) byTry[3]++;
+      else byTry.more++;
+    } else {
+      streak = 0;
+      if (r.outcome === "missed") byTry.missed++;
+      else byTry.skipped++;
+    }
+    best = Math.max(best, streak);
+  }
+  const done = rounds.filter((r) => r.outcome);
+  return {
+    points: done.reduce((n, r) => n + r.points, 0),
+    right: done.filter((r) => r.outcome === "right").length,
+    done: done.length,
+    bestStreak: best,
+    topSpeed: top,
+    byTry,
+  };
+}
+
+/** A list of your own, typed in or opened from a file. */
+export interface EchoList {
+  id: string;
+  name: string;
+  words: string[];
+  /** When it was opened or typed, ms since 1970. */
+  at: number;
+  /** Opened from a file, not typed in. */
+  file: boolean;
+}
+
+export function isList(v: unknown): v is EchoList {
+  const l = v as Partial<EchoList> | null;
+  return (
+    !!l &&
+    typeof l.id === "string" &&
+    typeof l.name === "string" &&
+    Array.isArray(l.words) &&
+    l.words.every((w) => typeof w === "string") &&
+    typeof l.at === "number" &&
+    typeof l.file === "boolean"
+  );
+}

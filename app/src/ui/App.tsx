@@ -38,6 +38,7 @@ import { UnsetNotesText, type UnsetNotes } from "./SlotMenu";
 import { ReviewScreen } from "./ReviewScreen";
 import { CopyScreen } from "./CopyScreen";
 import { QsoScreen } from "./QsoScreen";
+import { EchoScreen } from "./EchoScreen";
 import { DebugPanel } from "./DebugPanel";
 import { LiveScreen } from "./LiveScreen";
 import type { Page } from "./PageSwitch";
@@ -257,7 +258,9 @@ function AppBody(): React.ReactElement {
       ? "calibrate"
       : page === "qso"
         ? "qso"
-        : page === "live"
+        : page === "echo"
+          ? "echo"
+          : page === "live"
           ? "live"
           : page === "copy"
             ? "copy"
@@ -547,6 +550,18 @@ function AppBody(): React.ReactElement {
         />
       ) : page === "qso" ? (
         <QsoScreen
+          deviceId={deviceId}
+          onDeviceChange={chooseDevice}
+          profiles={profiles}
+          profileId={profileId}
+          onProfileChange={chooseProfile}
+          onCalibrate={calibrate}
+          onError={setError}
+          onPage={setPage}
+          onHome={goHome}
+        />
+      ) : page === "echo" ? (
+        <EchoScreen
           deviceId={deviceId}
           onDeviceChange={chooseDevice}
           profiles={profiles}

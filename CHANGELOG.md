@@ -7,6 +7,13 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Added
+
+- The **Echo** page drills head copy. It sends a call sign or a word, hidden, and answers your copy with `R R` or `X`.
+- **Practice** picks call signs, words or **My list**, the run's length, and **Tries** from 1 to ∞. **My list** takes words you type in or a `.txt` file, and Settings keeps each list.
+- **Speed up** sends one step faster after a streak and one step slower after an `X`. Points grow with speed and streak, and the best streak and score stay for each kind of practice.
+- **View** shows a run as a **Stage** ring or a **Log** of every try, with a dot under each letter. A run ends with a summary and **Run the Missed Words**.
+
 ## v1.50.2 — 2026-12-21
 
 ### Development
