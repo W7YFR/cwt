@@ -23,8 +23,8 @@ import {
   check,
   isList,
   savedRunOf,
-  CALL_LENGTHS,
-  LETTER_RANGES,
+  CALL_CHARS,
+  WORD_LETTERS,
   lettersOf,
   MINUTES,
   pointsFor,
@@ -63,6 +63,7 @@ import {
   QrmSlider,
   QrnSlider,
   QsbSlider,
+  RangeSlider,
   Section,
   SelectGroup,
   SoundSection,
@@ -172,7 +173,8 @@ const MARKS_HELP =
   "For a finished word, a blue dot means a right letter and a red dot means a wrong one. " +
   "A red dot under a blank means a letter you left out. The word under way gets no dots.";
 const PORTABLE_HELP = "About one call in 5 ends in /P or /M.";
-const CALL_LENGTH_HELP = "How many characters each call sign has, not counting /P or /M. W1AW has 4. KD7ABC has 6.";
+const CALL_LENGTH_HELP =
+  "How many characters each call sign has, not counting /P or /M. W1AW has 4. KD7ABC has 6. Only DX calls have 3, such as G3X.";
 const ADAPTER_FOLLOWS_HELP =
   "When Speed up moves the speed, your Vail adapter's keyer moves with it. When the run ends, the adapter goes back to your speed. " +
   "The keyer takes the character speed only.";
@@ -284,13 +286,19 @@ function signalHz(toneHz: number): number {
   return toneHz >= SIGNAL_SPLIT_HZ ? toneHz - SIGNAL_APART_HZ : toneHz + SIGNAL_APART_HZ;
 }
 
-/** How a finished word went, for the log: its tries and its points. */
-function triesText(round: Round): string {
-  const n = round.tries.length;
-  const tries = `${n} ${n === 1 ? "try" : "tries"}`;
-  if (round.outcome === "right") return `${tries} · +${round.points}`;
-  if (round.outcome === "skipped") return n ? `${tries} · skipped` : "skipped";
-  return `${tries} · missed`;
+/** With Tries at ∞, the tries the color is spread over: by 6, it is as near
+ *  red as it goes. */
+const REDDEST_TRY = 5;
+
+/** The color of a finished word's tries: green for right on the first,
+ *  red for missed or skipped, and between them the later it came right. */
+function triesColor(round: Round, limit: number): string {
+  if (round.outcome !== "right") return "var(--bad)";
+  // Right on the last try allowed is short of a miss's red: 2 of 3 is
+  // yellow, 3 of 3 orange.
+  const steps = limit === 0 ? REDDEST_TRY : limit;
+  const share = Math.min(1, (round.tries.length - 1) / steps);
+  return `color-mix(in oklch, var(--bad) ${Math.round(share * 100)}%, var(--ok))`;
 }
 
 function fmtClock(ms: number): string {
@@ -666,7 +674,7 @@ export function EchoScreen({
       : spec.key === "calls"
         ? {
             next: () =>
-              randomEchoCall(rand, settings.calls, settings.portable, settings.callLength === "any" ? undefined : lettersOf(settings.callLength)),
+              randomEchoCall(rand, settings.calls, settings.portable, lettersOf(settings.callLength)),
           }
         : spec.key === "words"
           ? drawFrom(wordsIn(settings.wordList, lettersOf(settings.letters)), true, rand)
@@ -960,13 +968,18 @@ export function EchoScreen({
               options={CALL_KINDS}
               onChange={(v) => set({ calls: v as EchoSettings["calls"] })}
             />
-            <ChoiceGroup
+            <RangeSlider
               id="echo-call-length"
               label="Characters"
+              lowLabel="Fewest characters in a call sign"
+              highLabel="Most characters in a call sign"
               help={CALL_LENGTH_HELP}
-              value={settings.callLength}
-              options={CALL_LENGTHS.map((l) => ({ value: l, label: l === "any" ? "Any" : l.replace("-", " to ") }))}
-              onChange={(v) => set({ callLength: v })}
+              min={CALL_CHARS.min}
+              max={CALL_CHARS.max}
+              low={lettersOf(settings.callLength).min}
+              high={lettersOf(settings.callLength).max}
+              show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+              onChange={(a, b) => set({ callLength: `${a}-${b}` })}
             />
             <Check
               id="echo-portable"
@@ -986,13 +999,18 @@ export function EchoScreen({
               options={WORD_LISTS}
               onChange={(v) => set({ wordList: v as EchoSettings["wordList"] })}
             />
-            <ChoiceGroup
+            <RangeSlider
               id="echo-letters"
               label="Letters"
+              lowLabel="Fewest letters in a word"
+              highLabel="Most letters in a word"
               help={LETTERS_HELP}
-              value={settings.letters}
-              options={LETTER_RANGES.map((l) => ({ value: l, label: l.replace("-", " to ") }))}
-              onChange={(v) => set({ letters: v })}
+              min={WORD_LETTERS.min}
+              max={WORD_LETTERS.max}
+              low={lettersOf(settings.letters).min}
+              high={lettersOf(settings.letters).max}
+              show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+              onChange={(a, b) => set({ letters: `${a}-${b}` })}
             />
           </>
         )}
@@ -1222,8 +1240,9 @@ export function EchoScreen({
           <span className="bookline">
             <span className="bookn">#</span>
             <span className="bookcell">Word</span>
-            <span className="bookcell">{compact ? "" : "Your tries"}</span>
-            <span className="bookend">Tries · Points</span>
+            {!compact && <span className="bookcell">Your tries</span>}
+            <span className="echocount">Tries</span>
+            <span className="echopts">Points</span>
           </span>
         </li>
         {shown.map((round, i) => {
@@ -1231,38 +1250,36 @@ export function EchoScreen({
           const open = !round.outcome;
           const tries = open && phase === "listening" ? [...round.tries, settings.showSending ? heardText : "…"] : round.tries;
           return (
-            <li key={n} className={open ? "bookrow now" : "bookrow"} data-testid="echo-row" data-outcome={round.outcome ?? "open"}>
+            <li key={n} className="bookrow" data-testid="echo-row" data-outcome={round.outcome ?? "open"}>
               <span className="bookline">
                 <span className="bookn">{n}</span>
                 <span className={round.outcome === "right" || open ? "bookcell" : "bookcell bad"}>
-                  {open ? <span className="echohidden">• • •</span> : round.word}
+                  {open ? <span className="echohidden">•••</span> : round.word}
                 </span>
-                <span className="bookcell echotries">
-                  {!compact &&
-                    (round.outcome === "skipped" && round.tries.length === 0 ? (
-                      <span className="missed">skipped</span>
-                    ) : (
-                      tries.map((t, k) =>
-                        !open && settings.marks ? (
-                          <span key={k} className="echotry">
-                            <RightOnly sent={round.word} typed={t} testId="echo-marks" />
-                          </span>
-                        ) : (
-                          <span key={k} className={open && k === tries.length - 1 ? "echotry you" : "echotry"}>
-                            {t || " "}
-                          </span>
-                        ),
-                      )
-                    ))}
-                </span>
-                <span className="bookend">
-                  <span className={round.outcome === "right" ? "bookscore all" : "bookscore"}>
-                    {open
-                      ? triesShown
-                        ? `${tryNo} of ${triesShown}`
-                        : `try ${tryNo}`
-                      : triesText(round)}
+                {!compact && (
+                  <span className="bookcell echotries">
+                    {tries.map((t, k) =>
+                      !open && settings.marks ? (
+                        <span key={k} className="echotry">
+                          <RightOnly sent={round.word} typed={t} testId="echo-marks" />
+                        </span>
+                      ) : (
+                        <span key={k} className={open && k === tries.length - 1 ? "echotry you" : "echotry"}>
+                          {t || " "}
+                        </span>
+                      ),
+                    )}
                   </span>
+                )}
+                <span
+                  className={open ? "echocount open" : "echocount"}
+                  data-testid="echo-tries"
+                  style={open ? undefined : { color: triesColor(round, settings.tries) }}
+                >
+                  {open ? tryNo : round.tries.length || "–"}
+                </span>
+                <span className={round.outcome === "right" ? "echopts ok" : "echopts"}>
+                  {open ? "" : round.outcome === "right" ? `+${round.points}` : "0"}
                 </span>
               </span>
             </li>

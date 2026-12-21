@@ -25,9 +25,9 @@ export interface EchoSettings {
   calls: CallKind;
   portable: boolean;
   wordList: WordList;
-  /** The letter range of a word, as "3-5". */
+  /** The letter range of a word, as "3-5": from `WORD_LETTERS`. */
   letters: string;
-  /** The length range of a call sign, as "4-5", or "any". */
+  /** The length range of a call sign, as "4-5": from `CALL_CHARS`. */
   callLength: string;
   /** Speed up sets the Vail adapter's keyer speed too. */
   adapterFollows: boolean;
@@ -71,8 +71,20 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   replayRight: false,
 };
 
-export const LETTER_RANGES = ["2-3", "3-5", "4-6", "5-8", "2-8"] as const;
-export const CALL_LENGTHS = ["3-4", "4-5", "5-6", "any"] as const;
+/** The shortest and longest word Letters can choose. */
+export const WORD_LETTERS = { min: 2, max: 8 } as const;
+/** The shortest and longest call Characters can choose, not counting /P
+ *  or /M. No call made is longer. */
+export const CALL_CHARS = { min: 3, max: 6 } as const;
+
+/** A range as stored, "3-5", if it is one inside `within`. */
+function rangeIn(v: unknown, within: { min: number; max: number }): string | null {
+  const m = typeof v === "string" ? /^(\d+)-(\d+)$/.exec(v) : null;
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  return a >= within.min && b <= within.max && a <= b ? `${a}-${b}` : null;
+}
 export const WORD_COUNTS = [10, 25, 50, 100] as const;
 export const MINUTES = [2, 5, 10, 20] as const;
 
@@ -96,8 +108,9 @@ export function settingsOf(raw: unknown): EchoSettings {
     calls: oneOf(r.calls, ["any", "us", "dx"] as const, d.calls),
     portable: typeof r.portable === "boolean" ? r.portable : d.portable,
     wordList: oneOf(r.wordList, ["ham", "common", "both"] as const, d.wordList),
-    letters: oneOf(r.letters, LETTER_RANGES, d.letters),
-    callLength: oneOf(r.callLength, CALL_LENGTHS, d.callLength),
+    letters: rangeIn(r.letters, WORD_LETTERS) ?? d.letters,
+    // "any", from before the slider: the whole range.
+    callLength: r.callLength === "any" ? `${CALL_CHARS.min}-${CALL_CHARS.max}` : (rangeIn(r.callLength, CALL_CHARS) ?? d.callLength),
     adapterFollows: typeof r.adapterFollows === "boolean" ? r.adapterFollows : d.adapterFollows,
     listId: typeof r.listId === "string" ? r.listId : null,
     shuffled: typeof r.shuffled === "boolean" ? r.shuffled : d.shuffled,

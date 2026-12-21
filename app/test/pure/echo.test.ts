@@ -139,6 +139,12 @@ describe("the settings as stored", () => {
     expect(s.view).toBe("log");
     expect(s.marks).toBe(DEFAULT_SETTINGS.marks);
   });
+
+  it("keep a letter or character range only inside its slider", () => {
+    expect(settingsOf({ letters: "2-8", callLength: "3-4" })).toMatchObject({ letters: "2-8", callLength: "3-4" });
+    expect(settingsOf({ letters: "1-9", callLength: "5-3" })).toMatchObject({ letters: DEFAULT_SETTINGS.letters, callLength: DEFAULT_SETTINGS.callLength });
+    expect(settingsOf({ callLength: "any" }).callLength).toBe("3-6");
+  });
 });
 
 describe("a run kept over a reload", () => {

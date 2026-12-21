@@ -3695,3 +3695,14 @@ header .modeswitch button { white-space: nowrap; }
    of their own, the same height whatever is in them. */
 .echodotslot { height: 12px; display: flex; justify-content: center; }
 .echobelow { height: 9rem; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }
+/* Every row of the Echo log is the same box, under way or done, so a row
+   does not move as its word finishes. Tries and Points have columns of
+   their own. */
+.echolog .bookline { grid-template-columns: 2.5rem minmax(0, 11rem) minmax(0, 1fr) 3.5rem 4rem; align-items: baseline; }
+.echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 3rem 3.5rem; }
+.echolog .bookn { padding-top: 0; }
+.echolog .echocount, .echolog .echopts { text-align: right; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
+.echolog .echocount { font-weight: 600; }
+.echolog .bookhead .echocount { font-weight: 400; }
+.echolog .echocount.open { font-weight: 400; }
+.echolog .echopts.ok { color: var(--ok); }

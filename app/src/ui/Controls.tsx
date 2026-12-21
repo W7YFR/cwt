@@ -1686,6 +1686,57 @@ export function PitchSlider({
   );
 }
 
+/** A range with a handle at each end, as Station pitch is: the Echo page's
+ *  letters for a word and characters for a call. `show` writes the range
+ *  for the caption, as 3–5 letters. */
+export function RangeSlider({
+  id,
+  label,
+  lowLabel,
+  highLabel,
+  help,
+  min,
+  max,
+  low,
+  high,
+  show,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  lowLabel: string;
+  highLabel: string;
+  help: string;
+  min: number;
+  max: number;
+  low: number;
+  high: number;
+  show(low: number, high: number): string;
+  onChange(low: number, high: number): void;
+}): React.ReactElement {
+  const about = useHelp(help);
+  return (
+    <div className="group">
+      <label htmlFor={`${id}-low`} title={about.title}>
+        {label} <output id={`${id}-out`}>{show(low, high)}</output>
+      </label>
+      <TwoEnds
+        id={id}
+        lowLabel={lowLabel}
+        highLabel={highLabel}
+        min={min}
+        max={max}
+        step={1}
+        low={low}
+        high={high}
+        disabled={false}
+        onChange={onChange}
+      />
+      {about.tip}
+    </div>
+  );
+}
+
 /** One track with a handle at each end, and the part between them filled.
  *  Its handles are `${id}-low` and `${id}-high`. */
 function TwoEnds({
