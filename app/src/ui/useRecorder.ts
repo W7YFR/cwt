@@ -177,6 +177,10 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
   } = options;
   const vail = useAdapter();
   const keyedNext = adapter && vail.status === "connected";
+  /* The adapter was connected as the page last closed, and is connecting
+     again. Drawn as the adapter until it answers, so a reload does not flash
+     the microphone, and nothing records until it does. */
+  const restoring = adapter && vail.status === "looking";
   /** Where the take under way records from, fixed when it starts. */
   const [keyedNow, setKeyedNow] = useState(false);
   const [devices, setDevices] = useState<InputDevice[]>([]);
@@ -244,7 +248,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
    * explained by the banner at the top of the app. Neither is a prompt worth
    * offering. */
   const access = useMicAccess();
-  const blocked = !keyedNext && (access === "denied" || (access !== "granted" && refused));
+  const blocked = !keyedNext && !restoring && (access === "denied" || (access !== "granted" && refused));
   /* A count cannot be read off a list that has been anonymized.
      
      This briefly skipped the asking step when the browser reported exactly one
@@ -267,7 +271,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
      the step now clears itself the moment the grant lands, which is the thing
      that was actually broken, and it reads the same on every platform. */
   /* The adapter needs no microphone, so nothing to ask and nothing barred. */
-  const needAccess = blocked || keyedNext
+  const needAccess = blocked || keyedNext || restoring
     ? false
     : access === "granted"
       ? false
@@ -469,7 +473,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
          only one of them obeys is not a rule. Blocked, there is nothing
          for either to do; unasked, both ask rather than recording from a
          device that has not been chosen yet. */
-      if (blocked || (!probed && !keyedNext)) return;
+      if (blocked || restoring || (!probed && !keyedNext)) return;
       ev.preventDefault();
       if (needAccess) void grantAccess();
       else if (onStartKey) onStartKey();
@@ -497,12 +501,12 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
 
   return {
     devices,
-    probing: !probed && !keyedNext,
+    probing: (!probed && !keyedNext) || restoring,
     needAccess,
     blocked,
     grantAccess,
     recorder,
-    keyed: recorder ? keyedNow : keyedNext,
+    keyed: recorder ? keyedNow : keyedNext || restoring,
     elapsed,
     level,
     busy,

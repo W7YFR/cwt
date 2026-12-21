@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { IconCog } from "./Icons";
 import { SettingsForm } from "./Controls";
 import { useSoundPanel } from "./soundPanel";
+import { useAdapter } from "./useAdapter";
 import type { InputDevice } from "@/capture/mic";
 import type { Profile } from "@/io/profiles";
 
@@ -166,19 +167,22 @@ export function MicChip({
   keyed?: boolean;
 }): React.ReactElement {
   const host = useSettings();
+  // Still connecting again after a reload.
+  const connecting = useAdapter().status === "looking";
   if (keyed) {
     return (
       <button
         className="calchip micchip ok"
         data-testid="mic-chip"
         data-state="adapter"
-        title="Recording from the Vail adapter. Change it in Settings."
+        data-connecting={connecting}
+        title={connecting ? "Connecting to the Vail adapter. Change it in Settings." : "Recording from the Vail adapter. Change it in Settings."}
         onClick={() => host.show("microphone")}
       >
         <span className="dot" aria-hidden="true" />
         <span className="micname">Vail adapter</span>
         <span aria-hidden="true">·</span>
-        <span>Connected</span>
+        <span>{connecting ? "Connecting" : "Connected"}</span>
       </button>
     );
   }

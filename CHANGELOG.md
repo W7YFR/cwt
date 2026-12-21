@@ -16,6 +16,10 @@ nothing to the site. The next release carries them.
 - **Speed up** sends one step faster after a streak and one step slower after an `X`. Points grow with speed and streak, and the best streak and score stay for each kind of practice.
 - **View** shows a run as a **Stage** ring or a **Log** of every try, with a dot under each letter. A run ends with a summary and **Run the Missed Words**.
 
+### Fixed
+
+- After a reload with a Vail adapter connected, the page no longer flashes **Allow the microphone** before the adapter shows.
+
 ## v1.50.2 — 2026-12-21
 
 ### Development
