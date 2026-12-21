@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.50.0 — 2026-12-21
+
 ### Changed
 
 - **When the next station calls** has a **Wait** slider from 0.5s to 5s. **Consistent**, which was **Immediate**, waits the time set. **Varied** and **Uncertain** set a shortest and longest wait, and each station picks its wait at random between them.
