@@ -73,9 +73,20 @@ const ANY_DX = 0.3;
 /** How often a call ends in /P or /M, with Portable on. */
 const PORTABLE = 0.2;
 
-/** A call of `kind`. With `portable`, now and then with /P or /M. */
-export function randomEchoCall(rand: Rand, kind: CallKind, portable: boolean): string {
-  const call = kind === "us" ? randomCall(rand) : kind === "dx" || rand() < ANY_DX ? dxCall(rand) : randomStation(rand).call;
+function oneCall(rand: Rand, kind: CallKind): string {
+  return kind === "us" ? randomCall(rand) : kind === "dx" || rand() < ANY_DX ? dxCall(rand) : randomStation(rand).call;
+}
+
+/** The most calls drawn to find one of the length asked for. */
+const TRIES_FOR_LENGTH = 500;
+
+/** A call of `kind`, `length` characters long when given, not counting a
+ *  /P or /M. With `portable`, now and then with /P or /M. */
+export function randomEchoCall(rand: Rand, kind: CallKind, portable: boolean, length?: Letters): string {
+  let call = oneCall(rand, kind);
+  if (length) {
+    for (let i = 0; i < TRIES_FOR_LENGTH && (call.length < length.min || call.length > length.max); i++) call = oneCall(rand, kind);
+  }
   return portable && rand() < PORTABLE ? `${call}/${rand() < 0.5 ? "P" : "M"}` : call;
 }
 
@@ -96,9 +107,11 @@ export interface Draw {
   next(): string;
 }
 
-export function drawFrom(words: readonly string[], shuffled: boolean, rand: Rand): Draw {
+/** In order, the draw starts at word `from`, as for a run that goes on
+ *  after a reload. */
+export function drawFrom(words: readonly string[], shuffled: boolean, rand: Rand, from = 0): Draw {
   let left: string[] = [];
-  let at = 0;
+  let at = from;
   let last = "";
   const deal = () => {
     left = [...words];

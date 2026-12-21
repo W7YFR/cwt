@@ -170,6 +170,13 @@ function sendSettings(): void {
   send(buzzerMessage(s.buzzer !== false));
 }
 
+/** Set the adapter's keyer to `wpm` for now, as the Echo page does while
+ *  Speed up moves the speed. Nothing is kept: on the next connect, or when
+ *  your speed is saved, the adapter takes your speed again. */
+export function sendAdapterSpeed(wpm: number): void {
+  if (state.status === "connected") send(speedMessage(wpm));
+}
+
 /** Change a setting. It goes to the adapter at once when connected, and on
  *  every connect after. Undefined leaves it as the adapter has it from then
  *  on. */

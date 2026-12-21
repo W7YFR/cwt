@@ -27,6 +27,10 @@ export interface EchoSettings {
   wordList: WordList;
   /** The letter range of a word, as "3-5". */
   letters: string;
+  /** The length range of a call sign, as "4-5", or "any". */
+  callLength: string;
+  /** Speed up sets the Vail adapter's keyer speed too. */
+  adapterFollows: boolean;
   /** The list My list sends, by id. */
   listId: string | null;
   shuffled: boolean;
@@ -41,6 +45,8 @@ export interface EchoSettings {
   showSending: boolean;
   /** The Log view marks each letter of a finished word. */
   marks: boolean;
+  /** A word you got right plays again after R R. */
+  replayRight: boolean;
 }
 
 export const DEFAULT_SETTINGS: EchoSettings = {
@@ -49,6 +55,8 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   portable: false,
   wordList: "ham",
   letters: "3-5",
+  callLength: "4-5",
+  adapterFollows: true,
   listId: null,
   shuffled: true,
   length: "words",
@@ -60,9 +68,11 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   check: "lenient",
   showSending: true,
   marks: true,
+  replayRight: false,
 };
 
 export const LETTER_RANGES = ["2-3", "3-5", "4-6", "5-8", "2-8"] as const;
+export const CALL_LENGTHS = ["3-4", "4-5", "5-6", "any"] as const;
 export const WORD_COUNTS = [10, 25, 50, 100] as const;
 export const MINUTES = [2, 5, 10, 20] as const;
 
@@ -87,6 +97,8 @@ export function settingsOf(raw: unknown): EchoSettings {
     portable: typeof r.portable === "boolean" ? r.portable : d.portable,
     wordList: oneOf(r.wordList, ["ham", "common", "both"] as const, d.wordList),
     letters: oneOf(r.letters, LETTER_RANGES, d.letters),
+    callLength: oneOf(r.callLength, CALL_LENGTHS, d.callLength),
+    adapterFollows: typeof r.adapterFollows === "boolean" ? r.adapterFollows : d.adapterFollows,
     listId: typeof r.listId === "string" ? r.listId : null,
     shuffled: typeof r.shuffled === "boolean" ? r.shuffled : d.shuffled,
     length: oneOf(r.length, ["words", "time", "endless"] as const, d.length),
@@ -98,6 +110,7 @@ export function settingsOf(raw: unknown): EchoSettings {
     check: oneOf(r.check, ["lenient", "strict"] as const, d.check),
     showSending: typeof r.showSending === "boolean" ? r.showSending : d.showSending,
     marks: typeof r.marks === "boolean" ? r.marks : d.marks,
+    replayRight: typeof r.replayRight === "boolean" ? r.replayRight : d.replayRight,
   };
 }
 
@@ -217,6 +230,71 @@ export function totalsOf(rounds: readonly Round[]): Totals {
     topSpeed: top,
     byTry,
   };
+}
+
+/** A run that a reload cut short, as kept: enough to go on with it. */
+export interface OpenRun {
+  key: Practice;
+  /** The words of a run of the missed words, or null. */
+  words: string[] | null;
+  /** How long the run had gone, ms, for a run of a set time. */
+  elapsedMs: number;
+  start: Speed;
+  speed: Speed;
+  streak: number;
+  toneHz: number;
+  fistSeed: number;
+  sendKey: "keyer" | "bug" | "straight";
+}
+
+/** The run as kept: its words so far, and the run itself while it can go
+ *  on. */
+export interface SavedRun {
+  rounds: Round[];
+  open: OpenRun | null;
+}
+
+function isSpeed(v: unknown): v is Speed {
+  const s = v as Partial<Speed> | null;
+  return !!s && typeof s.charWpm === "number" && typeof s.farnsworthWpm === "number";
+}
+
+function isRound(v: unknown): v is Round {
+  const r = v as Partial<Round> | null;
+  return (
+    !!r &&
+    typeof r.word === "string" &&
+    Array.isArray(r.tries) &&
+    r.tries.every((t) => typeof t === "string") &&
+    (r.outcome === "right" || r.outcome === "missed" || r.outcome === "skipped") &&
+    typeof r.points === "number" &&
+    isSpeed(r.speed)
+  );
+}
+
+function isOpenRun(v: unknown): v is OpenRun {
+  const o = v as Partial<OpenRun> | null;
+  return (
+    !!o &&
+    (o.key === "calls" || o.key === "words" || o.key === "list") &&
+    (o.words === null || (Array.isArray(o.words) && o.words.every((w) => typeof w === "string"))) &&
+    typeof o.elapsedMs === "number" &&
+    isSpeed(o.start) &&
+    isSpeed(o.speed) &&
+    typeof o.streak === "number" &&
+    typeof o.toneHz === "number" &&
+    typeof o.fistSeed === "number" &&
+    (o.sendKey === "keyer" || o.sendKey === "bug" || o.sendKey === "straight")
+  );
+}
+
+/** The run as stored, checked. A word that does not check is dropped. */
+export function savedRunOf(raw: unknown): SavedRun | null {
+  const r = raw as Partial<SavedRun> | null;
+  if (!r || !Array.isArray(r.rounds)) return null;
+  const rounds = r.rounds.filter(isRound);
+  const open = isOpenRun(r.open) ? r.open : null;
+  return rounds.length || open ? { rounds, open } : null;
 }
 
 /** A list of your own, typed in or opened from a file. */

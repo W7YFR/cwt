@@ -2,9 +2,11 @@
  * the speed moves, and where the words come from. */
 
 import { describe, expect, it } from "vitest";
-import { afterRight, afterWrong, check, pointsFor, settingsOf, totalsOf, DEFAULT_SETTINGS, type Round } from "@/echo/echo";
+import { afterRight, afterWrong, check, pointsFor, savedRunOf, settingsOf, totalsOf, DEFAULT_SETTINGS, type Round } from "@/echo/echo";
 import { drawFrom, dxCall, listWords, randomEchoCall, wordsIn } from "@/echo/words";
 import { seeded } from "@/audio/qsb";
+import { overEnded } from "@/timing/live";
+import { targetTiming } from "@/timing/model";
 
 const AT = { charWpm: 20, farnsworthWpm: 20 };
 
@@ -99,6 +101,14 @@ describe("the words", () => {
     for (let i = 0; i < 50; i++) expect(randomEchoCall(rand, "us", false)).toMatch(/^[AKNW][A-Z]?\d[A-Z]{2,3}$/);
   });
 
+  it("keeps a call to the length asked for, not counting /P or /M", () => {
+    const rand = seeded(11);
+    for (const kind of ["any", "us", "dx"] as const) {
+      for (let i = 0; i < 50; i++) expect(randomEchoCall(rand, kind, false, { min: 4, max: 4 })).toHaveLength(4);
+      for (let i = 0; i < 50; i++) expect(randomEchoCall(rand, kind, true, { min: 5, max: 6 }).replace(/\/[PM]$/, "").length).toBeGreaterThanOrEqual(5);
+    }
+  });
+
   it("adds /P or /M now and then with Portable on", () => {
     const rand = seeded(3);
     const calls = Array.from({ length: 200 }, () => randomEchoCall(rand, "any", true));
@@ -128,5 +138,63 @@ describe("the settings as stored", () => {
     expect(s.words).toBe(DEFAULT_SETTINGS.words);
     expect(s.view).toBe("log");
     expect(s.marks).toBe(DEFAULT_SETTINGS.marks);
+  });
+});
+
+describe("a run kept over a reload", () => {
+  const open = {
+    key: "calls",
+    words: null,
+    elapsedMs: 1000,
+    start: AT,
+    speed: AT,
+    streak: 2,
+    toneHz: 600,
+    fistSeed: 1,
+    sendKey: "keyer",
+  };
+  const done = { word: "W1AW", tries: ["W1AW"], outcome: "right", points: 40, speed: AT };
+
+  it("keeps the words done and the run to go on with", () => {
+    expect(savedRunOf({ rounds: [done], open })).toEqual({ rounds: [done], open });
+    expect(savedRunOf({ rounds: [done], open: null })).toEqual({ rounds: [done], open: null });
+  });
+
+  it("drops a word under way or one that does not check, and an empty run", () => {
+    const run = savedRunOf({ rounds: [done, { ...done, outcome: null }, { word: 7 }], open: { ...open, sendKey: "kazoo" } });
+    expect(run).toEqual({ rounds: [done], open: null });
+    expect(savedRunOf({ rounds: [], open: null })).toBeNull();
+    expect(savedRunOf("junk")).toBeNull();
+  });
+
+  it("goes on through a list in order from where it was", () => {
+    const listed = drawFrom(["A", "B", "C"], false, seeded(1), 2);
+    expect([listed.next(), listed.next()]).toEqual(["C", "A"]);
+  });
+});
+
+describe("how soon a turn ends", () => {
+  // At 25 wpm a dit is 48 ms: a right word ends after about 1.2 s of quiet,
+  // a wrong one sent in full after about 2.2 s, anything else after 3 s.
+  const timing = targetTiming(25, 25);
+  const lenient = { word: "HAM", joined: true };
+  const strict = { word: "HAM", joined: false };
+
+  it("ends soon once the word is all there", () => {
+    expect(overEnded("HAM", 1.1, timing, undefined, lenient)).toBe(false);
+    expect(overEnded("HAM", 1.3, timing, undefined, lenient)).toBe(true);
+    expect(overEnded("HA M", 1.3, timing, undefined, lenient)).toBe(true);
+    expect(overEnded("HA M", 1.3, timing, undefined, strict)).toBe(false);
+  });
+
+  it("waits longer for a wrong word sent in full, or a ?, so the error sign can follow", () => {
+    expect(overEnded("HUM", 1.3, timing, undefined, lenient)).toBe(false);
+    expect(overEnded("HUM", 2.3, timing, undefined, lenient)).toBe(true);
+    expect(overEnded("H?", 2.3, timing, undefined, lenient)).toBe(true);
+  });
+
+  it("waits the whole over's time while the word could still come right", () => {
+    expect(overEnded("HA", 2.3, timing, undefined, lenient)).toBe(false);
+    expect(overEnded("HA", 3.1, timing, undefined, lenient)).toBe(true);
   });
 });

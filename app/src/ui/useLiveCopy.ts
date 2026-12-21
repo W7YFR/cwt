@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { Copy, CopyStats } from "@/timing/live";
+import type { Copy, CopyStats, EchoTarget } from "@/timing/live";
 import { micLog } from "@/micdebug";
 import type { Calibration } from "@/dsp";
 import type { CopyAudio, CopyRead, CopyStart } from "./copyPass";
@@ -45,7 +45,9 @@ const LOG_EVERY_MS = 1000;
  *  does. With `lenient`, the over is read at the sender's own timing once there is
  *  enough of it to measure, and a gap near the cut between letters and words
  *  by what makes `words`. With `calibration`, its edges are corrected for
- *  the microphone path. Each takes effect at the next over. */
+ *  the microphone path. With `echo`, the Echo page's word, the turn ends
+ *  sooner once it is sent back, or once it cannot be. Each takes effect at
+ *  the next over. */
 export function useLiveCopy(
   source: LiveSource | null,
   listening: boolean,
@@ -53,6 +55,7 @@ export function useLiveCopy(
   calibration: Calibration | null = null,
   words: readonly string[] = [],
   endWords: readonly string[] = [],
+  echo: EchoTarget | null = null,
 ): OverCopy {
   const [copy, setCopy] = useState<OverCopy>(NONE);
   const recorder = source?.recorder ?? null;
@@ -69,6 +72,8 @@ export function useLiveCopy(
   vocabulary.current = words;
   const ending = useRef(endWords);
   ending.current = endWords;
+  const echoing = useRef(echo);
+  echoing.current = echo;
 
   useEffect(() => {
     setCopy(NONE);
@@ -108,6 +113,7 @@ export function useLiveCopy(
         calibration: correction.current,
         ...(loose.current && vocabulary.current.length ? { words: vocabulary.current } : {}),
         ...(ending.current.length ? { endWords: ending.current } : {}),
+        ...(echoing.current ? { echo: echoing.current } : {}),
       };
       worker.postMessage(start);
     };

@@ -3652,7 +3652,7 @@ header .modeswitch button { white-space: nowrap; }
 .echosay { font: 600 15px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); text-align: center; }
 .echoring.ok .echosay { font: 700 34px/1 var(--mono); color: var(--ok); }
 .echoring.bad .echosay { font: 700 40px/1 var(--mono); color: var(--bad); }
-.echolive { min-height: 34px; font: 600 26px/1.2 var(--mono); letter-spacing: 0.12em; color: var(--you); }
+.echolive { max-width: 100%; min-height: 34px; font: 600 26px/1.2 var(--mono); letter-spacing: 0.12em; color: var(--you); overflow-wrap: anywhere; text-align: center; }
 .echolive.off { min-height: 0; font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; color: var(--ink-faint); }
 .echocaret { display: inline-block; width: 2px; height: 24px; margin-left: 4px; vertical-align: -3px; background: var(--you); }
 /* The word as sent, and as you returned it with its letters marked. */
@@ -3691,3 +3691,7 @@ header .modeswitch button { white-space: nowrap; }
 .echolive .keying { color: var(--ink-faint); }
 /* The words of a list you type in, across the whole row. */
 .echolisttext { grid-column: 1 / -1; }
+/* The ring keeps its place: the dots under it and the text below have rooms
+   of their own, the same height whatever is in them. */
+.echodotslot { height: 12px; display: flex; justify-content: center; }
+.echobelow { height: 9rem; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }

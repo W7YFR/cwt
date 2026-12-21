@@ -1401,6 +1401,29 @@ export function recallEcho(): unknown {
   }
 }
 
+/* The Echo page's run as far as it went, so a reload comes back to it. */
+const ECHO_RUN_KEY = "cwt:echo-run";
+
+/** Remember the Echo page's run, or forget it with null. */
+export function rememberEchoRun(run: unknown): void {
+  try {
+    if (run === null) localStorage.removeItem(ECHO_RUN_KEY);
+    else localStorage.setItem(ECHO_RUN_KEY, JSON.stringify(run));
+  } catch {
+    /* nothing kept; the page still works */
+  }
+}
+
+/** The Echo page's run as last remembered, unchecked, or null. */
+export function recallEchoRun(): unknown {
+  try {
+    const raw = localStorage.getItem(ECHO_RUN_KEY);
+    return raw === null ? null : (JSON.parse(raw) as unknown);
+  } catch {
+    return null;
+  }
+}
+
 /* ---- the Copy page's recording ------------------------------------------- */
 
 /* The recording the Copy page is on, so a reload comes back to it: the file

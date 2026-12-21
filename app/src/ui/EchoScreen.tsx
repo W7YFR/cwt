@@ -22,6 +22,8 @@ import {
   afterWrong,
   check,
   isList,
+  savedRunOf,
+  CALL_LENGTHS,
   LETTER_RANGES,
   lettersOf,
   MINUTES,
@@ -32,13 +34,15 @@ import {
   type Bests,
   type EchoList,
   type EchoSettings,
+  type OpenRun,
   type Practice,
   type Round,
   type Totals,
 } from "@/echo/echo";
 import { drawFrom, listWords, randomEchoCall, wordsIn, type Draw } from "@/echo/words";
+import { appWpm, sendAdapterSpeed } from "@/capture/adapter";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
-import { loadPrefs, loadSpeed, recallEcho, rememberEcho, savePrefs, saveSpeed } from "@/io/storage";
+import { loadPrefs, loadSpeed, recallEcho, recallEchoRun, rememberEcho, rememberEchoRun, savePrefs, saveSpeed } from "@/io/storage";
 import { DEFAULT_SPEED } from "@/qso/cq";
 import type { Speed } from "@/qso/speed";
 import { randomPitch } from "@/qso/station";
@@ -85,13 +89,18 @@ import { HomeButton } from "./Wordmark";
 
 /** R R and X go out at this speed, whatever the word's. */
 const SIGNAL_WPM = 25;
+/** How far R R and X are from the word's pitch, Hz, so they do not sound
+ *  like part of the word. */
+const SIGNAL_APART_HZ = 200;
+/** Above this pitch, R R and X go lower than the word. Below it, higher. */
+const SIGNAL_SPLIT_HZ = 700;
 /** How long after the page's sound ends before the microphone is copied
  *  again, ms. The last of it can still be in the room. */
 const AFTER_SOUND_MS = 250;
 /** How long a word shows after R R before the next one, ms. */
 const SHOW_RIGHT_MS = 1200;
 /** How long a missed or skipped word shows before the next one, ms. */
-const SHOW_MISSED_MS = 2500;
+const SHOW_MISSED_MS = 1500;
 /** The longest one run may record, s. */
 const MAX_RUN_SEC = 3 * 60 * 60;
 /** How loud the page sends, as the QSO page's station. */
@@ -157,10 +166,17 @@ const SPEED_UP_HELP =
   "It never goes slower than the speed you set. Each new run starts at the speed you set.";
 const CHECK_HELP = "How close your sending must be to the word to count as right.";
 const SENDING_HELP = "Hide your sending to copy and send by ear alone.";
+const REPLAY_RIGHT_HELP =
+  "After R R, the page sends the word once more while it shows. A word you missed or skipped always plays again.";
 const MARKS_HELP =
   "For a finished word, a blue dot means a right letter and a red dot means a wrong one. " +
   "A red dot under a blank means a letter you left out. The word under way gets no dots.";
 const PORTABLE_HELP = "About one call in 5 ends in /P or /M.";
+const CALL_LENGTH_HELP = "How many characters each call sign has, not counting /P or /M. W1AW has 4. KD7ABC has 6.";
+const ADAPTER_FOLLOWS_HELP =
+  "When Speed up moves the speed, your Vail adapter's keyer moves with it. When the run ends, the adapter goes back to your speed. " +
+  "The keyer takes the character speed only.";
+const NO_ADAPTER = "Connect a Vail adapter in Settings, under Input.";
 const LETTERS_HELP = "How many letters each word has.";
 const LIST_HELP = "The list My list sends. Open a .txt file with a space or a new line between words, or type the words in.";
 const RUN_HELP = "When the run ends.";
@@ -186,9 +202,10 @@ function EchoGuide(): React.ReactElement {
         </p>
         <h3>Useful to know</h3>
         <ul className="qsosend">
-          <li>Start sending when the ring turns blue. The page checks what you sent after a pause.</li>
+          <li>Start sending when the ring turns blue. The page checks what you sent after a pause. The pause is shorter once you have sent the whole word.</li>
           <li>
-            The page answers <code>R R</code> when you send the word right, and <code>X</code> when you do not.
+            The page answers <code>R R</code> when you send the word right, and <code>X</code> when you do not. Both
+            come at a different pitch from the word.
           </li>
           <li>
             Send <code>?</code> to hear the word again. A <code>?</code> uses up one try, the same as a wrong word.
@@ -242,6 +259,7 @@ interface Run {
   draw: Draw;
   /** The words it holds, for a run of the missed words. */
   only: number | null;
+  words: string[] | null;
   started: number;
   start: Speed;
   speed: Speed;
@@ -259,6 +277,20 @@ interface Summary {
   missed: string[];
   newBest: boolean;
   start: Speed;
+}
+
+/** The pitch of R R and X for a word sent at `toneHz`. */
+function signalHz(toneHz: number): number {
+  return toneHz >= SIGNAL_SPLIT_HZ ? toneHz - SIGNAL_APART_HZ : toneHz + SIGNAL_APART_HZ;
+}
+
+/** How a finished word went, for the log: its tries and its points. */
+function triesText(round: Round): string {
+  const n = round.tries.length;
+  const tries = `${n} ${n === 1 ? "try" : "tries"}`;
+  if (round.outcome === "right") return `${tries} · +${round.points}`;
+  if (round.outcome === "skipped") return n ? `${tries} · skipped` : "skipped";
+  return `${tries} · missed`;
 }
 
 function fmtClock(ms: number): string {
@@ -442,7 +474,7 @@ export function EchoScreen({
     player.playTarget(timeline, {
       peak: PEAK,
       padSec: 0.1,
-      voice: { toneHz: run.toneHz, filterQ: 3 },
+      voice: { toneHz: plain ? signalHz(run.toneHz) : run.toneHz, filterQ: 3 },
       air: {
         ...(qsbDb > 0 && fade.current ? { fade: { fade: fade.current.fade, atSec: performance.now() / 1000 } } : {}),
         ...(bandMix ? { band: bandMix.band } : {}),
@@ -453,20 +485,23 @@ export function EchoScreen({
 
   /* ---- the run --------------------------------------------------------------- */
   const run = useRef<Run | null>(null);
-  const [rounds, setRoundsRaw] = useState<Round[]>([]);
+  /** The run a reload left: its words so far, and the run, to go on with. */
+  const [saved] = useState(() => savedRunOf(recallEchoRun()));
+  const [paused, setPaused] = useState<OpenRun | null>(saved?.open ?? null);
+  const [rounds, setRoundsRaw] = useState<Round[]>(() => saved?.rounds ?? []);
   const roundsRef = useRef(rounds);
   const setRounds = (next: Round[]) => {
     roundsRef.current = next;
     setRoundsRaw(next);
   };
   /** The speed the run sends at now, for the decoder and the readout. */
-  const [runSpeed, setRunSpeed] = useState<Speed>(speed);
-  const [streak, setStreak] = useState(0);
+  const [runSpeed, setRunSpeed] = useState<Speed>(() => saved?.open?.speed ?? speed);
+  const [streak, setStreak] = useState(() => saved?.open?.streak ?? 0);
   /** How the last turn went, for the stage. */
   const [last, setLast] = useState<"right" | "wrong" | "missed" | "skipped" | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   /** The run to begin once the microphone opens. */
-  const pendingRun = useRef<{ key: Practice; words: string[] | null } | null>(null);
+  const pendingRun = useRef<{ key: Practice; words: string[] | null; resume?: OpenRun } | null>(null);
   const [starting, setStarting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -489,7 +524,11 @@ export function EchoScreen({
     return profile ? calibrationOf(profile) : null;
   }, [profiles, profileId, rec.keyed]);
   const source = useMemo(() => (recorder ? { recorder, ...runSpeed } : null), [recorder, runSpeed]);
-  const copy = useLiveCopy(source, phase === "listening", settings.check === "lenient", calibration);
+  const echoTarget = useMemo(() => {
+    const word = rounds[rounds.length - 1]?.word;
+    return word ? { word, joined: settings.check === "lenient" } : null;
+  }, [rounds, settings.check]);
+  const copy = useLiveCopy(source, phase === "listening", settings.check === "lenient", calibration, [], [], echoTarget);
   /** The last turn answered. A turn at or before it is not read again. */
   const answered = useRef(-1);
   const copyTurn = useRef(copy.turn);
@@ -542,6 +581,17 @@ export function EchoScreen({
     setRounds([...roundsRef.current, { word, tries: [], outcome: null, points: 0, speed: r.speed }]);
     sendWord(word);
   };
+  /** A missed or skipped word shows, and the page sends it once more, so
+   *  you see it and hear it together. The microphone stays off. */
+  const reveal = (word: string, ms = SHOW_MISSED_MS) => {
+    const r = run.current;
+    if (!r) return;
+    setPhase("shown");
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      play(word, r.speed, r, false, () => showFor(ms));
+    }, AFTER_SOUND_MS);
+  };
   const showFor = (ms: number) => {
     setPhase("shown");
     timer.current = setTimeout(() => {
@@ -573,7 +623,7 @@ export function EchoScreen({
       setRunSpeed(r.speed);
       patchCurrent({ tries, outcome: "right", points });
       setLast("right");
-      play("R R", signal, r, true, () => showFor(SHOW_RIGHT_MS));
+      play("R R", signal, r, true, () => (settings.replayRight ? reveal(round.word, SHOW_RIGHT_MS) : showFor(SHOW_RIGHT_MS)));
       return;
     }
     r.streak = 0;
@@ -583,7 +633,7 @@ export function EchoScreen({
     const out = settings.tries > 0 && tries.length >= settings.tries;
     patchCurrent({ tries, ...(out ? { outcome: "missed" as const } : {}) });
     setLast(out ? "missed" : "wrong");
-    play("X", signal, r, true, () => (out ? showFor(SHOW_MISSED_MS) : sendWord(round.word)));
+    play("X", signal, r, true, () => (out ? reveal(round.word) : sendWord(round.word)));
   };
   useEffect(() => {
     if (phase !== "listening" || !copy.over || copy.turn === answered.current) return;
@@ -602,19 +652,25 @@ export function EchoScreen({
     setStreak(0);
     patchCurrent({ outcome: "skipped" });
     setLast("skipped");
-    showFor(SHOW_MISSED_MS);
+    reveal(round.word);
   };
 
-  const begin = (spec: { key: Practice; words: string[] | null }) => {
+  const begin = (spec: { key: Practice; words: string[] | null; resume?: OpenRun }) => {
     const rand = Math.random;
     const list = kept.lists.find((l) => l.id === settings.listId);
+    const resume = spec.resume;
+    /** Words already done, when the run goes on after a reload. */
+    const from = resume ? roundsRef.current.length : 0;
     const draw: Draw = spec.words
-      ? drawFrom(spec.words, false, rand)
+      ? drawFrom(spec.words, false, rand, from)
       : spec.key === "calls"
-        ? { next: () => randomEchoCall(rand, settings.calls, settings.portable) }
+        ? {
+            next: () =>
+              randomEchoCall(rand, settings.calls, settings.portable, settings.callLength === "any" ? undefined : lettersOf(settings.callLength)),
+          }
         : spec.key === "words"
           ? drawFrom(wordsIn(settings.wordList, lettersOf(settings.letters)), true, rand)
-          : drawFrom(list?.words ?? [], settings.shuffled, rand);
+          : drawFrom(list?.words ?? [], settings.shuffled, rand, from);
     const keys = keyStyle.keys;
     const sendKey: KeyKind = keys
       ? keys[Math.floor(rand() * keys.length)]!
@@ -623,21 +679,38 @@ export function EchoScreen({
         : rand() < 0.07
           ? "straight"
           : "keyer";
-    run.current = {
-      key: spec.key,
-      draw,
-      only: spec.words ? spec.words.length : null,
-      started: Date.now(),
-      start: speed,
-      speed,
-      streak: 0,
-      toneHz: randomPitch(rand, pitch),
-      fistSeed: Math.floor(rand() * 2 ** 31),
-      sendKey,
-    };
-    setRounds([]);
-    setStreak(0);
-    setRunSpeed(speed);
+    run.current = resume
+      ? {
+          key: resume.key,
+          draw,
+          only: resume.words ? resume.words.length : null,
+          words: resume.words,
+          started: Date.now() - resume.elapsedMs,
+          start: resume.start,
+          speed: resume.speed,
+          streak: resume.streak,
+          toneHz: resume.toneHz,
+          fistSeed: resume.fistSeed,
+          sendKey: resume.sendKey,
+        }
+      : {
+          key: spec.key,
+          draw,
+          only: spec.words ? spec.words.length : null,
+          words: spec.words,
+          started: Date.now(),
+          start: speed,
+          speed,
+          streak: 0,
+          toneHz: randomPitch(rand, pitch),
+          fistSeed: Math.floor(rand() * 2 ** 31),
+          sendKey,
+        };
+    const r = run.current;
+    if (!resume) setRounds([]);
+    setPaused(null);
+    setStreak(r.streak);
+    setRunSpeed(r.speed);
     setSummary(null);
     setLast(null);
     nextWord();
@@ -687,6 +760,44 @@ export function EchoScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder]);
 
+  /* The run is kept as it goes, so a reload comes back to it: the words done,
+     and the run itself while it can go on. A word under way is not kept. */
+  const saveRun = useRef(() => {});
+  saveRun.current = () => {
+    const r = run.current;
+    const done = roundsRef.current.filter((x) => x.outcome);
+    const open: OpenRun | null = r
+      ? {
+          key: r.key,
+          words: r.words,
+          elapsedMs: Date.now() - r.started,
+          start: r.start,
+          speed: r.speed,
+          streak: r.streak,
+          toneHz: r.toneHz,
+          fistSeed: r.fistSeed,
+          sendKey: r.sendKey,
+        }
+      : paused;
+    rememberEchoRun(done.length || open ? { rounds: done, open } : null);
+  };
+  useEffect(() => saveRun.current(), [rounds, paused, phase]);
+  useEffect(() => {
+    const save = () => saveRun.current();
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, []);
+
+  /* With Speed up, the Vail adapter's keyer keeps up with the run. When the
+     run ends, or the box is cleared, it goes back to your speed. */
+  const followWpm = running && settings.adapterFollows ? runSpeed.charWpm : null;
+  useEffect(() => {
+    sendAdapterSpeed(followWpm ?? appWpm());
+  }, [followWpm]);
+
   /* A clock for a timed run. */
   useEffect(() => {
     if (!running || settings.length !== "time") return;
@@ -696,17 +807,21 @@ export function EchoScreen({
 
   const list = kept.lists.find((l) => l.id === settings.listId) ?? null;
   const noList = settings.practice === "list" && (!list || list.words.length === 0);
-  const start = (words: string[] | null = null) => {
-    if (noList && !words) return;
+  const start = (words: string[] | null = null, resume?: OpenRun) => {
+    if (noList && !words && !resume) return;
     player.wake();
     setSummary(null);
-    pendingRun.current = { key: settings.practice, words };
+    if (!resume) setPaused(null);
+    pendingRun.current = resume ? { key: resume.key, words: resume.words, resume } : { key: settings.practice, words };
     setStarting(true);
     void rec.start().finally(() => setStarting(false));
   };
   const startRef = useRef<() => void>(() => {});
   startRef.current = () => {
-    if (!recorder && !starting) start();
+    if (!recorder && !starting) {
+      if (paused) start(null, paused);
+      else start();
+    }
   };
   stopRef.current = () => {
     if (run.current) finish();
@@ -757,7 +872,15 @@ export function EchoScreen({
     settings.length === "words" ? `×${settings.words}` : settings.length === "time" ? `${settings.minutes} min` : "∞";
   const practiceLabel =
     settings.practice === "calls" ? "Calls" : settings.practice === "words" ? "Words" : list ? listName(list.name) : "My list";
-  const heardText = copy.text + (copy.keying ?? "");
+  /* Your sending on this turn. Until the decoder starts the turn, it still
+     holds the last one, which must not show. */
+  const fresh = phase === "listening" && copy.turn > answered.current;
+  const liveText = fresh ? copy.text : "";
+  // A lone dit with nothing before it can be a click as the turn starts, so
+  // it does not show until more follows, as the decoder reads it.
+  const keying = fresh ? (copy.keying ?? "") : "";
+  const liveKeying = liveText || keying.length > 1 || keying.includes("-") ? keying : "";
+  const heardText = liveText + liveKeying;
   const r = run.current;
   const tryNo = current && !current.outcome ? current.tries.length + 1 : current?.tries.length ?? 0;
   const triesShown = settings.tries === 0 ? null : settings.tries;
@@ -765,7 +888,7 @@ export function EchoScreen({
   const wordNo = totals.done + (current && !current.outcome ? 1 : 0);
 
   const STATE: Record<Phase, string> = {
-    idle: summary ? "Done" : "Ready",
+    idle: summary ? "Done" : paused ? "Paused" : "Ready",
     sending: "Listen",
     listening: "Your turn",
     answer: last === "right" ? "Right" : "Wrong",
@@ -773,7 +896,9 @@ export function EchoScreen({
   };
   const status =
     phase === "idle"
-      ? noList
+      ? paused
+        ? "Press Continue to go on with this run, or New Run to start over."
+        : noList
         ? "Open a list or type one in under Practice."
         : summary
           ? "Press Start for a new run."
@@ -834,6 +959,14 @@ export function EchoScreen({
               value={settings.calls}
               options={CALL_KINDS}
               onChange={(v) => set({ calls: v as EchoSettings["calls"] })}
+            />
+            <ChoiceGroup
+              id="echo-call-length"
+              label="Characters"
+              help={CALL_LENGTH_HELP}
+              value={settings.callLength}
+              options={CALL_LENGTHS.map((l) => ({ value: l, label: l === "any" ? "Any" : l.replace("-", " to ") }))}
+              onChange={(v) => set({ callLength: v })}
             />
             <Check
               id="echo-portable"
@@ -961,6 +1094,14 @@ export function EchoScreen({
           charHelp={STRAIGHT_SPEED_HELP}
         />
         {speedUpChoice}
+        <Check
+          id="echo-adapter-follows"
+          label="Sync Vail speed"
+          help={ADAPTER_FOLLOWS_HELP}
+          barred={rec.keyed ? null : NO_ADAPTER}
+          checked={settings.adapterFollows}
+          onChange={(adapterFollows) => set({ adapterFollows })}
+        />
       </div>
     </Section>
   );
@@ -983,7 +1124,16 @@ export function EchoScreen({
   const pageSection = (
     <>
       <Section name="view" title="The page">
-        <div className="panelgroups">{viewChoice}</div>
+        <div className="panelgroups">
+          {viewChoice}
+          <Check
+            id="echo-replay-right"
+            label="Play a word I got right again"
+            help={REPLAY_RIGHT_HELP}
+            checked={settings.replayRight}
+            onChange={(replayRight) => set({ replayRight })}
+          />
+        </div>
       </Section>
       <Section name="you" title="Your turn">
         <div className="panelgroups">
@@ -1073,7 +1223,7 @@ export function EchoScreen({
             <span className="bookn">#</span>
             <span className="bookcell">Word</span>
             <span className="bookcell">{compact ? "" : "Your tries"}</span>
-            <span className="bookend">{compact ? "Points" : "Tries · Points"}</span>
+            <span className="bookend">Tries · Points</span>
           </span>
         </li>
         {shown.map((round, i) => {
@@ -1111,13 +1261,7 @@ export function EchoScreen({
                       ? triesShown
                         ? `${tryNo} of ${triesShown}`
                         : `try ${tryNo}`
-                      : compact
-                        ? round.outcome === "right"
-                          ? `+${round.points}`
-                          : round.outcome === "skipped"
-                            ? "skipped"
-                            : "0"
-                        : `${round.tries.length} · ${round.outcome === "right" ? `+${round.points}` : "0"}`}
+                      : triesText(round)}
                   </span>
                 </span>
               </span>
@@ -1157,15 +1301,25 @@ export function EchoScreen({
                 : "Ready"}
         </span>
       </div>
+      <div className="echodotslot">
+        {(phase === "sending" || phase === "listening" || phase === "answer") && current && !current.outcome && triesShown && (
+          <div className="echotriesdots" aria-label={`Try ${tryNo} of ${triesShown}`}>
+            {Array.from({ length: triesShown }, (_, k) => (
+              <i key={k} className={k < current.tries.length ? "used" : k === current.tries.length ? "now" : undefined} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="echobelow">
       {phase === "listening" &&
         (settings.showSending ? (
           <div className="echolive" data-testid="echo-live">
-            {copy.text}
-            {copy.keying && <span className="keying">{copy.keying}</span>}
+            {liveText}
+            {liveKeying && <span className="keying">{liveKeying}</span>}
             <span className="echocaret" aria-hidden="true" />
           </div>
         ) : (
-          <div className="echolive off">{copy.text.trim() ? "Hearing you." : "Send the word back."}</div>
+          <div className="echolive off">{liveText.trim() ? "Hearing you." : "Send the word back."}</div>
         ))}
       {phase === "sending" && <div className="echolive off">The microphone is off while the page sends.</div>}
       {shownRound && (
@@ -1187,13 +1341,7 @@ export function EchoScreen({
           {shownRound.outcome === "right" ? `+${shownRound.points} · streak ${streak}` : `0 points · streak 0`}
         </div>
       )}
-      {(phase === "sending" || phase === "listening" || phase === "answer") && current && !current.outcome && triesShown && (
-        <div className="echotriesdots" aria-label={`Try ${tryNo} of ${triesShown}`}>
-          {Array.from({ length: triesShown }, (_, k) => (
-            <i key={k} className={k < current.tries.length ? "used" : k === current.tries.length ? "now" : undefined} />
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 
@@ -1203,14 +1351,14 @@ export function EchoScreen({
       <b>{value}</b>
     </div>
   );
-  const stats = running ? (
+  const stats = running || paused ? (
     <div className="echostats">
       {r && r.only !== null
         ? stat("Word", `${Math.max(1, Math.min(wordNo, r.only))} of ${r.only}`, "echo-count")
         : settings.length === "words"
           ? stat("Word", `${Math.max(1, Math.min(wordNo, settings.words))} of ${settings.words}`, "echo-count")
-          : settings.length === "time" && r
-            ? stat("Time left", fmtClock(settings.minutes * 60_000 - (now - r.started)), "echo-time")
+          : settings.length === "time" && (r || paused)
+            ? stat("Time left", fmtClock(settings.minutes * 60_000 - (r ? now - r.started : paused!.elapsedMs)), "echo-time")
             : stat("Words", String(totals.done), "echo-count")}
       {stat("Streak", String(streak), "echo-streak", streak > 0 ? "ok" : undefined)}
       {stat("Points", totals.points.toLocaleString(), "echo-points")}
@@ -1242,14 +1390,22 @@ export function EchoScreen({
                   Allow the microphone
                 </button>
               ) : !recorder ? (
-                <button
-                  className="primary"
-                  data-testid="echo-start"
-                  disabled={rec.probing || rec.blocked || rec.busy || starting || noList}
-                  onClick={() => start()}
-                >
-                  <RecDot /> {starting ? "Starting…" : "Start"}
-                </button>
+                <>
+                  <button
+                    className="primary"
+                    data-testid={paused ? "echo-continue" : "echo-start"}
+                    disabled={rec.probing || rec.blocked || rec.busy || starting || (noList && !paused)}
+                    onClick={() => (paused ? start(null, paused) : start())}
+                  >
+                    <RecDot /> {starting ? "Starting…" : paused ? "Continue" : "Start"}
+                  </button>
+                  {/* New Run drops the run a reload left, and starts one afresh. */}
+                  {paused && !starting && (
+                    <button data-testid="echo-new-run-toolbar" disabled={rec.probing || rec.blocked || rec.busy || noList} onClick={() => start()}>
+                      New Run
+                    </button>
+                  )}
+                </>
               ) : (
                 <LevelMeter level={rec.level} />
               )}
