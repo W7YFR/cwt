@@ -1058,6 +1058,7 @@ export function QsoScreen({
   const rec = useRecorder({
     deviceId,
     adapter: true,
+    follow: true,
     onClip: () => {},
     onError,
     onStart: quiet,
