@@ -1351,7 +1351,8 @@ export function EchoScreen({
         ) : (
           <div className="echolive off">{liveText.trim() ? "Hearing you." : "Send the word back."}</div>
         ))}
-      {phase === "sending" && <div className="echolive off">The microphone is off while the page sends.</div>}
+      {/* Only for the microphone: the Vail adapter hears nothing but the key. */}
+      {phase === "sending" && !rec.keyed && <div className="echolive off">The microphone is off while the page sends.</div>}
       {shownRound && (
         <div className="echoreveal" data-testid="echo-reveal">
           <span className="echok">Sent</span>
