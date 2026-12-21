@@ -9,7 +9,7 @@ nothing to the site. The next release carries them.
 
 ### Fixed
 
-- A Vail adapter connected during a QSO session is heard at once. You no longer have to stop and start the session.
+- A Vail adapter connected during a QSO session is heard at once, with no stop and start. When the adapter is disconnected, the session goes back to the microphone.
 
 ## v1.50.0 — 2026-12-21
 
