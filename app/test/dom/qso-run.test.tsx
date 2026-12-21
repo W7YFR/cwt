@@ -3,25 +3,27 @@
  */
 
 import { act } from "react";
+import { fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { $, $$, callIn, click, ended, fill, key, mount, note, open, press, send, settingsTab, state, theirs, unmount, until, useQsoRig, wait, yourTurn } from "../qso-rig";
 import { heard } from "../qso-fakes";
 import { loadPrefs } from "@/io/storage";
-import type { NextCall, NextCaller } from "@/qso/caller";
+import type { NextCall, NextCaller, NextWait } from "@/qso/caller";
 
 vi.mock("@/capture/mic", async (real) => (await import("../qso-fakes")).fakeMic(await real()));
 vi.mock("@/audio/player", async (real) => (await import("../qso-fakes")).fakePlayer(await real()));
 
 /** The waits for the next station: each setting asked for, and a draw to
  *  give in place of the real one, when set. */
-const nextCalls = vi.hoisted(() => ({ asked: [] as NextCaller[], give: null as NextCall | null }));
+const nextCalls = vi.hoisted(() => ({ asked: [] as NextCaller[], waits: [] as NextWait[], give: null as NextCall | null }));
 vi.mock("@/qso/caller", async (real) => {
   const actual = await real<typeof import("@/qso/caller")>();
   return {
     ...actual,
-    whenNext: (when: NextCaller, rand: () => number) => {
+    whenNext: (when: NextCaller, wait: NextWait, rand: () => number) => {
       nextCalls.asked.push(when);
-      return nextCalls.give ?? actual.whenNext(when, rand);
+      nextCalls.waits.push(wait);
+      return nextCalls.give ?? actual.whenNext(when, wait, rand);
     },
   };
 });
@@ -106,6 +108,7 @@ describe("a run after a reload", () => {
 describe("when the next station calls", () => {
   beforeEach(() => {
     nextCalls.asked = [];
+    nextCalls.waits = [];
     nextCalls.give = null;
   });
 
@@ -118,11 +121,18 @@ describe("when the next station calls", () => {
     return before;
   }
 
-  it("is Immediate with no setting", async () => {
+  it("is Consistent with no setting", async () => {
     await open({ qsoTheirText: "before" });
     const before = await workOne();
     await until("the next station", () => theirs().length > before);
-    expect(nextCalls.asked).toEqual(["immediate"]);
+    expect(nextCalls.asked).toEqual(["consistent"]);
+  });
+
+  it("takes the waits set in Settings", async () => {
+    await open({ qsoTheirText: "before", qsoNextCall: "varied", qsoNextCallSec: 2, qsoNextCallRange: { lowSec: 0.5, highSec: 1.5 } });
+    const before = await workOne();
+    await until("the next station", () => theirs().length > before);
+    expect(nextCalls.waits).toEqual([{ sec: 2, lowSec: 0.5, highSec: 1.5 }]);
   });
 
   it("Varied: the next station still calls on its own", async () => {
@@ -163,6 +173,35 @@ describe("when the next station calls", () => {
     act(() => mount({ ...loadPrefs() }));
     await settingsTab("page");
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  });
+
+  it("shows one wait slider for Consistent, and one with two ends for Varied and Uncertain", async () => {
+    mount({});
+    await settingsTab("page");
+    const buttons = () => $$<HTMLButtonElement>('[data-testid="qso-next-caller"] button');
+    const one = () => document.getElementById("next-wait") as HTMLInputElement | null;
+    const low = () => document.getElementById("next-wait-low") as HTMLInputElement | null;
+    const high = () => document.getElementById("next-wait-high") as HTMLInputElement | null;
+    expect(one()).not.toBeNull();
+    expect(low()).toBeNull();
+    act(() => fireEvent.change(one()!, { target: { value: "4.5" } }));
+    expect(loadPrefs().qsoNextCallSec).toBe(4.5);
+
+    await click(buttons()[1]!);
+    expect(one()).toBeNull();
+    expect(low()).not.toBeNull();
+    act(() => fireEvent.change(high()!, { target: { value: "5" } }));
+    act(() => fireEvent.change(low()!, { target: { value: "2" } }));
+    expect(loadPrefs().qsoNextCallRange).toEqual({ lowSec: 2, highSec: 5 });
+    // The high end stops at the low end.
+    act(() => fireEvent.change(high()!, { target: { value: "1" } }));
+    expect(loadPrefs().qsoNextCallRange).toEqual({ lowSec: 2, highSec: 2 });
+
+    // Uncertain shares Varied's ends.
+    await click(buttons()[2]!);
+    expect(low()!.value).toBe("2");
+    expect(high()!.value).toBe("2");
+    expect(loadPrefs().qsoNextCallSec).toBe(4.5);
   });
 });
 

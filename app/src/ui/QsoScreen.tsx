@@ -38,7 +38,7 @@ import { onSuggestedReplies, suggestedRepliesOn } from "@/devtools";
 import { FORMATS } from "@/qso/formats";
 import { fmtSpeed } from "./format";
 import { callIn, following, isRun, respond, type AnyQso } from "@/qso/run";
-import { whenNext, type NextCall, type NextCaller } from "@/qso/caller";
+import { DEFAULT_WAIT, whenNext, type NextCall, type NextCaller, type NextWait } from "@/qso/caller";
 import { fromTop, isScript, newScript, openScript, scriptReport, stationFirst, type ScriptQso } from "@/qso/script";
 import { hint, meOf, seededVoice, THEIR_CALL, THEIR_NAME } from "@/qso/hint";
 import { exchangeReport, itemLabels } from "@/qso/report";
@@ -87,6 +87,7 @@ import {
   Section,
   SoundSection,
   BreakInSlider,
+  NextWaitSlider,
   PitchSlider,
   usePitchRange,
   DEFAULT_BREAK_IN_MS,
@@ -341,14 +342,14 @@ const KINDS: ReadonlyArray<Option<GuideId>> = [
   { value: "cwt", label: "CWT", note: "A fast contest: your name and CWops number, or your state." },
 ];
 const NEXT_CALLERS: ReadonlyArray<Option<NextCaller>> = [
-  { value: "immediate", label: "Immediate", note: "A few seconds after your TU, every time." },
-  { value: "varied", label: "Varied", note: "At once or after a longer wait, changing from one station to the next." },
+  { value: "consistent", label: "Consistent", note: "The same wait after your TU, every time." },
+  { value: "varied", label: "Varied", note: "A different wait each time, picked at random between the shortest and longest you set." },
   { value: "uncertain", label: "Uncertain", note: "As Varied, and now and then nobody calls until you call CQ again." },
 ];
 const NEXT_CALLER_HELP =
-  "In a contest or POTA QSO, how soon the next station calls after your TU. *Immediate* waits a " +
-  "few seconds. *Varied* calls at once or after a longer wait, changing from one station to the " +
-  "next. *Uncertain* does the same, and now and then nobody calls until you call CQ again.";
+  "In a contest or POTA QSO, how soon the next station calls after your TU. *Consistent* waits the " +
+  "same time every time. *Varied* picks a different wait each time, between the shortest and longest " +
+  "you set. *Uncertain* does the same, and now and then nobody calls until you call CQ again.";
 const KIND_HELP =
   "The kind of QSO the suggested reply calls CQ for, and the one the guide's *Examples* show. " +
   "A CQ that starts another kind changes it.";
@@ -665,10 +666,22 @@ export function QsoScreen({
     setHintsRaw(next);
     savePrefs({ ...loadPrefs(), qsoHints: next });
   };
-  const [nextCaller, setNextCallerRaw] = useState<NextCaller>(() => loadPrefs().qsoNextCall ?? "immediate");
+  const [nextCaller, setNextCallerRaw] = useState<NextCaller>(() => loadPrefs().qsoNextCall ?? "consistent");
   const setNextCaller = (next: NextCaller) => {
     setNextCallerRaw(next);
     savePrefs({ ...loadPrefs(), qsoNextCall: next });
+  };
+  const [nextWaitSet, setNextWaitRaw] = useState<NextWait>(() => {
+    const p = loadPrefs();
+    return {
+      sec: p.qsoNextCallSec ?? DEFAULT_WAIT.sec,
+      lowSec: p.qsoNextCallRange?.lowSec ?? DEFAULT_WAIT.lowSec,
+      highSec: p.qsoNextCallRange?.highSec ?? DEFAULT_WAIT.highSec,
+    };
+  });
+  const setNextWait = (next: NextWait) => {
+    setNextWaitRaw(next);
+    savePrefs({ ...loadPrefs(), qsoNextCallSec: next.sec, qsoNextCallRange: { lowSec: next.lowSec, highSec: next.highSec } });
   };
   const [yourText, setYourTextRaw] = useState<YourText>(() => loadPrefs().qsoYourText ?? "sent");
   const setYourText = (next: YourText) => {
@@ -1223,14 +1236,14 @@ export function QsoScreen({
     setNote(copyDue(n) ? "Finish your copy." : "");
     recorder?.restart();
     setPhase("listening");
-    nextWait.current = whenNext(nextCaller, Math.random);
+    nextWait.current = whenNext(nextCaller, nextWaitSet, Math.random);
     waitForNext();
   };
 
   /** In a run between QSOs, the next station calls after its wait unless
    *  you send first, or nobody does. */
   const waitForNext = () => {
-    const wait = (nextWait.current ??= whenNext(nextCaller, Math.random));
+    const wait = (nextWait.current ??= whenNext(nextCaller, nextWaitSet, Math.random));
     if (nextCall.current !== null) clearTimeout(nextCall.current);
     nextCall.current = null;
     // Not until your copy of the station's last line is locked. Locking it
@@ -3156,6 +3169,7 @@ export function QsoScreen({
                     options={NEXT_CALLERS}
                     onChange={(v) => setNextCaller(v as NextCaller)}
                   />
+                  <NextWaitSlider when={nextCaller} wait={nextWaitSet} onChange={setNextWait} />
                   <KeyStyleGroup ks={keyStyle} />
                   <Check
                     id="qso-blur-call"
