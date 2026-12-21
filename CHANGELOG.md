@@ -7,6 +7,12 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.50.2 — 2026-12-21
+
+### Development
+
+- Vite is 6.4.6, ws is 8.23.4 and semver is 6.3.2.
+
 ## v1.50.1 — 2026-12-21
 
 ### Fixed
