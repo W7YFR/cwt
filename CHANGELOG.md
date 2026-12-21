@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Fixed
+
+- A Vail adapter connected during a QSO session is heard at once. You no longer have to stop and start the session.
+
 ## v1.50.0 — 2026-12-21
 
 ### Changed

@@ -37,6 +37,10 @@ export interface UseRecorderOptions {
    *  microphone. For a page that grades your sending. Off for a page that
    *  listens to the air or measures the microphone. */
   adapter?: boolean | undefined;
+  /** With `adapter`, a take under way moves to the Vail adapter when it
+   *  connects, and back to the microphone when it goes. What the take held
+   *  is dropped. For the QSO page, where one take runs a whole session. */
+  follow?: boolean | undefined;
   onError(message: string): void;
   /** Called just before the device is opened.
    *
@@ -169,6 +173,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     enterStarts = false,
     startKey = false,
     adapter = false,
+    follow = false,
   } = options;
   const vail = useAdapter();
   const keyedNext = adapter && vail.status === "connected";
@@ -274,6 +279,24 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
   // the finish of the render it fires in.
   const finishRef = useRef<() => Promise<void>>(async () => {});
 
+  /** Open the adapter or the microphone for a take. */
+  const open = useCallback(
+    (keyed: boolean): Promise<Recorder> => {
+      const recordOptions = {
+        deviceId,
+        maxSeconds,
+        keepSeconds,
+        onLevel: (peak: number, seconds: number) => {
+          setLevel(peak);
+          setElapsed(seconds);
+        },
+        onLimit: () => void finishRef.current(),
+      };
+      return keyed ? startKeyedRecording(recordOptions) : startRecording(recordOptions);
+    },
+    [deviceId, maxSeconds, keepSeconds],
+  );
+
   const start = useCallback(async () => {
     /* Cleared before the device is opened, not after.
      *
@@ -289,23 +312,13 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     setLevel(0);
     onStart?.();
     try {
-      const recordOptions = {
-        deviceId,
-        maxSeconds,
-        keepSeconds,
-        onLevel: (peak: number, seconds: number) => {
-          setLevel(peak);
-          setElapsed(seconds);
-        },
-        onLimit: () => void finishRef.current(),
-      };
       if (keyedNext) {
-        const rec = await startKeyedRecording(recordOptions);
+        const rec = await open(true);
         setKeyedNow(true);
         setRecorder(rec);
         return;
       }
-      const rec = await startRecording(recordOptions);
+      const rec = await open(false);
       setKeyedNow(false);
       setRecorder(rec);
       /* A device opened, which is the browser having said yes — the one
@@ -325,7 +338,38 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       }
       onError(micError(e));
     }
-  }, [deviceId, maxSeconds, keepSeconds, keyedNext, onError, onStart, refreshDevices]);
+  }, [keyedNext, onError, onStart, open, refreshDevices]);
+
+  /* The adapter connected or went during a take: with `follow`, the take
+     goes on from the input in use now. The new input opens before the old
+     one closes, so the page never sees the take stop. */
+  const recorderRef = useRef<Recorder | null>(null);
+  recorderRef.current = recorder;
+  const moving = useRef(false);
+  useEffect(() => {
+    if (!follow || !recorder || keyedNext === keyedNow || moving.current) return;
+    moving.current = true;
+    const old = recorder;
+    micLog("recorder: input changed during a take", { adapter: keyedNext });
+    void (async () => {
+      try {
+        const rec = await open(keyedNext);
+        // Stopped while the new input opened.
+        if (recorderRef.current !== old) {
+          await rec.cancel();
+          return;
+        }
+        setKeyedNow(keyedNext);
+        setRecorder(rec);
+        await old.cancel();
+      } catch (e) {
+        micLog("recorder: input change failed", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+        onError(micError(e));
+      } finally {
+        moving.current = false;
+      }
+    })();
+  }, [follow, recorder, keyedNext, keyedNow, open, onError]);
 
   const grantAccess = useCallback(async () => {
     try {
