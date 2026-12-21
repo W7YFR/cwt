@@ -512,8 +512,13 @@ export interface Prefs {
   /** When the QSO page suggests your next reply. */
   qsoHints?: "off" | "always" | "copied";
   /** When the next station calls in a run on the QSO page. Absent is
-   *  immediate. */
-  qsoNextCall?: "immediate" | "varied" | "uncertain";
+   *  consistent. */
+  qsoNextCall?: "consistent" | "varied" | "uncertain";
+  /** Consistent's wait before the next station calls, in seconds. */
+  qsoNextCallSec?: number;
+  /** The shortest and longest wait Varied and Uncertain draw between, in
+   *  seconds. */
+  qsoNextCallRange?: { lowSec: number; highSec: number };
   /** The QSO page grades each slot as you type it. */
   qsoGradeTyping?: boolean;
   /** A locked copy on the QSO page can be opened again with Edit. */
@@ -925,7 +930,14 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   qsoReplay: isBool,
   qsoYourText: oneOf("sent", "hidden", "none"),
   qsoHints: oneOf("off", "always", "copied"),
-  qsoNextCall: oneOf("immediate", "varied", "uncertain"),
+  // An "immediate" stored before Consistent fails here, so it reads as
+  // absent: Consistent.
+  qsoNextCall: oneOf("consistent", "varied", "uncertain"),
+  qsoNextCallSec: isNum,
+  qsoNextCallRange: (v) => {
+    const r = v as { lowSec?: unknown; highSec?: unknown } | null;
+    return typeof r === "object" && r !== null && isNum(r.lowSec) && isNum(r.highSec) && (r.lowSec as number) <= (r.highSec as number);
+  },
   qsoGradeTyping: isBool,
   qsoAllowEdits: isBool,
   qsoBandNoise: isBool,

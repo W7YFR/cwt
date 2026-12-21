@@ -41,7 +41,8 @@ const NONE: OverCopy = { text: "", keying: null, over: false, sentWpm: null, tur
 /** The least time between two decoder lines in the transcript. */
 const LOG_EVERY_MS = 1000;
 
-/** With `lenient`, the over is read at the sender's own timing once there is
+/** With `endWords`, an over that ends on one of them ends as soon as a take
+ *  does. With `lenient`, the over is read at the sender's own timing once there is
  *  enough of it to measure, and a gap near the cut between letters and words
  *  by what makes `words`. With `calibration`, its edges are corrected for
  *  the microphone path. Each takes effect at the next over. */
@@ -51,6 +52,7 @@ export function useLiveCopy(
   lenient: boolean,
   calibration: Calibration | null = null,
   words: readonly string[] = [],
+  endWords: readonly string[] = [],
 ): OverCopy {
   const [copy, setCopy] = useState<OverCopy>(NONE);
   const recorder = source?.recorder ?? null;
@@ -65,6 +67,8 @@ export function useLiveCopy(
   correction.current = calibration;
   const vocabulary = useRef(words);
   vocabulary.current = words;
+  const ending = useRef(endWords);
+  ending.current = endWords;
 
   useEffect(() => {
     setCopy(NONE);
@@ -103,6 +107,7 @@ export function useLiveCopy(
         lenient: loose.current,
         calibration: correction.current,
         ...(loose.current && vocabulary.current.length ? { words: vocabulary.current } : {}),
+        ...(ending.current.length ? { endWords: ending.current } : {}),
       };
       worker.postMessage(start);
     };

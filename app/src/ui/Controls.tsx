@@ -26,6 +26,7 @@ import { loadPrefs, loadUser, savePrefs, type KeyStyle } from "@/io/storage";
 import { STRAIGHT_MOST_WPM, type Fist, type KeyKind } from "@/timing/fist";
 import type { PreviewMode } from "./usePreview";
 import { DEFAULT_PITCH, PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_STEP_HZ, type PitchRange } from "@/qso/station";
+import { WAIT_MAX_SEC, WAIT_MIN_SEC, WAIT_STEP_SEC, type NextCaller, type NextWait } from "@/qso/caller";
 import { BREAK } from "@/morse";
 import {
   BREAK_MAX_SEC,
@@ -1663,43 +1664,148 @@ export function PitchSlider({
 }): React.ReactElement {
   const about = useHelp(barredTitle(barred, PITCH_HELP));
   const { lowHz, highHz } = pitch;
-  const at = (hz: number) => (hz - PITCH_MIN_HZ) / (PITCH_MAX_HZ - PITCH_MIN_HZ);
-  // The low end's handle on top once it nears the top of the slider, so the
-  // two ends together can still be dragged down.
-  const lowOnTop = at(lowHz) > 0.5;
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="pitch-low" title={about.title}>
         Station pitch <output id="pitch-out">{lowHz === highHz ? `${lowHz} Hz` : `${lowHz}–${highHz} Hz`}</output>
       </label>
-      <div className="pitchrange" data-low-on-top={lowOnTop} style={{ "--from": at(lowHz), "--to": at(highHz) } as React.CSSProperties}>
-        <input
-          type="range"
-          id="pitch-low"
-          aria-label="Lowest station pitch"
-          min={PITCH_MIN_HZ}
-          max={PITCH_MAX_HZ}
-          step={PITCH_STEP_HZ}
-          value={lowHz}
-          disabled={barred !== null}
-          onChange={(e) => onChange({ lowHz: Math.min(Number(e.target.value), highHz), highHz })}
-        />
-        <input
-          type="range"
-          id="pitch-high"
-          aria-label="Highest station pitch"
-          min={PITCH_MIN_HZ}
-          max={PITCH_MAX_HZ}
-          step={PITCH_STEP_HZ}
-          value={highHz}
-          disabled={barred !== null}
-          onChange={(e) => onChange({ lowHz, highHz: Math.max(Number(e.target.value), lowHz) })}
-        />
-      </div>
+      <TwoEnds
+        id="pitch"
+        lowLabel="Lowest station pitch"
+        highLabel="Highest station pitch"
+        min={PITCH_MIN_HZ}
+        max={PITCH_MAX_HZ}
+        step={PITCH_STEP_HZ}
+        low={lowHz}
+        high={highHz}
+        disabled={barred !== null}
+        onChange={(low, high) => onChange({ lowHz: low, highHz: high })}
+      />
       {about.tip}
     </div>
   );
 }
+
+/** One track with a handle at each end, and the part between them filled.
+ *  Its handles are `${id}-low` and `${id}-high`. */
+function TwoEnds({
+  id,
+  lowLabel,
+  highLabel,
+  min,
+  max,
+  step,
+  low,
+  high,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  lowLabel: string;
+  highLabel: string;
+  min: number;
+  max: number;
+  step: number;
+  low: number;
+  high: number;
+  disabled: boolean;
+  onChange(low: number, high: number): void;
+}): React.ReactElement {
+  const at = (v: number) => (v - min) / (max - min);
+  // The low end's handle on top once it nears the top of the slider, so the
+  // two ends together can still be dragged down.
+  const lowOnTop = at(low) > 0.5;
+  return (
+    <div className="pitchrange" data-low-on-top={lowOnTop} style={{ "--from": at(low), "--to": at(high) } as React.CSSProperties}>
+      <input
+        type="range"
+        id={`${id}-low`}
+        aria-label={lowLabel}
+        min={min}
+        max={max}
+        step={step}
+        value={low}
+        disabled={disabled}
+        onChange={(e) => onChange(Math.min(Number(e.target.value), high), high)}
+      />
+      <input
+        type="range"
+        id={`${id}-high`}
+        aria-label={highLabel}
+        min={min}
+        max={max}
+        step={step}
+        value={high}
+        disabled={disabled}
+        onChange={(e) => onChange(low, Math.max(Number(e.target.value), low))}
+      />
+    </div>
+  );
+}
+
+/** Seconds as the wait slider shows them, as 1.5s. */
+const seconds = (sec: number) => `${sec}s`;
+
+/** The wait before the next station calls on the QSO page. Consistent sets
+ *  one wait. Varied and Uncertain set the shortest and longest wait. One
+ *  slider shows at a time, in the same place, so the panel keeps its height
+ *  when the choice changes. */
+export function NextWaitSlider({
+  when,
+  wait,
+  onChange,
+}: {
+  when: NextCaller;
+  wait: NextWait;
+  onChange(wait: NextWait): void;
+}): React.ReactElement {
+  const about = useHelp(when === "consistent" ? WAIT_HELP : WAIT_RANGE_HELP);
+  const one = when === "consistent";
+  return (
+    <div className="group">
+      <label htmlFor={one ? "next-wait" : "next-wait-low"} title={about.title}>
+        Wait{" "}
+        <output id="next-wait-out">
+          {one ? seconds(wait.sec) : wait.lowSec === wait.highSec ? seconds(wait.lowSec) : `${wait.lowSec}–${wait.highSec}s`}
+        </output>
+      </label>
+      {one ? (
+        <input
+          type="range"
+          id="next-wait"
+          min={WAIT_MIN_SEC}
+          max={WAIT_MAX_SEC}
+          step={WAIT_STEP_SEC}
+          value={wait.sec}
+          onChange={(e) => onChange({ ...wait, sec: Number(e.target.value) })}
+        />
+      ) : (
+        <TwoEnds
+          id="next-wait"
+          lowLabel="Shortest wait"
+          highLabel="Longest wait"
+          min={WAIT_MIN_SEC}
+          max={WAIT_MAX_SEC}
+          step={WAIT_STEP_SEC}
+          low={wait.lowSec}
+          high={wait.highSec}
+          disabled={false}
+          onChange={(lowSec, highSec) => onChange({ ...wait, lowSec, highSec })}
+        />
+      )}
+      {about.tip}
+    </div>
+  );
+}
+
+const WAIT_HELP =
+  "How many seconds the next station waits after your TU before it calls. " +
+  "The wait is the same every time.";
+
+const WAIT_RANGE_HELP =
+  "The shortest and longest wait after your TU before the next station calls. " +
+  "Each station picks its own wait at random between the two. " +
+  "For example, 1–4s means a station calls between 1 and 4 seconds after your TU.";
 
 /** The break-in delay a radio starts with, near enough. */
 export const DEFAULT_BREAK_IN_MS = 800;

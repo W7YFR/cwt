@@ -112,6 +112,20 @@ describe("copying an over", () => {
     expect(overEnded("W7YFR DE AA7K", 2.5, timing)).toBe(false);
     expect(overEnded("", 10, timing)).toBe(false);
   });
+
+  it("ends an over on an end word as soon as a take ends", () => {
+    const timing = targetTiming(20);
+    const ends = new Set(["TU", "73", "EE", "W7YFR"]);
+    // A take's end at 20 wpm: 4 dits and 1 s, about 1.24 s.
+    for (const text of ["TU 73 W7YFR", "R TU EE", "TU"]) {
+      expect(overEnded(text, 1.1, timing, ends)).toBe(false);
+      expect(overEnded(text, 1.3, timing, ends)).toBe(true);
+    }
+    // Without the end words, the same TU waits for the long silence.
+    expect(overEnded("TU 73 W7YFR", 1.3, timing)).toBe(false);
+    // A line that ends on another word waits as before.
+    expect(overEnded("TU UR 5NN", 1.3, timing, ends)).toBe(false);
+  });
 });
 
 describe("reading an over", () => {

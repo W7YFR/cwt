@@ -24,6 +24,8 @@ export interface CopyStart {
   readonly calibration: Calibration | null;
   /** Words the over may hold, to read a gap near the cut by. Lenient only. */
   readonly words?: readonly string[];
+  /** Words that end the over as soon as a take ends, when it ends on one. */
+  readonly endWords?: readonly string[];
 }
 
 /** Audio captured since the last of these. */
@@ -67,6 +69,7 @@ export function copyPasses(post: (read: CopyRead) => void): (msg: CopyStart | Co
         msg.lenient,
         msg.calibration ?? undefined,
         msg.words ? new Set(msg.words) : undefined,
+        msg.endWords ? new Set(msg.endWords) : undefined,
       );
       fresh = false;
       return;

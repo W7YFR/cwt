@@ -38,7 +38,7 @@ import { onSuggestedReplies, suggestedRepliesOn } from "@/devtools";
 import { FORMATS } from "@/qso/formats";
 import { fmtSpeed } from "./format";
 import { callIn, following, isRun, respond, type AnyQso } from "@/qso/run";
-import { whenNext, type NextCall, type NextCaller } from "@/qso/caller";
+import { DEFAULT_WAIT, whenNext, type NextCall, type NextCaller, type NextWait } from "@/qso/caller";
 import { fromTop, isScript, newScript, openScript, scriptReport, stationFirst, type ScriptQso } from "@/qso/script";
 import { hint, meOf, seededVoice, THEIR_CALL, THEIR_NAME } from "@/qso/hint";
 import { exchangeReport, itemLabels } from "@/qso/report";
@@ -87,6 +87,7 @@ import {
   Section,
   SoundSection,
   BreakInSlider,
+  NextWaitSlider,
   PitchSlider,
   usePitchRange,
   DEFAULT_BREAK_IN_MS,
@@ -126,6 +127,14 @@ function same(a: Speed, b: Speed): boolean {
 
 /** How long the other station takes to start its reply, in seconds. */
 const REPLY_DELAY_SEC = [0.6, 1.4] as const;
+
+/** In a contest or POTA QSO, how long the station takes to send its 73
+ *  after your TU, in seconds: right behind it. */
+const SIGN_OFF_DELAY_SEC = [0.2, 0.5] as const;
+
+/** The words a TU that closes a contest or POTA QSO ends on, besides your
+ *  call. */
+const RUN_END_WORDS = ["TU", "73", "72", "EE", "E", "GL", "SK", "<SK>", "TNX", "CU"];
 
 /** How long after a reply ends before the microphone is copied again. The
  *  last of the reply can still be in the room. */
@@ -341,14 +350,14 @@ const KINDS: ReadonlyArray<Option<GuideId>> = [
   { value: "cwt", label: "CWT", note: "A fast contest: your name and CWops number, or your state." },
 ];
 const NEXT_CALLERS: ReadonlyArray<Option<NextCaller>> = [
-  { value: "immediate", label: "Immediate", note: "A few seconds after your TU, every time." },
-  { value: "varied", label: "Varied", note: "At once or after a longer wait, changing from one station to the next." },
+  { value: "consistent", label: "Consistent", note: "The same wait after your TU, every time." },
+  { value: "varied", label: "Varied", note: "A different wait each time, picked at random between the shortest and longest you set." },
   { value: "uncertain", label: "Uncertain", note: "As Varied, and now and then nobody calls until you call CQ again." },
 ];
 const NEXT_CALLER_HELP =
-  "In a contest or POTA QSO, how soon the next station calls after your TU. *Immediate* waits a " +
-  "few seconds. *Varied* calls at once or after a longer wait, changing from one station to the " +
-  "next. *Uncertain* does the same, and now and then nobody calls until you call CQ again.";
+  "In a contest or POTA QSO, how soon the next station calls after your TU. *Consistent* waits the " +
+  "same time every time. *Varied* picks a different wait each time, between the shortest and longest " +
+  "you set. *Uncertain* does the same, and now and then nobody calls until you call CQ again.";
 const KIND_HELP =
   "The kind of QSO the suggested reply calls CQ for, and the one the guide's *Examples* show. " +
   "A CQ that starts another kind changes it.";
@@ -665,10 +674,22 @@ export function QsoScreen({
     setHintsRaw(next);
     savePrefs({ ...loadPrefs(), qsoHints: next });
   };
-  const [nextCaller, setNextCallerRaw] = useState<NextCaller>(() => loadPrefs().qsoNextCall ?? "immediate");
+  const [nextCaller, setNextCallerRaw] = useState<NextCaller>(() => loadPrefs().qsoNextCall ?? "consistent");
   const setNextCaller = (next: NextCaller) => {
     setNextCallerRaw(next);
     savePrefs({ ...loadPrefs(), qsoNextCall: next });
+  };
+  const [nextWaitSet, setNextWaitRaw] = useState<NextWait>(() => {
+    const p = loadPrefs();
+    return {
+      sec: p.qsoNextCallSec ?? DEFAULT_WAIT.sec,
+      lowSec: p.qsoNextCallRange?.lowSec ?? DEFAULT_WAIT.lowSec,
+      highSec: p.qsoNextCallRange?.highSec ?? DEFAULT_WAIT.highSec,
+    };
+  });
+  const setNextWait = (next: NextWait) => {
+    setNextWaitRaw(next);
+    savePrefs({ ...loadPrefs(), qsoNextCallSec: next.sec, qsoNextCallRange: { lowSec: next.lowSec, highSec: next.highSec } });
   };
   const [yourText, setYourTextRaw] = useState<YourText>(() => loadPrefs().qsoYourText ?? "sent");
   const setYourText = (next: YourText) => {
@@ -998,6 +1019,15 @@ export function QsoScreen({
 
   /** The next station in a run, about to call. */
   const nextCall = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The wait between QSOs in a run is on. No suggested reply shows until
+   *  it ends: a station calls, or the page says nobody did. */
+  const [callerDue, setCallerDue] = useState(false);
+  /** No station is about to call. */
+  const clearNext = () => {
+    if (nextCall.current !== null) clearTimeout(nextCall.current);
+    nextCall.current = null;
+    setCallerDue(false);
+  };
   /** How long the wait between QSOs in a run is, and whether a station
    *  calls at its end. Drawn once for each wait. */
   const nextWait = useRef<NextCall | null>(null);
@@ -1005,8 +1035,7 @@ export function QsoScreen({
     hush.current++;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    if (nextCall.current !== null) clearTimeout(nextCall.current);
-    nextCall.current = null;
+    clearNext();
     player.stop();
     setPhase("listening");
     // What the model is still writing is dropped: its robot goes.
@@ -1138,7 +1167,15 @@ export function QsoScreen({
       ]),
     [user.callsign, user.name, user.qthCity, user.qthRegionShort, user.cwopsNumber, them.call, them.name, ragChew, theirWords],
   );
-  const copy = useLiveCopy(source, phase === "listening", lenient, calibration, words);
+  // Once the station in a contest or POTA QSO has sent its exchange, your TU
+  // ends the QSO: a line that ends on a sign-off or your call ends at once,
+  // so the station's 73 and the next caller come right behind it.
+  const closingRun = isRun(qso.current) && qso.current.stage === "exchanged";
+  const endWords = useMemo(
+    () => (closingRun ? [...RUN_END_WORDS, ...(user.callsign ? [user.callsign.trim().toUpperCase()] : [])] : []),
+    [closingRun, user.callsign],
+  );
+  const copy = useLiveCopy(source, phase === "listening", lenient, calibration, words, endWords);
   /* You are typing in a copy box. Nothing is dropped and nothing starts over:
      what the decoder reads still counts, in case you are sending as well.
      Only the line that shows your sending hides, so noise on the input does
@@ -1165,13 +1202,16 @@ export function QsoScreen({
       timer.current = null;
       // A new station has not sent yet, so no speed of its own shows. Its
       // first over sets it.
-      if (!qso.current.last) setTheirSpeed(speed);
+      // In a run, the last station's speed stays until the next one sends,
+      // so its line keeps its place through the short wait between them.
+      if (!qso.current.last && !isRun(qso.current)) setTheirSpeed(speed);
       // The last over of a QSO in a run has played: the QSO is over, and the
       // run goes on.
       if (closing.current !== null && isRun(qso.current)) {
         const n = closing.current;
         closing.current = null;
-        endInRun(n);
+        // The wait for the next station counts from the end of this line.
+        endInRun(n, AFTER_REPLY_MS);
         return;
       }
       // The last over has played: now the QSO is over, and the session stops,
@@ -1216,32 +1256,34 @@ export function QsoScreen({
   /** QSO `n` of a run is over. Its copy is graded now, or when you start
    *  your next over if there is copy to finish. You go on sending, and the
    *  next station calls after its wait unless you send first: once your
-   *  copy is locked, with copy to finish. */
-  const endInRun = (n: number) => {
+   *  copy is locked, with copy to finish. `sinceMs` is how long ago the
+   *  last line ended. */
+  const endInRun = (n: number, sinceMs = 0) => {
     if (copyIn(n)) setFinished(n);
     else close(n);
     setNote(copyDue(n) ? "Finish your copy." : "");
     recorder?.restart();
     setPhase("listening");
-    nextWait.current = whenNext(nextCaller, Math.random);
-    waitForNext();
+    nextWait.current = whenNext(nextCaller, nextWaitSet, Math.random);
+    waitForNext(sinceMs);
   };
 
   /** In a run between QSOs, the next station calls after its wait unless
-   *  you send first, or nobody does. */
-  const waitForNext = () => {
-    const wait = (nextWait.current ??= whenNext(nextCaller, Math.random));
-    if (nextCall.current !== null) clearTimeout(nextCall.current);
-    nextCall.current = null;
+   *  you send first, or nobody does. `sinceMs` of the wait has gone by. */
+  const waitForNext = (sinceMs = 0) => {
+    const wait = (nextWait.current ??= whenNext(nextCaller, nextWaitSet, Math.random));
+    clearNext();
     // Not until your copy of the station's last line is locked. Locking it
     // calls this.
     if (finishedRef.current !== null && copyDue(finishedRef.current)) return;
+    setCallerDue(true);
     nextCall.current = setTimeout(
       () => {
         nextCall.current = null;
+        setCallerDue(false);
         callNext.current();
       },
-      wait.sec * 1000,
+      Math.max(0, wait.sec * 1000 - sinceMs),
     );
   };
 
@@ -1264,7 +1306,8 @@ export function QsoScreen({
     // The QSO before is done with: its copy is graded, and its report shows.
     if (finishedRef.current !== null) close(finishedRef.current);
     setNote("");
-    sendReply(turn.reply!, turn.qso.them, turn.qso.speed, qsoNo.current, null);
+    // The wait set in Settings is the whole pause: no reply delay on top.
+    sendReply(turn.reply!, turn.qso.them, turn.qso.speed, qsoNo.current, null, false, 0);
   };
 
   /* Your copy of the station's last line is locked or graded, between QSOs
@@ -1275,8 +1318,7 @@ export function QsoScreen({
     const now = qso.current;
     if (!recorder || phase !== "listening" || !isRun(now) || now.stage !== "waiting") return;
     if (due) {
-      if (nextCall.current !== null) clearTimeout(nextCall.current);
-      nextCall.current = null;
+      clearNext();
     } else if (nextCall.current === null) {
       setNote("");
       waitForNext();
@@ -1327,8 +1369,16 @@ export function QsoScreen({
 
   /** The station's over: after a short wait, it goes in the log and plays.
    *  `again` is a line already in the log to play once more, rather than a
-   *  new one. */
-  const sendReply = (reply: string, station: Station, at: Speed, n: number, again: number | null, model = false) => {
+   *  new one. `delaySec` sets the wait, in place of a reply's own. */
+  const sendReply = (
+    reply: string,
+    station: Station,
+    at: Speed,
+    n: number,
+    again: number | null,
+    model = false,
+    delaySec?: number,
+  ) => {
     // Paddle sets the station's key, when it sets the keys.
     const them = withKeys(station, keyStyle.keys);
     // Station pitch sets where in the band the station sends, unless its
@@ -1393,7 +1443,7 @@ export function QsoScreen({
           },
         });
       },
-      (lo + Math.random() * (hi - lo)) * 1000,
+      (delaySec ?? lo + Math.random() * (hi - lo)) * 1000,
     );
   };
 
@@ -1595,6 +1645,9 @@ export function QsoScreen({
       return;
     }
     if (turn.ended) closing.current = n;
+    // In a contest or POTA QSO, the 73 after your TU comes right behind it.
+    const [lo, hi] = SIGN_OFF_DELAY_SEC;
+    const delaySec = turn.ended && isRun(turn.qso) ? lo + Math.random() * (hi - lo) : undefined;
 
     setNote("");
     if (chatting) {
@@ -1609,7 +1662,7 @@ export function QsoScreen({
       });
       return;
     }
-    sendReply(turn.reply, them, at, n, null);
+    sendReply(turn.reply, them, at, n, null, false, delaySec);
   }, [copy.over, copy.text, copy.turn, phase, recorder, player, speed, lenient, length, ragChew]);
 
   /** The station's rag chew line to `heard`, from the model. A line that is
@@ -2641,7 +2694,7 @@ export function QsoScreen({
   // A script always shows what is to be sent next: that is the exercise.
   // It stays while a line plays again, so the page does not jump.
   const hintsShow = () => isScript(qso.current) || hints === "always" || (hints === "copied" && copiedRight());
-  const suggestion = reply !== null && hintsShow() ? reply : null;
+  const suggestion = reply !== null && hintsShow() && !callerDue ? reply : null;
   /** The model is still writing your suggested reply: its robot pulses in
    *  the suggested reply's line, with the scripts' reply or nothing. */
   const hintWriting = yourTurnNow && forChatLine(suggesting) && hintsShow();
@@ -3156,6 +3209,7 @@ export function QsoScreen({
                     options={NEXT_CALLERS}
                     onChange={(v) => setNextCaller(v as NextCaller)}
                   />
+                  <NextWaitSlider when={nextCaller} wait={nextWaitSet} onChange={setNextWait} />
                   <KeyStyleGroup ks={keyStyle} />
                   <Check
                     id="qso-blur-call"
