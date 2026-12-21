@@ -597,7 +597,7 @@ export function EchoScreen({
   /** A finished word shows. With Replay word set for it, the page sends it
    *  once more, so you see it and hear it together. The microphone stays
    *  off. */
-  const reveal = (word: string, right: boolean) => {
+  const reveal = (word: string, right: boolean, heardAt: Speed) => {
     const r = run.current;
     if (!r) return;
     const ms = right ? SHOW_RIGHT_MS : SHOW_MISSED_MS;
@@ -609,7 +609,7 @@ export function EchoScreen({
     setPhase("shown");
     timer.current = setTimeout(() => {
       timer.current = null;
-      play(word, r.speed, r, false, () => showFor(ms));
+      play(word, heardAt, r, false, () => showFor(ms));
     }, AFTER_SOUND_MS);
   };
   const showFor = (ms: number) => {
@@ -634,6 +634,9 @@ export function EchoScreen({
     }
     const tries = [...round.tries, got.returned];
     const signal = { charWpm: SIGNAL_WPM, farnsworthWpm: SIGNAL_WPM };
+    // The word plays again at the speed you heard it at, not the speed Speed
+    // up moves to next.
+    const heardAt = r.speed;
     setPhase("answer");
     if (got.verdict === "right") {
       const points = pointsFor(round.word, r.speed, r.streak, tries.length);
@@ -643,7 +646,7 @@ export function EchoScreen({
       setRunSpeed(r.speed);
       patchCurrent({ tries, outcome: "right", points });
       setLast("right");
-      play("R R", signal, r, true, () => reveal(round.word, true));
+      play("R R", signal, r, true, () => reveal(round.word, true, heardAt));
       return;
     }
     r.streak = 0;
@@ -653,7 +656,7 @@ export function EchoScreen({
     const out = settings.tries > 0 && tries.length >= settings.tries;
     patchCurrent({ tries, ...(out ? { outcome: "missed" as const } : {}) });
     setLast(out ? "missed" : "wrong");
-    play("X", signal, r, true, () => (out ? reveal(round.word, false) : sendWord(round.word)));
+    play("X", signal, r, true, () => (out ? reveal(round.word, false, heardAt) : sendWord(round.word)));
   };
   useEffect(() => {
     if (phase !== "listening" || !copy.over || copy.turn === answered.current) return;
@@ -672,7 +675,7 @@ export function EchoScreen({
     setStreak(0);
     patchCurrent({ outcome: "skipped" });
     setLast("skipped");
-    reveal(round.word, false);
+    reveal(round.word, false, r.speed);
   };
 
   const begin = (spec: { key: Practice; words: string[] | null; resume?: OpenRun }) => {
