@@ -411,11 +411,15 @@ export function sentWpm(segments: readonly Segment[]): SentWpm | null {
 }
 
 /** Whether an over has ended: a turn word and `TURN_QUIET_SEC`, twice that
- *  for a turn word alone, or a long silence after anything at all. */
-export function overEnded(text: string, quietSec: number, timing: Timing): boolean {
+ *  for a turn word alone, or a long silence after anything at all. With
+ *  `endWords`, an over that ends on one of them ends as soon as a take does:
+ *  a TU that closes a QSO in a contest or POTA, and the next station is
+ *  right behind it. */
+export function overEnded(text: string, quietSec: number, timing: Timing, endWords?: ReadonlySet<string>): boolean {
   const words = text.trim().split(/\s+/);
   const last = words[words.length - 1] ?? "";
   if (!last) return false;
+  if (endWords?.has(last)) return quietSec >= END_QUIET_DITS * timing.unitSec + END_QUIET_SEC;
   const turn = TURN_WORDS.has(last) || QUESTION_RE.test(last);
   const lone = words.length === 1 ? LONE_TURN_FACTOR : 1;
   const wait = turn
@@ -454,8 +458,10 @@ export class LiveCopy {
   private readonly calibration: Calibration | undefined;
   private toneHz: number | undefined;
   private readonly words: ReadonlySet<string> | undefined;
+  private readonly endWords: ReadonlySet<string> | undefined;
 
-  /** With `measure`, the over is read at the sender's own timing. With
+  /** With `endWords`, an over that ends on one of them ends sooner. See
+   *  `overEnded`. With `measure`, the over is read at the sender's own timing. With
    *  `calibration`, its edges are corrected for the microphone path. With
    *  `words` as well, a gap near the cut between letters and words is read
    *  as whichever makes words of them. See `sentSymbols`. */
@@ -465,7 +471,9 @@ export class LiveCopy {
     measure = false,
     calibration?: Calibration,
     words?: ReadonlySet<string>,
+    endWords?: ReadonlySet<string>,
   ) {
+    this.endWords = endWords;
     this.audio = new Decimator(rate);
     this.timing = timing;
     this.measure = measure;
@@ -507,7 +515,7 @@ export class LiveCopy {
       segments: sent.segments.length,
       passMs: Math.round((typeof performance === "undefined" ? 0 : performance.now()) - began),
     };
-    const over = sent.keying === null && overEnded(sent.text, sent.quietSec, this.timing);
+    const over = sent.keying === null && overEnded(sent.text, sent.quietSec, this.timing, this.endWords);
     return { text: sent.text, keying: sent.keying, over, sentWpm: over ? sentWpm(sent.segments) : null };
   }
 }

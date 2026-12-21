@@ -161,6 +161,30 @@ describe("when the next station calls", () => {
     expect(JSON.parse(localStorage.getItem("cwt:qso") ?? "{}").qso.stage).toBe("called");
   });
 
+  it("keeps the log still through the wait: no suggested reply, and the speed line stays", async () => {
+    // On a keyer, at a POTA speed: not yours, so the station's speed line
+    // shows.
+    await open({ qsoTheirText: "before", qsoNextCall: "uncertain", qsoHints: "always", keyStyle: "only", styleKeys: ["keyer"] });
+    nextCalls.give = { sec: 10, calls: false };
+    const speedLine = () => $('[data-testid="qso-their-speed"]');
+    const hint = () => $('[data-testid="qso-hint"]');
+    // POTA: the station sends its 73 after your TU, and then the wait.
+    const call = callIn(await send("CQ POTA W7YFR"));
+    await send(`${call} UR 5NN WA BK`);
+    expect(speedLine(), "the station's speed shows").not.toBeNull();
+    const before = theirs().length;
+    await key("TU 73 W7YFR");
+    await until("the station's 73", () => theirs().length > before);
+    await until("the wait", () => nextCalls.asked.length > 0);
+    await wait(1000);
+    expect(nextCalls.asked).toEqual(["uncertain"]);
+    expect(hint(), "no suggested reply while a station may call").toBeNull();
+    expect(speedLine(), "the speed line keeps its place").not.toBeNull();
+    for (let s = 0; s < 15; s++) await wait(1000);
+    expect(note()).not.toBe("");
+    expect(hint(), "the suggested CQ once nobody called").not.toBeNull();
+  });
+
   it("is chosen in Settings, saved, and still chosen after a reload", async () => {
     mount({});
     await settingsTab("page");

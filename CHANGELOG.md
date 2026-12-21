@@ -10,6 +10,11 @@ nothing to the site. The next release carries them.
 ### Changed
 
 - **When the next station calls** has a **Wait** slider from 0.5s to 5s. **Consistent**, which was **Immediate**, waits the time set. **Varied** and **Uncertain** set a shortest and longest wait, and each station picks its wait at random between them.
+- In a contest or POTA QSO, a TU that ends the QSO is answered sooner. The station's 73 comes right after it, and the next station calls after the **Wait** you set, with no extra pause.
+
+### Fixed
+
+- The QSO log no longer jumps between QSOs in a contest or POTA QSO. The station's speed line keeps its place, and no suggested reply shows while the next station may call.
 
 ## v1.49.0 — 2026-12-07
 
