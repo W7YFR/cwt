@@ -66,5 +66,9 @@ CWOPS CWT SKCC FISTS ARRL CLUB NET LICENSE LICENSED EXTRA GENERAL TECHNICIAN NOV
 HOMEBREW KIT KITS BUILD SOLDER PORTABLE MOBILE FIELD SHACK OPERATOR OPERATING HAM HAMS RAGCHEW
 `;
 
+/** The everyday English of a rag chew alone, upper case. The Echo page sends
+ *  these as its common words. */
+export const ENGLISH_WORDS: readonly string[] = [...new Set(ENGLISH.split(/\s+/).filter(Boolean))];
+
 /** The words of a rag chew, upper case. */
 export const CHAT_WORDS: readonly string[] = [...new Set(`${ENGLISH} ${HOBBY}`.split(/\s+/).filter(Boolean))];

@@ -3607,3 +3607,102 @@ header .modeswitch button { white-space: nowrap; }
 .livecard .cardcalls .mine { color: var(--you); }
 .livecard .cardfreq { margin: 0 0 6px; }
 .livecard .cardfreq input { width: 16ch; }
+
+/* ---- the Echo page --------------------------------------------------------- */
+/* The status on the left, the run's figures on the right, as a row of the
+   Send page's scores. */
+.echo .qsotop { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.echostats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+.echostats .score.best b { color: var(--you); }
+.echonewbest { color: var(--you); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+/* Stage: the ring and what goes with it, the words so far beside it. */
+.echobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 24rem); gap: 24px; }
+.echoside { min-height: 0; overflow-y: auto; padding-right: 8px; }
+@media (max-width: 800px) {
+  .echobody { grid-template-columns: minmax(0, 1fr); }
+}
+.echostage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 320px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+/* Gray while the page sends, blue on your turn, green for R R, red for X. */
+.echoring {
+  width: 150px;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ghost);
+  border-radius: 50%;
+  box-shadow: 0 0 0 9px transparent;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.echoring.them { border-color: var(--tgt); box-shadow: 0 0 0 9px color-mix(in srgb, var(--tgt) 18%, transparent); animation: echopulse 1.2s ease-in-out infinite; }
+.echoring.you { border-color: var(--you); box-shadow: 0 0 0 9px color-mix(in srgb, var(--you) 18%, transparent); }
+.echoring.ok { border-color: var(--ok); }
+.echoring.bad { border-color: var(--bad); }
+@keyframes echopulse { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--tgt) 4%, transparent); } }
+.echosay { font: 600 15px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); text-align: center; }
+.echoring.ok .echosay { font: 700 34px/1 var(--mono); color: var(--ok); }
+.echoring.bad .echosay { font: 700 40px/1 var(--mono); color: var(--bad); }
+.echolive { max-width: 100%; min-height: 34px; font: 600 26px/1.2 var(--mono); letter-spacing: 0.12em; color: var(--you); overflow-wrap: anywhere; text-align: center; }
+.echolive.off { min-height: 0; font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; color: var(--ink-faint); }
+.echocaret { display: inline-block; width: 2px; height: 24px; margin-left: 4px; vertical-align: -3px; background: var(--you); }
+/* The word as sent, and as you returned it with its letters marked. */
+.echoreveal { display: grid; grid-template-columns: auto auto; gap: 6px 14px; align-items: baseline; font: 600 22px/1.4 var(--mono); letter-spacing: 0.1em; }
+.echoreveal .echok { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); text-align: right; }
+.echoreveal .echomarks { display: inline; font: inherit; }
+.echoreveal .echomarks .rightonly { color: var(--ink); }
+.echopoints { font: 600 15px var(--mono); color: var(--ok); }
+.echopoints.zero { color: var(--ink-faint); }
+.echotriesdots { display: flex; gap: 6px; }
+.echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--ghost); border-radius: 50%; }
+.echotriesdots i.used { background: var(--bad); border-color: var(--bad); }
+.echotriesdots i.now { border-color: var(--you); }
+/* The log: the QSO page's logbook, a row for each word. */
+.echolog { --items: 1; }
+.echolog .echohidden { color: var(--ghost); letter-spacing: 0.1em; }
+.echolog .echotries { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.echolog .echotry.you { color: var(--you); }
+.echolog .echotry .rightonly { color: var(--ink); }
+.echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 0 auto; column-gap: 10px; padding: 6px 0; font-size: 14px; }
+/* My list: the list, its upload icon and New list on one row. */
+.echolistrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+/* The end of a run. */
+.echosub { margin: 8px 0 0; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.echobars { display: flex; flex-direction: column; gap: 6px; }
+.echobar { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 2.5rem; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-dim); }
+.echobartrack { height: 10px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.echobarfill { display: block; height: 100%; border-radius: 4px; background: var(--you-quiet); }
+.echobarfill.b2 { background: var(--warn); }
+.echobarfill.b3 { background: var(--bad); }
+.echomissed, .echolistwords { margin: 0; font: 14px/1.8 var(--mono); overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .echoring { transition: none; }
+  .echoring.them { animation: none; }
+}
+.echolive .keying { color: var(--ink-faint); }
+/* The words of a list you type in, across the whole row. */
+.echolisttext { grid-column: 1 / -1; }
+/* The ring keeps its place: the dots under it and the text below have rooms
+   of their own, the same height whatever is in them. */
+.echodotslot { height: 12px; display: flex; justify-content: center; }
+.echobelow { height: 9rem; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }
+/* Every row of the Echo log is the same box, under way or done, so a row
+   does not move as its word finishes. Tries and Points have columns of
+   their own. */
+.echolog .bookline { grid-template-columns: 2.5rem minmax(0, 11rem) minmax(0, 1fr) 3.5rem 4rem; align-items: baseline; }
+.echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 3rem 3.5rem; }
+.echolog .bookn { padding-top: 0; }
+.echolog .echocount, .echolog .echopts { text-align: right; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
+.echolog .echocount { font-weight: 600; }
+.echolog .bookhead .echocount { font-weight: 400; }
+.echolog .echocount.open { font-weight: 400; }
+.echolog .echopts.ok { color: var(--ok); }

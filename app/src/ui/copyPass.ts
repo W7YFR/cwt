@@ -6,7 +6,7 @@
  * on the page, on a clock it controls.
  */
 
-import { LiveCopy, type Copy, type CopyStats } from "@/timing/live";
+import { LiveCopy, type Copy, type CopyStats, type EchoTarget } from "@/timing/live";
 import { targetTiming } from "@/timing/model";
 import type { Calibration } from "@/dsp";
 
@@ -26,6 +26,8 @@ export interface CopyStart {
   readonly words?: readonly string[];
   /** Words that end the over as soon as a take ends, when it ends on one. */
   readonly endWords?: readonly string[];
+  /** The word the Echo page sent, so the turn ends sooner. */
+  readonly echo?: EchoTarget;
 }
 
 /** Audio captured since the last of these. */
@@ -70,6 +72,7 @@ export function copyPasses(post: (read: CopyRead) => void): (msg: CopyStart | Co
         msg.calibration ?? undefined,
         msg.words ? new Set(msg.words) : undefined,
         msg.endWords ? new Set(msg.endWords) : undefined,
+        msg.echo,
       );
       fresh = false;
       return;

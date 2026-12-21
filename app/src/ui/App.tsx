@@ -1,6 +1,6 @@
 /* Three screens and the state between them. */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { livePageOn, onLivePage } from "@/devtools";
 import { loadAudioFile } from "@/capture/file";
 import { NoKeyingError, isBlankTake } from "@/io/take";
@@ -38,6 +38,7 @@ import { UnsetNotesText, type UnsetNotes } from "./SlotMenu";
 import { ReviewScreen } from "./ReviewScreen";
 import { CopyScreen } from "./CopyScreen";
 import { QsoScreen } from "./QsoScreen";
+import { EchoScreen } from "./EchoScreen";
 import { DebugPanel } from "./DebugPanel";
 import { LiveScreen } from "./LiveScreen";
 import type { Page } from "./PageSwitch";
@@ -99,8 +100,10 @@ function AppBody(): React.ReactElement {
      page waits for it to close. */
   const [upgradeBlocked, setUpgradeBlocked] = useState(false);
   useEffect(() => watchUpgradeBlocked(setUpgradeBlocked), []);
-  // Connected as the page last closed: connect again.
-  useEffect(restoreAdapter, []);
+  // Connected as the page last closed: connect again. Before the first paint,
+  // so no page draws the microphone for the moment the adapter takes to
+  // answer.
+  useLayoutEffect(restoreAdapter, []);
   const [opening, setOpening] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
   /* Dev only: `?calexample` lists real calibrations, one for each outcome,
@@ -257,7 +260,9 @@ function AppBody(): React.ReactElement {
       ? "calibrate"
       : page === "qso"
         ? "qso"
-        : page === "live"
+        : page === "echo"
+          ? "echo"
+          : page === "live"
           ? "live"
           : page === "copy"
             ? "copy"
@@ -547,6 +552,18 @@ function AppBody(): React.ReactElement {
         />
       ) : page === "qso" ? (
         <QsoScreen
+          deviceId={deviceId}
+          onDeviceChange={chooseDevice}
+          profiles={profiles}
+          profileId={profileId}
+          onProfileChange={chooseProfile}
+          onCalibrate={calibrate}
+          onError={setError}
+          onPage={setPage}
+          onHome={goHome}
+        />
+      ) : page === "echo" ? (
+        <EchoScreen
           deviceId={deviceId}
           onDeviceChange={chooseDevice}
           profiles={profiles}

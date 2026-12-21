@@ -477,9 +477,11 @@ export interface Prefs {
   customDrills?: CustomDrill[];
   /** The drill picker's open groups, by name. Absent is all closed. */
   openDrillGroups?: string[];
-  /** Which page is open: practice (Send), Copy, QSO or Live. Absent is
-   *  practice. */
-  page?: "practice" | "copy" | "qso" | "live";
+  /** Which page is open: practice (Send), Copy, QSO, Echo or Live. Absent
+   *  is practice. */
+  page?: "practice" | "copy" | "qso" | "echo" | "live";
+  /** The Echo page's choices, checked by `settingsOf` in echo/echo.ts. */
+  echo?: Record<string, unknown>;
   /** How the QSO page reads your sending. Absent is lenient. */
   qsoCopy?: "strict" | "lenient";
   /** How much the QSO page's station says in each over. Absent is full. */
@@ -916,7 +918,8 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   friends: isFriends,
   customDrills: isCustomDrills,
   openDrillGroups: (v) => Array.isArray(v) && v.every(isStr),
-  page: oneOf("practice", "copy", "qso", "live"),
+  page: oneOf("practice", "copy", "qso", "echo", "live"),
+  echo: (v) => typeof v === "object" && v !== null && !Array.isArray(v),
   qsoCopy: oneOf("strict", "lenient"),
   qsoLength: oneOf("full", "short", "pieces", "mixed"),
   qsoTheirText: oneOf("before", "sent", "hidden", "copy", "exchange", "none"),
@@ -1369,6 +1372,52 @@ export function rememberLive(log: unknown): void {
 export function recallLive(): unknown {
   try {
     const raw = localStorage.getItem(LIVE_KEY);
+    return raw === null ? null : (JSON.parse(raw) as unknown);
+  } catch {
+    return null;
+  }
+}
+
+/* The Echo page's best scores and your lists. Kept apart from the
+   preferences, so Reset leaves them. */
+const ECHO_KEY = "cwt:echo";
+
+/** Remember the Echo page's bests and lists. */
+export function rememberEcho(kept: unknown): void {
+  try {
+    localStorage.setItem(ECHO_KEY, JSON.stringify(kept));
+  } catch {
+    /* nothing kept; the page still works */
+  }
+}
+
+/** The Echo page's bests and lists as last remembered, unchecked, or null. */
+export function recallEcho(): unknown {
+  try {
+    const raw = localStorage.getItem(ECHO_KEY);
+    return raw === null ? null : (JSON.parse(raw) as unknown);
+  } catch {
+    return null;
+  }
+}
+
+/* The Echo page's run as far as it went, so a reload comes back to it. */
+const ECHO_RUN_KEY = "cwt:echo-run";
+
+/** Remember the Echo page's run, or forget it with null. */
+export function rememberEchoRun(run: unknown): void {
+  try {
+    if (run === null) localStorage.removeItem(ECHO_RUN_KEY);
+    else localStorage.setItem(ECHO_RUN_KEY, JSON.stringify(run));
+  } catch {
+    /* nothing kept; the page still works */
+  }
+}
+
+/** The Echo page's run as last remembered, unchecked, or null. */
+export function recallEchoRun(): unknown {
+  try {
+    const raw = localStorage.getItem(ECHO_RUN_KEY);
     return raw === null ? null : (JSON.parse(raw) as unknown);
   } catch {
     return null;

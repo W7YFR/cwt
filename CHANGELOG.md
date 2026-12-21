@@ -7,6 +7,21 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.51.0 — 2026-12-21
+
+### Added
+
+- The **Echo** page drills head copy. It sends a call sign or a word, hidden, and answers your copy with `R R` or `X`.
+- **Practice** picks call signs or words and their length, or **My list**, then the run's length and **Tries** from 1 to ∞. **My list** takes words you type in or a `.txt` file, and Settings keeps each list.
+- **Speed up** sends one step faster after a streak and one step slower after an `X`, and **Sync Vail speed** keeps a Vail adapter's keyer with it. Points grow with speed and streak, and the best streak and score stay for each kind of practice.
+- **View** shows a run as a **Stage** ring or a **Log** of every try, with a dot under each letter. A run ends with a summary and **Run the Missed Words**.
+- The page answers about 1 second after you send the word right, and sooner than usual after a wrong word sent in full. **Replay word** sends a finished word again as it shows: always, when wrong, when right or never.
+- A run stays after a reload. **Continue** goes on with it, and **New Run** starts over.
+
+### Fixed
+
+- After a reload with a Vail adapter connected, the page no longer flashes **Allow the microphone** before the adapter shows.
+
 ## v1.50.2 — 2026-12-21
 
 ### Development
