@@ -167,8 +167,13 @@ const SPEED_UP_HELP =
   "It never goes slower than the speed you set. Each new run starts at the speed you set.";
 const CHECK_HELP = "How close your sending must be to the word to count as right.";
 const SENDING_HELP = "Hide your sending to copy and send by ear alone.";
-const REPLAY_RIGHT_HELP =
-  "After R R, the page sends the word once more while it shows. A word you missed or skipped always plays again.";
+const REPLAY_HELP = "Once a word's turn is over, the page can send it once more while it shows, so you hear it and see it together.";
+const REPLAYS = [
+  { value: "always", label: "Always", note: "Every word plays again as it shows." },
+  { value: "wrong", label: "When Wrong", note: "A word you missed or skipped plays again as it shows." },
+  { value: "right", label: "When Right", note: "A word you got right plays again after R R." },
+  { value: "never", label: "Never", note: "No word plays again." },
+];
 const MARKS_HELP =
   "For a finished word, a blue dot means a right letter and a red dot means a wrong one. " +
   "A red dot under a blank means a letter you left out. The word under way gets no dots.";
@@ -589,11 +594,18 @@ export function EchoScreen({
     setRounds([...roundsRef.current, { word, tries: [], outcome: null, points: 0, speed: r.speed }]);
     sendWord(word);
   };
-  /** A missed or skipped word shows, and the page sends it once more, so
-   *  you see it and hear it together. The microphone stays off. */
-  const reveal = (word: string, ms = SHOW_MISSED_MS) => {
+  /** A finished word shows. With Replay word set for it, the page sends it
+   *  once more, so you see it and hear it together. The microphone stays
+   *  off. */
+  const reveal = (word: string, right: boolean) => {
     const r = run.current;
     if (!r) return;
+    const ms = right ? SHOW_RIGHT_MS : SHOW_MISSED_MS;
+    const again = settings.replay === "always" || settings.replay === (right ? "right" : "wrong");
+    if (!again) {
+      showFor(ms);
+      return;
+    }
     setPhase("shown");
     timer.current = setTimeout(() => {
       timer.current = null;
@@ -631,7 +643,7 @@ export function EchoScreen({
       setRunSpeed(r.speed);
       patchCurrent({ tries, outcome: "right", points });
       setLast("right");
-      play("R R", signal, r, true, () => (settings.replayRight ? reveal(round.word, SHOW_RIGHT_MS) : showFor(SHOW_RIGHT_MS)));
+      play("R R", signal, r, true, () => reveal(round.word, true));
       return;
     }
     r.streak = 0;
@@ -641,7 +653,7 @@ export function EchoScreen({
     const out = settings.tries > 0 && tries.length >= settings.tries;
     patchCurrent({ tries, ...(out ? { outcome: "missed" as const } : {}) });
     setLast(out ? "missed" : "wrong");
-    play("X", signal, r, true, () => (out ? reveal(round.word) : sendWord(round.word)));
+    play("X", signal, r, true, () => (out ? reveal(round.word, false) : sendWord(round.word)));
   };
   useEffect(() => {
     if (phase !== "listening" || !copy.over || copy.turn === answered.current) return;
@@ -660,7 +672,7 @@ export function EchoScreen({
     setStreak(0);
     patchCurrent({ outcome: "skipped" });
     setLast("skipped");
-    reveal(round.word);
+    reveal(round.word, false);
   };
 
   const begin = (spec: { key: Practice; words: string[] | null; resume?: OpenRun }) => {
@@ -1144,12 +1156,13 @@ export function EchoScreen({
       <Section name="view" title="The page">
         <div className="panelgroups">
           {viewChoice}
-          <Check
-            id="echo-replay-right"
-            label="Play a word I got right again"
-            help={REPLAY_RIGHT_HELP}
-            checked={settings.replayRight}
-            onChange={(replayRight) => set({ replayRight })}
+          <ChoiceGroup
+            id="echo-replay"
+            label="Replay word"
+            help={REPLAY_HELP}
+            value={settings.replay}
+            options={REPLAYS}
+            onChange={(v) => set({ replay: v as EchoSettings["replay"] })}
           />
         </div>
       </Section>
@@ -1173,7 +1186,7 @@ export function EchoScreen({
           />
           <Check
             id="echo-marks"
-            label="Mark each letter in the Log view"
+            label="Grade each letter in the Log view"
             help={MARKS_HELP}
             checked={settings.marks}
             onChange={(marks) => set({ marks })}

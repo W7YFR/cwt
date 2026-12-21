@@ -18,6 +18,10 @@ export type Tries = 0 | 1 | 2 | 3;
 export type SpeedUp = 0 | 3 | 5 | 10;
 export type View = "stage" | "log";
 export type Check = "lenient" | "strict";
+/** Which words play again as they show, once their turn is over: every
+ *  word, a word missed or skipped, a word got right, or none. */
+export type Replay = "always" | "wrong" | "right" | "never";
+const REPLAYS: readonly Replay[] = ["always", "wrong", "right", "never"];
 
 /** What the Echo page keeps of your choices. */
 export interface EchoSettings {
@@ -45,8 +49,7 @@ export interface EchoSettings {
   showSending: boolean;
   /** The Log view marks each letter of a finished word. */
   marks: boolean;
-  /** A word you got right plays again after R R. */
-  replayRight: boolean;
+  replay: Replay;
 }
 
 export const DEFAULT_SETTINGS: EchoSettings = {
@@ -68,7 +71,7 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   check: "lenient",
   showSending: true,
   marks: true,
-  replayRight: false,
+  replay: "wrong",
 };
 
 /** The shortest and longest word Letters can choose. */
@@ -123,7 +126,8 @@ export function settingsOf(raw: unknown): EchoSettings {
     check: oneOf(r.check, ["lenient", "strict"] as const, d.check),
     showSending: typeof r.showSending === "boolean" ? r.showSending : d.showSending,
     marks: typeof r.marks === "boolean" ? r.marks : d.marks,
-    replayRight: typeof r.replayRight === "boolean" ? r.replayRight : d.replayRight,
+    // replayRight on, from before Replay word had its four choices: every word.
+    replay: oneOf(r.replay ?? ((r as { replayRight?: unknown }).replayRight === true ? "always" : undefined), REPLAYS, d.replay),
   };
 }
 

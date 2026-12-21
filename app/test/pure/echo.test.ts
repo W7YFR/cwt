@@ -145,6 +145,13 @@ describe("the settings as stored", () => {
     expect(settingsOf({ letters: "1-9", callLength: "5-3" })).toMatchObject({ letters: DEFAULT_SETTINGS.letters, callLength: DEFAULT_SETTINGS.callLength });
     expect(settingsOf({ callLength: "any" }).callLength).toBe("3-6");
   });
+
+  it("replay a missed word by default, and every word for the old right-word box", () => {
+    expect(settingsOf({}).replay).toBe("wrong");
+    expect(settingsOf({ replayRight: true }).replay).toBe("always");
+    expect(settingsOf({ replayRight: true, replay: "never" }).replay).toBe("never");
+    expect(settingsOf({ replay: "sometimes" }).replay).toBe("wrong");
+  });
 });
 
 describe("a run kept over a reload", () => {
