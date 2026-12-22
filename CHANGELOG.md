@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.52.0 — 2026-12-22
+
 ### Changed
 
 - A finished **Echo** run shows its results on the page, not in a dialog. They take the ring's place in **Stage**, or sit above the **Log**, until the next run starts.
