@@ -168,3 +168,21 @@ describe("a run cut short", () => {
     expect($('[data-testid="echo-streak"] b')?.textContent, "the streak goes on").toBe("2");
   }, RUN_MS);
 });
+
+describe("the end of a run", () => {
+  it("shows the results on the page, with the missed words to run again", async () => {
+    setUp(1);
+    mount();
+    await start();
+    await sendBack("TEXT");
+    await until("the word to show", () => newest()?.dataset.outcome === "missed");
+    await click($('[data-testid="echo-stop"]'));
+    await until("the results", () => !!$('[data-testid="echo-done"]'));
+    expect($('[role="dialog"]'), "no dialog opens").toBeNull();
+    expect($('[data-testid="echo-done"]')!.closest("main"), "the results are on the page").not.toBeNull();
+    expect($('[data-testid="echo-missed"]')?.textContent).toContain(WORD);
+    await click($('[data-testid="echo-run-missed"]'));
+    await until("a new run", () => phase() === "sending");
+    expect($('[data-testid="echo-done"]'), "the results go when the next run starts").toBeNull();
+  }, RUN_MS);
+});
