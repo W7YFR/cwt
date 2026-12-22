@@ -47,6 +47,9 @@ describe("connecting", () => {
     expect(adapterState().status).toBe("connected");
     expect(vail.keyboard).toBe(false);
     expect(screen.getByTestId("vail-badge")).toBeTruthy();
+    // The device's name is on the page, not in a tip only a pointer shows.
+    expect(screen.getByTestId("vail-badge")).not.toHaveAttribute("tabindex");
+    expect(screen.getByTestId("vail-port")).toBeTruthy();
   });
 
   it("says so when no adapter answers", async () => {

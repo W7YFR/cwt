@@ -1,10 +1,7 @@
 /* The accessibility guard: axe-core on each page and each dialog, and the
  * keys of the app's one modal. See docs/accessibility.md.
  *
- * axe fails a test on a serious or critical violation. Two rules are off
- * until the visible changes they need land (they wait for a mock): the
- * contrast of the faint text (#26, #27) and the guide that scrolls in a box
- * with no Tab stop (#44).
+ * axe fails a test on a serious or critical violation, contrast included.
  */
 
 import { page, userEvent } from "vitest/browser";
@@ -17,9 +14,6 @@ import { ShareConfirm } from "@/ui/Share";
 import { decodeShared, encodeShared } from "@/io/share";
 import { loadPrefs } from "@/io/storage";
 import "@/ui/base.css";
-
-/** Off until their visible change lands. */
-const WAITING = { "color-contrast": { enabled: false }, "scrollable-region-focusable": { enabled: false } };
 
 let container: HTMLDivElement;
 let root: Root | null = null;
@@ -44,13 +38,28 @@ async function mount(): Promise<void> {
 
 /** The serious and critical violations in `where`, as `rule: target`. */
 async function violations(where: Element | Document = document): Promise<string[]> {
-  const result = await axe.run(where as Element, {
-    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
-    rules: WAITING,
+  // Inside act: a timer of the page's can fire while axe reads it.
+  let result!: axe.AxeResults;
+  await act(async () => {
+    result = await axe.run(where as Element, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
+    });
   });
   return result.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
+    .flatMap((v) =>
+      v.nodes
+        .filter((n) => !(v.id === "color-contrast" && inactive(n.target.join(" "))))
+        .map((n) => `${v.id}: ${n.target.join(" ")}`),
+    );
+}
+
+/** The name of a group of settings that all do nothing now, dimmed with
+ *  them. WCAG leaves the text of what is inactive out of contrast, and axe
+ *  cannot tell that a group's name is part of it. */
+function inactive(target: string): boolean {
+  const el = document.querySelector(target);
+  return el !== null && el.matches(".subgroup > .subhead") && getComputedStyle(el).opacity !== "1";
 }
 
 /** The dialog open on top. */

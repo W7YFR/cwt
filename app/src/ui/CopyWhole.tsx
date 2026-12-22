@@ -6,6 +6,7 @@
  * it, as Grade my copy does, and Esc leaves it.
  */
 
+import { HelpTip } from "./Controls";
 import { MOD, modOf } from "./modKey";
 
 export interface CopyWholeProps {
@@ -53,9 +54,10 @@ export function CopyWhole({ typed, box, onType, onGrade }: CopyWholeProps): Reac
         onChange={(ev) => onType(ev.target.value)}
       />
       <div className="copywholebar">
-        <button type="button" className="primary" data-testid="copy-whole-grade" title={`Grade my copy (${MOD}+Enter)`} onClick={onGrade}>
+        <button type="button" className="primary" data-testid="copy-whole-grade" onClick={onGrade}>
           Grade my copy
         </button>
+        <HelpTip text={`Grades your copy. The shortcut is ${MOD}+Enter.`} label="More about Grade my copy" />
       </div>
     </div>
   );

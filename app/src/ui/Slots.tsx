@@ -200,6 +200,12 @@ function LetterDots({ dots }: { dots: readonly (string | null)[] }): React.React
   );
 }
 
+/** A locked slot's mark: a dot if right, a bar if wrong, a ring if left
+ *  empty. */
+function slotMark(char: string, typed: string): string {
+  return slotRight(char, typed) ? "cright" : typed.trim() ? "cwrong" : "cwrong cmissed";
+}
+
 /** A locked prosign's slot, typed in: its dots, a letter each. Null for any
  *  other slot, which has one dot. */
 function lockedDots(char: string, typed: string): ReturnType<typeof letterDots> | null {
@@ -238,7 +244,7 @@ export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React
             const typed = copy.slots[i++] ?? "";
             const want = slotText(c.char).length;
             const dots = lockedDots(c.char, typed);
-            const mark = dots ? "cdots" : slotRight(c.char, typed) ? "cright" : "cwrong";
+            const mark = dots ? "cdots" : slotMark(c.char, typed);
             return (
               <span key={ci} className={`slot${want > 1 ? " wide" : ""} ${mark}`} {...timeAttrs(c)}>
                 {typed || " "}
@@ -270,7 +276,7 @@ export function SlotsAsText({ over, copy }: { over: Over; copy: LineCopy }): Rea
             return (
               <span
                 key={ci}
-                className={dots ? "cdots" : slotRight(c.char, typed) ? "cright" : "cwrong"}
+                className={dots ? "cdots" : slotMark(c.char, typed)}
                 {...timeAttrs(c)}
               >
                 {typed || " ".repeat(slotText(c.char).length)}
@@ -319,14 +325,14 @@ export function SlotsLocked({
               return (
                 <span key={ci} className="ccol">
                   <span className="yourcopy">
-                    <span className={!marks ? undefined : dots ? "cdots" : ok ? "cright" : "cwrong"} {...timeAttrs(c)}>
+                    <span className={!marks ? undefined : dots ? "cdots" : slotMark(c.char, typed)} {...timeAttrs(c)}>
                       {typed || " "}
                       {dots && <LetterDots dots={dots} />}
                     </span>
                   </span>
                   {sent && (
                     <span className="sentcopy">
-                      <span className={ok ? undefined : "cwrong"} {...timeAttrs(c)}>
+                      <span className={ok ? undefined : typed.trim() ? "cwrong" : "cwrong cmissed"} {...timeAttrs(c)}>
                         {c.char}
                       </span>
                     </span>

@@ -12,6 +12,7 @@ import { PageHelp } from "@/ui/Help";
 import { modalOpen } from "@/ui/Modal";
 import { ChoiceGroup, Section } from "@/ui/Controls";
 import { ResetSettings } from "@/ui/Settings";
+import { setOneKeys } from "@/ui/oneKeys";
 
 /** A page in the shell: a choice in a chip and on its own tab. */
 function Page({ locked = false }: { locked?: boolean }) {
@@ -241,6 +242,15 @@ describe("Help", () => {
     expect(screen.getByTestId("guide-text")).toBeTruthy();
     await user.click(document.querySelector("[data-testid='help-tab'] [data-tab='keys']")!);
     expect([...screen.getByTestId("help-keys").querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["R"]);
+  });
+
+  it("says in its keys when one-key shortcuts are off", async () => {
+    const user = userEvent.setup();
+    shell();
+    setOneKeys(false);
+    await user.click(screen.getByTestId("help-open"));
+    await user.click(document.querySelector("[data-testid='help-tab'] [data-tab='keys']")!);
+    expect(screen.getByTestId("help-keys-off")).toBeTruthy();
   });
 
   it("gives way to Settings", async () => {

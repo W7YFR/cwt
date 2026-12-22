@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSettings } from "./SettingsDrawer";
 import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { IconHelp } from "./Icons";
+import { oneKeysOn } from "./oneKeys";
 
 /** One key, or keys pressed together, and what it does. */
 export interface KeyRow {
@@ -83,6 +84,12 @@ export function PageHelp({
 function KeyList({ groups }: { groups: readonly KeyGroup[] }): React.ReactElement {
   return (
     <div className="keylist" data-testid="help-keys">
+      {!oneKeysOn() && (
+        <p className="hint" data-testid="help-keys-off">
+          One-key shortcuts are off. A key pressed alone, such as Space or R, does nothing. Enter, Esc and keys with
+          Option, Alt, Cmd or Ctrl still work. Turn them on in Settings, under You.
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.heading}>
           <h3>{g.heading}</h3>

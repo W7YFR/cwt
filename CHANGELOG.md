@@ -16,6 +16,17 @@ nothing to the site. The next release carries them.
 
 ### Changed
 
+- Faint text is easier to read in both themes. In the light theme, the blue and the grey of what was sent are darker.
+- The Send page's chart shows its grades in teal, yellow and pink, which stay apart for red-green color blindness.
+- Graded copy shows a dot under a character copied right, a bar under one copied wrong and a ring under one missed.
+- On a touch screen, every control is taller.
+- A button or link that Tab reaches has a blue ring.
+- Help that showed only on hover is behind a **?**: Sort, Show, Zoom, Fit, Loop, Times, **Grade my copy** and each key in the key settings. A tip stays open while the pointer is on it, and Esc closes it.
+- In a short or narrow window, the QSO and Echo guides show whole and the page scrolls.
+- On a narrow phone, **Times** goes under the message on the Send page.
+- The Echo page's choice buttons are wider, and an empty try ring is easier to see. Its settings section is **What you practice**.
+- The Vail adapter's device name shows under **Connected**.
+- The keys in Help say when one-key shortcuts are off.
 - The Echo page's guide says to start sending when the ring says **Your turn**.
 - On the QSO page, the status line says when the model writes the station's reply.
 - On the Echo page, the status line names a missed word, and focus moves to the results when a run ends.
@@ -28,6 +39,7 @@ nothing to the site. The next release carries them.
 - Enter on **Cancel** in **New session**, **Script** and a station's pitch dialog cancels, and Enter on **Preview** plays the preview. Before, Enter saved.
 - Esc in a quick setting or ⋯ puts focus back on its button, and Tab out of one closes it. **Keep these settings** leaves focus on the page.
 - On a phone, a control Tab reaches no longer hides under the buttons at the foot of the screen.
+- On a narrow screen, the buttons at the foot of the screen run edge to edge, and **Clear** is no longer cut off.
 - In Windows High Contrast, the page you are on, the choice that is set, the grade dots, the tries and the level show again.
 
 ### Development

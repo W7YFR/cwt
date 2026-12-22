@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { appWpm, connectAdapter, disconnectAdapter, setAdapterSettings, type AdapterState } from "@/capture/adapter";
 import { KEYERS, PITCH_NOTES, SWAPS, keyedWpm, noteHz } from "@/capture/vail";
 import { onSpeedSaved } from "@/io/storage";
-import { ActionGroup, Check, SelectGroup, useTip } from "./Controls";
+import { ActionGroup, Check, SelectGroup } from "./Controls";
 import { Modal } from "./Modal";
 import { IconAdapter, IconComputer } from "./Icons";
 import { useAdapter } from "./useAdapter";
@@ -86,24 +86,14 @@ function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void
   );
 }
 
-/** Connected, with the device's name in its tip. */
-function ConnectedBadge({ port }: { port: string }): React.ReactElement {
-  const t = useTip<HTMLSpanElement>(`Connected to ${port}.`);
+/** Connected. The device's name is on the line under it, where a keyboard
+ *  or a touch screen can read it too. */
+function ConnectedBadge(): React.ReactElement {
   return (
-    <>
-      <span
-        ref={t.anchor}
-        className="calchip ok"
-        data-testid="vail-badge"
-        tabIndex={0}
-        aria-describedby={t.id}
-        {...t.on}
-      >
-        <span className="dot" aria-hidden="true" />
-        Connected
-      </span>
-      {t.box}
-    </>
+    <span className="calchip ok" data-testid="vail-badge">
+      <span className="dot" aria-hidden="true" />
+      Connected
+    </span>
   );
 }
 
@@ -194,11 +184,18 @@ export function VailAdapterGroups(): React.ReactElement {
       {/* Barred while a take records: the adapter is its input. */}
       <div className="panelpart" data-testid="vail-connected" inert={locked} data-locked={locked}>
         <ActionGroup label="Vail adapter" help={DISCONNECT_HELP}>
-          <ConnectedBadge port={s.port ?? "the Vail adapter"} />
+          <ConnectedBadge />
           <button type="button" data-testid="vail-disconnect" onClick={disconnectAdapter}>
             Disconnect
           </button>
         </ActionGroup>
+        {s.port && (
+          <div className="group">
+            <p className="note" data-testid="vail-port">
+              Connected to {s.port}.
+            </p>
+          </div>
+        )}
         {s.passthrough && (
           <div className="group">
             <p className="note" data-testid="vail-passthrough">

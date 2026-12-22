@@ -1204,8 +1204,11 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     expect(times.top).toBeLessThan(box.bottom);
     expect(times.bottom).toBeGreaterThan(box.top);
 
-    // And nothing after it but the margin every other row keeps.
-    expect(times.right).toBeCloseTo(row.right, 0);
+    // And nothing after it but its question mark, then the margin every
+    // other row keeps.
+    const help = container.querySelector<HTMLElement>(".msgrow .group:has(#times) .helpdot")!.getBoundingClientRect();
+    expect(help.left, "its ? after it").toBeGreaterThanOrEqual(times.right);
+    expect(help.right).toBeCloseTo(row.right, 0);
   });
 
   it("lets the pointer reach the reason a barred field is barred", async () => {
@@ -1229,7 +1232,9 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
        where the tooltip is. */
     expect(times.disabled, "an opened recording bars it").toBe(true);
     expect(at(), "the label takes the pointer").toBe(label);
-    expect(label.getAttribute("title"), "and carries the reason").toBeTruthy();
+    // The reason is behind the ? beside it, which a keyboard reaches too.
+    const dot = times.closest(".group")!.querySelector<HTMLElement>(".helpdot")!;
+    expect(document.getElementById(dot.getAttribute("aria-describedby")!)?.textContent, "and carries the reason").toBeTruthy();
 
     // Offered, the box itself is what you point at — it is a control again.
     times.disabled = false;
@@ -1349,11 +1354,12 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     await served();
     await mount();
 
-    /** The middle of a group's control band — its last child, which is the
-     *  control itself, or the label when the label IS the control. */
+    /** The middle of a group's control band — its last child but the ?,
+     *  which is the control itself, or the label when the label IS the
+     *  control. */
     const controlMid = (group: HTMLElement) => {
       const el = (group.querySelector<HTMLElement>(":scope > label.check, :scope > label.field") ??
-        group.lastElementChild) as HTMLElement;
+        [...group.children].filter((c) => !c.matches(".helptip")).at(-1)) as HTMLElement;
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2;
     };

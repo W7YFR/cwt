@@ -1661,7 +1661,7 @@ describe("downloads", () => {
 });
 
 describe("a prosign graded", () => {
-  it("shows a dot for each letter once locked, yellow for a spelling that keys the same", async () => {
+  it("shows a mark for each letter once locked, yellow for a spelling that keys the same", async () => {
     mount({ copyInput: "slots", copyLockedShows: "grade", copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40 });
     await until("the page to settle", () => state() === "none");
     await click(button("copy-text-open"));
@@ -1681,8 +1681,9 @@ describe("a prosign graded", () => {
     const dots = [...lines()[0]!.querySelectorAll('[data-testid="copy-slot-dots"]')].map((d) =>
       [...d.children].map((i) => i.className),
     );
+    // K for <KN>: its N is missed, a ring, not a letter copied wrong.
     expect(dots).toEqual([
-      ["cright", "cwrong"],
+      ["cright", "cmissed"],
       ["cnear", "cnear"],
     ]);
   });

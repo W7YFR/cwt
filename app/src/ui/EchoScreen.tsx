@@ -969,7 +969,7 @@ export function EchoScreen({
     />
   );
   const practiceSection = (
-    <Section name="practice" title="Practice">
+    <Section name="practice" title="What you practice">
       <div className="panelgroups">
         <ChoiceGroup
           id="echo-practice"

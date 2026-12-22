@@ -7,7 +7,7 @@
   --line: #2e3644;
   --ink: #e6eaf0;
   --ink-dim: #97a3b6;
-  --ink-faint: #66708a;
+  --ink-faint: #808ba3;
   --you: #6aa9ff;
   /* The same blue, stood back from. A hovered control takes the full --you,
      so an emphasis drawn in it is a control that looks permanently hovered and
@@ -26,6 +26,11 @@
      as brown. */
   --warn-band: #d29922;
   --bad: #f4564a;
+  /* The Send chart's grades: teal, yellow and pink, which stay apart for
+     red-green colour blindness. The chart only (render/theme.ts). */
+  --chart-ok: #2fc8c0;
+  --chart-warn: #e8c547;
+  --chart-bad: #ff5c8a;
   --ghost: #4b5566;
   /* Rests are not graded, so they get a hue outside the green/amber/red scale
      entirely — nothing about a rest is good or bad, it just isn't spacing. */
@@ -39,6 +44,11 @@
   --band-h: 60px;
 }
 
+/* On a touch screen, every control is a finger's height. */
+@media (pointer: coarse) {
+  :root { --control-h: 44px; }
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #f6f7f9;
@@ -47,18 +57,32 @@
     --line: #d5dae2;
     --ink: #1a1f27;
     --ink-dim: #5a6577;
-    --ink-faint: #8b95a7;
-    --you: #1f6feb;
-    --tgt: #8b95a7;
+    --ink-faint: #667085;
+    --you: #1a5fd0;
+    --tgt: #5f6b80;
     --ok: #1a7f37;
     --warn: #9a6700;
     --bad: #cf222e;
+    --chart-ok: #00766f;
+    --chart-warn: #866500;
+    --chart-bad: #c4164f;
     --ghost: #c2c9d4;
     --rest: #8250df;
   }
 }
 
+/* Faint text reads at 4.5 on the page and in a panel, and short of it on a
+   button or a row (--panel-2). There it takes the dim text's colour. */
+button, .tip, .viewpanel.formpanel .panelrow > .panelgroups, .dialog > .caution, .banner.info, .progressbox,
+.drilllist [data-active="true"] {
+  --ink-faint: var(--ink-dim);
+}
+
 * { box-sizing: border-box; }
+
+/* Where focus is, from the keyboard: a blue ring clear of the control. One
+   rule, so every button and link shows it the same way. */
+:is(button, a, summary):focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
 
 /* The app's name in running text, always in the blue of your sending. */
 .appname { color: var(--you); }
@@ -626,6 +650,11 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    stretched and left a hand's width of nothing between the number and the edge
    of the page. */
 .msgrow .group:not(.grow) { min-width: 0; flex: 0 0 auto; }
+/* On a narrow phone the message takes the whole line, and Times goes under it. */
+@media (max-width: 400px) {
+  .msgrow { flex-wrap: wrap; }
+  .msgrow .group.grow { flex-basis: 100%; }
+}
 .group .caption,
 .group label {
   font-size: 11px;
@@ -1016,9 +1045,9 @@ canvas.resizing { cursor: ew-resize; }
   margin-left: 8px;
 }
 .sw:first-child { margin-left: 0; }
-.sw.ok { background: var(--ok); }
-.sw.warn { background: var(--warn); }
-.sw.bad { background: var(--bad); }
+.sw.ok { background: var(--chart-ok); }
+.sw.warn { background: var(--chart-warn); }
+.sw.bad { background: var(--chart-bad); }
 .sw.ghost { background: transparent; border: 1px dashed var(--ghost); }
 .sw.rest { background: var(--rest); }
 
@@ -2303,6 +2332,8 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .friendform { display: flex; flex-direction: column; gap: 12px; }
 /* A checkbox for each key, all on one row: a friend's keys, and Paddle's. */
 .keyrow { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+/* A key and the ? with its reason, kept together when the row wraps. */
+.keyrow .keycheck { display: inline-flex; align-items: center; gap: 6px; }
 .friendcall { font-family: var(--mono); font-weight: 600; }
 .friendsadd, .resetact { display: flex; }
 
@@ -2532,7 +2563,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
    pressed. Joined, they read as one choice rather than three actions. */
 .modeswitch { display: inline-flex; }
 /* Joined by sharing borders, not by overlapping: each keeps its own box. */
-.modeswitch button { border-radius: 0; }
+.modeswitch button { border-radius: 0; min-width: 32px; }
 .modeswitch button + button { border-left-width: 0; }
 .modeswitch button:first-child { border-radius: 6px 0 0 6px; }
 .modeswitch button:last-child { border-radius: 0 6px 6px 0; }
@@ -2566,6 +2597,13 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 .panel.qso { flex: 1 1 auto; min-height: 320px; }
 .qsotop { display: flex; flex-direction: column; gap: 16px; }
 .qsoguide { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+/* In a short or narrow window the guide shows whole, and the page scrolls:
+   a box that scrolls inside the page is hard to reach from the keyboard. */
+@media (max-height: 760px), (max-width: 560px) {
+  .app:has(> .panel.qso:not(.copy)) { height: auto; }
+  .panel.qso { flex: none; }
+  .qsoguide { overflow: visible; flex: none; }
+}
 /* The log, and the examples beside it when the ? shows them. Each scrolls on
    its own. */
 .qsobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -2662,22 +2700,48 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   text-transform: uppercase;
 }
 .qsolog .graded { display: flex; flex-direction: column; gap: 6px; }
-/* A graded copy keeps the text's own color, with a dot under each character,
-   as Zen mode's live grading has: blue if you copied it right, red if not.
-   Out of the flow and sized in em, so the dots move nothing. */
+/* A graded copy keeps the text's own color, with a mark under each
+   character: a blue dot if you copied it right, a red bar if you copied it
+   wrong, and a red ring if you missed it. A shape each, so a mark reads
+   without its colour. Out of the flow and sized in em, so the marks move
+   nothing. The dot and the ring are one size, and the bar is centred on the
+   same line. Each size is a whole number of pixels and nothing is moved by a
+   transform, so a dot lands on the pixels and stays round. */
+.qsolog .cright, .qsolog .cwrong, .qsolog .slotdots {
+  --mark: max(4px, round(0.32em, 1px));
+  --bar-w: max(7px, round(0.62em, 1px));
+  --bar-h: 2px;
+  --ring: max(1px, round(0.08em, 1px));
+}
 .qsolog .cright, .qsolog .cwrong { position: relative; }
 .qsolog .cright::after, .qsolog .cwrong::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(50% - var(--mark) / 2);
   bottom: -0.3em;
-  width: 0.3em;
-  height: 0.3em;
+  box-sizing: border-box;
+  width: var(--mark);
+  height: var(--mark);
   border-radius: 50%;
-  transform: translateX(-50%);
 }
 .qsolog .cright::after { background: var(--you); }
-.qsolog .cwrong::after { background: var(--bad); }
+.qsolog .cwrong::after {
+  left: calc(50% - var(--bar-w) / 2);
+  bottom: calc(-0.3em + (var(--mark) - var(--bar-h)) / 2);
+  width: var(--bar-w);
+  height: var(--bar-h);
+  border-radius: 1px;
+  background: var(--bad);
+}
+.qsolog .cmissed::after {
+  left: calc(50% - var(--mark) / 2);
+  bottom: -0.3em;
+  width: var(--mark);
+  height: var(--mark);
+  border: var(--ring) solid var(--bad);
+  border-radius: 50%;
+  background: transparent;
+}
 .qsolog .copied { color: var(--ink-dim); font-size: 13px; }
 /* Your copy is of the station's line, so it is grey as a locked copy is,
    not your blue: blue in this log is your own sending. The dots under it
@@ -2984,7 +3048,7 @@ header .modeswitch button { white-space: nowrap; }
   font-size: 13px;
   color: var(--ink-faint);
 }
-.copywholebar { display: flex; gap: 8px; }
+.copywholebar { display: flex; gap: 8px; align-items: center; }
 .copy .copyname { margin-left: 4px; }
 .copy .copyspeed { font-family: var(--mono); white-space: nowrap; }
 /* The page's keys, then a box's, a line each. */
@@ -3013,21 +3077,25 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .slot.kept { color: var(--ink-dim); border-bottom-color: transparent; }
 /* An open slot, in a cell that can carry the dot of its grade. */
 .qsolog .slotcell { display: inline-flex; }
-/* A prosign's slot: a dot under each of its letters, in place of one. */
+/* A prosign's slot: a mark under each of its letters, in place of one, the
+   same shapes as above. */
 .qsolog .slotcell, .qsolog .cdots { position: relative; }
 .qsolog .slotdots {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: -0.3em;
   display: flex;
+  justify-content: center;
   gap: 0.3em;
-  transform: translateX(-50%);
+  align-items: center;
   pointer-events: none;
 }
-.qsolog .slotdots i { width: 0.3em; height: 0.3em; border-radius: 50%; }
+.qsolog .slotdots i { box-sizing: border-box; width: var(--mark); height: var(--mark); border-radius: 50%; }
 .qsolog .slotdots .cright { background: var(--you); }
-.qsolog .slotdots .cwrong { background: var(--bad); }
+.qsolog .slotdots .cwrong { width: var(--bar-w); height: var(--bar-h); border-radius: 1px; background: var(--bad); }
 .qsolog .slotdots .cnear { background: var(--warn); }
+.qsolog .slotdots .cmissed { width: var(--mark); height: var(--mark); border: var(--ring) solid var(--bad); background: transparent; }
 .qsolog .slotdots .cright::after, .qsolog .slotdots .cwrong::after { content: none; }
 /* The slot whose character is playing. */
 .qsolog .slot.playing { border-bottom-color: var(--you); box-shadow: inset 0 -1px 0 var(--you); }
@@ -3246,6 +3314,29 @@ header .modeswitch button { white-space: nowrap; }
    at once, rather than as the browser's slow tooltip over the whole setting.
    The box is placed against the window (see HelpTip), so no panel clips it. */
 .helptip { display: inline-flex; align-items: center; }
+/* On a page, outside the settings panels, a setting's question mark sits
+   beside its name, and the control spans the row under both. */
+.group:not(.formpanel .group):has(> .helptip) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 6px;
+}
+.group:not(.formpanel .group):has(> .helptip) > * { grid-column: 1 / -1; }
+.group:not(.formpanel .group):has(> .helptip) > :first-child { grid-column: 1; grid-row: 1; }
+/* No taller than the name it follows, so the controls of a row stay on one
+   line whether a setting has a question mark or not. Up a pixel, so a finger
+   or a pointer has its 24px circle clear of the control under it. */
+.group:not(.formpanel .group) > .helptip {
+  grid-column: 2;
+  grid-row: 1;
+  height: 0;
+  min-height: 0;
+  overflow: visible;
+  transform: translateY(-1px);
+}
+.group:not(.formpanel .group):has(> .helptip) { row-gap: 4px; }
 .helptip .helpdot {
   width: 15px;
   height: 15px;
@@ -3274,6 +3365,8 @@ header .modeswitch button { white-space: nowrap; }
   white-space: pre-line;
   pointer-events: none;
 }
+/* A tip from useTip stays open while the pointer is on it, to be read there. */
+.tip.held { pointer-events: auto; }
 .tip[hidden] { display: none; }
 
 /* Sections stacked in one column of the page's row, as You over After a QSO,
@@ -3543,6 +3636,19 @@ header .modeswitch button { white-space: nowrap; }
   /* And as much room when focus moves: a control Tab reaches scrolls clear of
      the bar, not under it. */
   html { scroll-padding-bottom: 120px; }
+  /* No room kept for a scrollbar at the sides: the bar at the foot of the
+     screen runs edge to edge, and nothing can draw over the room kept. */
+  html { scrollbar-gutter: auto; }
+}
+/* On the narrowest phones, the bar's buttons all fit on its line. */
+@media (max-width: 360px) {
+  .toolactions { padding-left: 10px; padding-right: 10px; }
+  .toolactions > .recordbar { gap: 6px; }
+}
+/* With touch-sized controls, the bar is taller. */
+@media (max-width: 560px) and (pointer: coarse) {
+  .app { padding-bottom: 150px; }
+  html { scroll-padding-bottom: 150px; }
 }
 .qsocontrols:empty { display: none; }
 /* The level meter beside Pause and Stop, as wide as the one beside Stop and review. */
@@ -3692,7 +3798,7 @@ header .modeswitch button { white-space: nowrap; }
 .echopoints { font: 600 15px var(--mono); color: var(--ok); }
 .echopoints.zero { color: var(--ink-faint); }
 .echotriesdots { display: flex; gap: 6px; }
-.echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--ghost); border-radius: 50%; }
+.echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--tgt); border-radius: 50%; }
 .echotriesdots i.used { background: var(--bad); border-color: var(--bad); }
 .echotriesdots i.now { border-color: var(--you); }
 /* The log: the QSO page's logbook, a row for each word. */
