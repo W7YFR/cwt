@@ -143,11 +143,11 @@ function mount(over: Partial<ReviewSettings> & { runs?: number; take?: Take }) {
 function press(label: string) {
   const named = (b: HTMLButtonElement) =>
     `${b.getAttribute("aria-label") ?? ""} ${b.textContent ?? ""}`;
-  const button = Array.from(host.querySelectorAll("button")).find((b) =>
+  const button = Array.from(document.body.querySelectorAll("button")).find((b) =>
     named(b).includes(label),
   );
   if (!button) {
-    const had = Array.from(host.querySelectorAll("button")).map(named);
+    const had = Array.from(document.body.querySelectorAll("button")).map(named);
     throw new Error(`no "${label}" button; screen had ${JSON.stringify(had)}`);
   }
   return (async () => {
@@ -224,7 +224,7 @@ describe("the view while pacing", () => {
 });
 
 describe("zen mode", () => {
-  const sheet = () => host.querySelector("[data-testid='zen']");
+  const sheet = () => document.querySelector("[data-testid='zen']");
 
   it("covers the page for the take, and gives it back", async () => {
     const app = mount({ zenMode: true, view: "per-char" });
@@ -233,7 +233,7 @@ describe("zen mode", () => {
     await record();
     expect(sheet(), "the sheet is up while the take runs").toBeTruthy();
     // And it carries the message, which is the whole reason it is there.
-    expect(host.querySelector("[data-testid='zen-message']")!.textContent)
+    expect(document.querySelector("[data-testid='zen-message']")!.textContent)
       .toBe("CQ DE W7YFR");
 
     await stop();
@@ -434,7 +434,7 @@ describe("while a take runs", () => {
     for (const sel of BANDS) expect(locked(sel), sel).toBe(true);
     expect(host.querySelector<HTMLButtonElement>(".brandmark")!.disabled).toBe(true);
     for (const label of ["Stop and review", "Restart", "Cancel"]) {
-      const b = Array.from(host.querySelectorAll("button")).find((x) => x.textContent === label)!;
+      const b = Array.from(document.body.querySelectorAll("button")).find((x) => x.textContent === label)!;
       expect(b.disabled, label).toBe(false);
       expect(b.closest("[inert]"), label).toBeNull();
     }

@@ -3,11 +3,11 @@
  * connected. See capture/adapter.ts. */
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { appWpm, connectAdapter, disconnectAdapter, setAdapterSettings, type AdapterState } from "@/capture/adapter";
 import { KEYERS, PITCH_NOTES, SWAPS, keyedWpm, noteHz } from "@/capture/vail";
 import { onSpeedSaved } from "@/io/storage";
 import { ActionGroup, Check, SelectGroup, useTip } from "./Controls";
+import { Modal } from "./Modal";
 import { IconAdapter, IconComputer } from "./Icons";
 import { useAdapter } from "./useAdapter";
 import { useSettings } from "./SettingsDrawer";
@@ -57,38 +57,32 @@ function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void
   useEffect(() => {
     box.current?.focus();
   }, []);
-  return createPortal(
-    <div
-      className="sheet overdrawer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
+  return (
+    <Modal onClose={onCancel} labelledBy="vail-tone-title">
       <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="vail-tone-title"
-        data-testid="vail-tone-dialog"
-        data-own-escape=""
-        tabIndex={-1}
-        ref={box}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onCancel();
+        className="sheet overdrawer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onCancel();
         }}
       >
-        <h2 id="vail-tone-title">Where should your sidetone play?</h2>
-        <div className="tonepick" data-testid="vail-tone-pick">
-          {TONE_CHOICES.map((c) => (
-            <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
-              <span className="toneicons">{c.icon}</span>
-              {c.label}
-            </button>
-          ))}
+        <div
+          className="dialog"
+          data-testid="vail-tone-dialog"
+          tabIndex={-1}
+          ref={box}
+        >
+          <h2 id="vail-tone-title">Where should your sidetone play?</h2>
+          <div className="tonepick" data-testid="vail-tone-pick">
+            {TONE_CHOICES.map((c) => (
+              <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
+                <span className="toneicons">{c.icon}</span>
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 

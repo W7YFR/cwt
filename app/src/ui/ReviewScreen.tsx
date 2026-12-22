@@ -35,7 +35,8 @@ import {
 import { DownloadItem, MenuHeading, OpenFileItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
 import { ShareItem, showsSend } from "./Share";
 import { useAdapterSpeed } from "./useAdapter";
-import { drawerOpen } from "./Drawer";
+import { modalOpen } from "./Modal";
+import { oneKeysOn } from "./oneKeys";
 import { ACCEPTED } from "@/capture/file";
 import { OPEN_FILE_CLOSED, OPEN_FILE_HELP } from "./copy";
 import { fmtGain, fmtSpeed, fmtTolerance } from "./format";
@@ -681,11 +682,13 @@ export function ReviewScreen({
   // the button you just tabbed to.
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (drawerOpen()) return;
+      if (modalOpen()) return;
       const target = ev.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (ev.code === "Space" && ownsSpace(target)) return;
+      // Esc is the only key here that is not a one-key shortcut.
+      if (ev.key !== "Escape" && !oneKeysOn()) return;
       // Space starts playback, and playback during a take would be recorded
       // straight back in through a loopback device. The recorder owns the
       // keyboard while it is running.
@@ -924,266 +927,271 @@ export function ReviewScreen({
         />
       </header>
 
-      <PageSettings
-        locked={recording}
-        tabs={[
-          { id: "page", label: "Send", scope: "Only on the Send page.", content: <SendSettings settings={settings} onChange={onChange} /> },
-          {
-            id: "sound",
-            label: "Sound",
-            scope: "Volume is the same on every page.",
-            content: (
-              <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
-            ),
-          },
-          {
-            id: "speed",
-            label: "Speed",
-            scope: "The same on the Send and QSO pages.",
-            content: (
-              <Section name="speed" title="Speed">
-                <div className="panelgroups">
-                  <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
-                </div>
-              </Section>
-            ),
-          },
-          {
-            id: "microphone",
-            label: "Input",
-            content: (
-              <MicrophoneSection
-                audio={{
-                  devices: rec.devices,
-                  deviceId,
-                  onDeviceChange,
-                  profiles,
-                  profileId,
-                  onProfileChange: chooseProfile,
-                  appliesToTake: loaded.take.source === MIC_SOURCE,
-                  keyedTake: loaded.take.source === ADAPTER_SOURCE,
-                  rereading,
-                  onCalibrate,
-                }}
-              />
-            ),
-          },
-        ]}
-      />
+      {/* The page, a landmark. Its parts stay the app's own rows, as before. */}
+      <main className="pagemain">
+          <h2 className="visually-hidden">Send</h2>
 
-      {/* Locked while a take runs, with the scores, the report, the settings
-          panel and the header's corner. What is sent, how fast and against
-          what is fixed when the take starts, and a setting changed mid-take
-          would grade it against something it was not sent to. Stop, Restart
-          and Cancel stay, in the record bar. How the chart is drawn is left
-          alone: it changes nothing about the take. */}
-      <Controls
-        settings={settings}
-        onChange={onChange}
-        fromFile={!isLiveSource(loaded.take.source)}
-        locked={recording}
-        onUnsetNotes={onUnsetNotes}
-      />
-
-      {/* A band of its own rather than a line of the header. In the header the
-          figures were vertically off-center — the row above them sets the
-          padding and they got whatever was left — and they are the one thing
-          on this screen read at a glance. */}
-      <section className="scoresrow" inert={recording} data-locked={recording}>
-        <Scores
-          review={review}
-          settings={settings}
-          take={loaded.take}
-          onDrop={() => onDropRun(selected)}
-          onClearAll={onClearRuns}
-          onFit={() => {
-            const speed = fitSpeed(loaded.take.measured);
-            if (speed) onChange(speed);
-          }}
-          runOf={{ at: selected, of: stack.length }}
+        <PageSettings
+          locked={recording}
+          tabs={[
+            { id: "page", label: "Send", scope: "Only on the Send page.", content: <SendSettings settings={settings} onChange={onChange} /> },
+            {
+              id: "sound",
+              label: "Sound",
+              scope: "Volume is the same on every page.",
+              content: (
+                <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
+              ),
+            },
+            {
+              id: "speed",
+              label: "Speed",
+              scope: "The same on the Send and QSO pages.",
+              content: (
+                <Section name="speed" title="Speed">
+                  <div className="panelgroups">
+                    <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
+                  </div>
+                </Section>
+              ),
+            },
+            {
+              id: "microphone",
+              label: "Input",
+              content: (
+                <MicrophoneSection
+                  audio={{
+                    devices: rec.devices,
+                    deviceId,
+                    onDeviceChange,
+                    profiles,
+                    profileId,
+                    onProfileChange: chooseProfile,
+                    appliesToTake: loaded.take.source === MIC_SOURCE,
+                    keyedTake: loaded.take.source === ADAPTER_SOURCE,
+                    rereading,
+                    onCalibrate,
+                  }}
+                />
+              ),
+            },
+          ]}
         />
-      </section>
 
-      {/* A row of their own under the controls, rather than tucked beside the
-          legend below the chart. What comes out of this screen is a file, and
-          a way out of the app does not belong in the small print of how to
-          read the chart. Asked for, though: it is an occasional act, and four
-          buttons across the page is a standing invitation to something you do
-          rarely. */}
+        {/* Locked while a take runs, with the scores, the report, the settings
+            panel and the header's corner. What is sent, how fast and against
+            what is fixed when the take starts, and a setting changed mid-take
+            would grade it against something it was not sent to. Stop, Restart
+            and Cancel stay, in the record bar. How the chart is drawn is left
+            alone: it changes nothing about the take. */}
+        <Controls
+          settings={settings}
+          onChange={onChange}
+          fromFile={!isLiveSource(loaded.take.source)}
+          locked={recording}
+          onUnsetNotes={onUnsetNotes}
+        />
 
-      {starting && (
-        <NewSession
-          expected={startWith ?? settings.expected}
-          charWpm={settings.charWpm}
-          farnsworthWpm={settings.farnsworthWpm}
-          onCancel={() => {
-            setStarting(false);
-            setStartWith(null);
-          }}
-          onConfigureUser={
-            onConfigureUser &&
-            (() => {
+        {/* A band of its own rather than a line of the header. In the header the
+            figures were vertically off-center — the row above them sets the
+            padding and they got whatever was left — and they are the one thing
+            on this screen read at a glance. */}
+        <section className="scoresrow" inert={recording} data-locked={recording}>
+          <Scores
+            review={review}
+            settings={settings}
+            take={loaded.take}
+            onDrop={() => onDropRun(selected)}
+            onClearAll={onClearRuns}
+            onFit={() => {
+              const speed = fitSpeed(loaded.take.measured);
+              if (speed) onChange(speed);
+            }}
+            runOf={{ at: selected, of: stack.length }}
+          />
+        </section>
+
+        {/* A row of their own under the controls, rather than tucked beside the
+            legend below the chart. What comes out of this screen is a file, and
+            a way out of the app does not belong in the small print of how to
+            read the chart. Asked for, though: it is an occasional act, and four
+            buttons across the page is a standing invitation to something you do
+            rarely. */}
+
+        {starting && (
+          <NewSession
+            expected={startWith ?? settings.expected}
+            charWpm={settings.charWpm}
+            farnsworthWpm={settings.farnsworthWpm}
+            onCancel={() => {
               setStarting(false);
               setStartWith(null);
-              onConfigureUser();
-            })
-          }
-          onStart={(next, record) => {
-            setStarting(false);
-            setStartWith(null);
-            onNewSession(next);
-            /* The session is declared and the microphone opens on the same
-               click. Safe in this order because the state change above lands
-               before the device does: `start` awaits getUserMedia, so the
-               blank take and the new target are already on screen by the time
-               anything is being captured — the pacing cursor included, which
-               would otherwise count in against the message this replaced. */
-            if (record) void rec.start();
-          }}
-        />
-      )}
+            }}
+            onConfigureUser={
+              onConfigureUser &&
+              (() => {
+                setStarting(false);
+                setStartWith(null);
+                onConfigureUser();
+              })
+            }
+            onStart={(next, record) => {
+              setStarting(false);
+              setStartWith(null);
+              onNewSession(next);
+              /* The session is declared and the microphone opens on the same
+                 click. Safe in this order because the state change above lands
+                 before the device does: `start` awaits getUserMedia, so the
+                 blank take and the new target are already on screen by the time
+                 anything is being captured — the pacing cursor included, which
+                 would otherwise count in against the message this replaced. */
+              if (record) void rec.start();
+            }}
+          />
+        )}
 
-      {/* Over everything, while the take runs. The record bar it covers is
-          reproduced inside it, keys and all. */}
-      {/* Plain mode: the chart follows what is being sent, and marks it with
-          Live grading on. Zen mode covers the chart, and Paced mode moves it
-          on the clock. */}
-      {rec.recorder &&
-        modeOf(settings) === "plain" &&
-        (settings.plainFollow || settings.plainGrading) && (
-        <FollowSending
-          recorder={rec.recorder}
-          charWpm={settings.charWpm}
-          farnsworthWpm={settings.farnsworthWpm}
-          calibration={liveCalibration}
-          ideal={incoming.ideal}
-          handle={handle}
-          follow={settings.plainFollow}
-          grade={settings.plainGrading}
-          onFinish={() => void rec.finish()}
-        />
-      )}
+        {/* Over everything, while the take runs. The record bar it covers is
+            reproduced inside it, keys and all. */}
+        {/* Plain mode: the chart follows what is being sent, and marks it with
+            Live grading on. Zen mode covers the chart, and Paced mode moves it
+            on the clock. */}
+        {rec.recorder &&
+          modeOf(settings) === "plain" &&
+          (settings.plainFollow || settings.plainGrading) && (
+          <FollowSending
+            recorder={rec.recorder}
+            charWpm={settings.charWpm}
+            farnsworthWpm={settings.farnsworthWpm}
+            calibration={liveCalibration}
+            ideal={incoming.ideal}
+            handle={handle}
+            follow={settings.plainFollow}
+            grade={settings.plainGrading}
+            onFinish={() => void rec.finish()}
+          />
+        )}
 
-      {settings.zenMode && recording && liveClock && (
-        <ZenMode
-          message={settings.expected}
-          times={settings.times}
-          elapsed={liveClock}
-          level={rec.level}
-          busy={rec.busy}
-          live={
-            settings.zenProgress && rec.recorder
-              ? {
-                  recorder: rec.recorder,
-                  charWpm: settings.charWpm,
-                  farnsworthWpm: settings.farnsworthWpm,
-                  calibration: liveCalibration,
-                }
-              : null
-          }
-          grade={settings.zenGrading}
-          onFinish={() => void rec.finish()}
-          onRestart={rec.restart}
-          onDiscard={() => void rec.discard()}
-        />
-      )}
+        {settings.zenMode && recording && liveClock && (
+          <ZenMode
+            message={settings.expected}
+            times={settings.times}
+            elapsed={liveClock}
+            level={rec.level}
+            busy={rec.busy}
+            live={
+              settings.zenProgress && rec.recorder
+                ? {
+                    recorder: rec.recorder,
+                    charWpm: settings.charWpm,
+                    farnsworthWpm: settings.farnsworthWpm,
+                    calibration: liveCalibration,
+                  }
+                : null
+            }
+            grade={settings.zenGrading}
+            onFinish={() => void rec.finish()}
+            onRestart={rec.restart}
+            onDiscard={() => void rec.discard()}
+          />
+        )}
 
-      {/* Which track is playing, for whatever reads the page rather than the
-          canvas: the chart draws its stop button, and a drawing says nothing
-          to a test or a screen reader. */}
-      <section className="canvas-wrap" data-playing={playing ?? ""}>
-        {/* Right above the thing they affect. None of these changes a number
-            on the page — they change what is on screen. */}
-        <ViewControls
-          settings={settings}
-          runs={stack.length}
-          onChange={onChange}
-          loop={loop}
-          onLoop={() => setLoop((on) => !on)}
-          onFit={() => {
-            const ppu = handle.chart?.fit();
-            if (ppu !== undefined) onChange({ ppu });
-          }}
-        />
-        <ChartView
-          review={recording ? incoming : review}
-          stack={shown}
-          order={order}
-          selected={shownAt}
-          firstRun={recording ? 0 : from}
-          onSelectRun={selectRun}
-          onSelectTarget={selectTarget}
-          onPlayTrack={playTrack}
-          onPlayRun={(at) => {
-            selectRun(at);
-            setPlayQueued(true);
-          }}
-          locked={recording}
-          heard={heard}
-          playing={playing}
-          settings={settings}
-          focus={focus}
-          playhead={playhead}
-          // Hidden while recording, and kept for when the take is discarded.
-          range={recording ? null : range}
-          onRange={(next) => {
-            if (!recording) setRange(next);
-          }}
-          onPlayRange={() => playTrack(rangeTrack)}
-          handle={handle}
-          onPlayChar={(side, from, to) => {
-            if (side === "you") void playYou(from, to);
-            else playTarget(from, to);
-          }}
-          onSeek={(at) => {
-            const from = Math.max(at[heard] - PLAY_PAD, 0);
-            if (heard === "you") void playYou(from);
-            else playTarget(from);
-          }}
-          onZoom={(ppu) => onChange({ ppu })}
-        />
+        {/* Which track is playing, for whatever reads the page rather than the
+            canvas: the chart draws its stop button, and a drawing says nothing
+            to a test or a screen reader. */}
+        <section className="canvas-wrap" data-playing={playing ?? ""}>
+          {/* Right above the thing they affect. None of these changes a number
+              on the page — they change what is on screen. */}
+          <ViewControls
+            settings={settings}
+            runs={stack.length}
+            onChange={onChange}
+            loop={loop}
+            onLoop={() => setLoop((on) => !on)}
+            onFit={() => {
+              const ppu = handle.chart?.fit();
+              if (ppu !== undefined) onChange({ ppu });
+            }}
+          />
+          <ChartView
+            review={recording ? incoming : review}
+            stack={shown}
+            order={order}
+            selected={shownAt}
+            firstRun={recording ? 0 : from}
+            onSelectRun={selectRun}
+            onSelectTarget={selectTarget}
+            onPlayTrack={playTrack}
+            onPlayRun={(at) => {
+              selectRun(at);
+              setPlayQueued(true);
+            }}
+            locked={recording}
+            heard={heard}
+            playing={playing}
+            settings={settings}
+            focus={focus}
+            playhead={playhead}
+            // Hidden while recording, and kept for when the take is discarded.
+            range={recording ? null : range}
+            onRange={(next) => {
+              if (!recording) setRange(next);
+            }}
+            onPlayRange={() => playTrack(rangeTrack)}
+            handle={handle}
+            onPlayChar={(side, from, to) => {
+              if (side === "you") void playYou(from, to);
+              else playTarget(from, to);
+            }}
+            onSeek={(at) => {
+              const from = Math.max(at[heard] - PLAY_PAD, 0);
+              if (heard === "you") void playYou(from);
+              else playTarget(from);
+            }}
+            onZoom={(ppu) => onChange({ ppu })}
+          />
 
-        <div className="belowplot">
-          {/* The key and the instructions on separate lines. Run together they
-              were one paragraph that wrapped wherever the window happened to
-              put it, and the last swatch dropped to the next line on its own —
-              a key reads as a set, and a set with one member below the others
-              reads as two things. */}
-          <p className="legend">
-            <span className="sw ok" /> within tolerance
-            <span className="sw warn" /> up to 2&times; off
-            <span className="sw bad" /> worse
-            <span className="sw ghost" /> missing
-            <span className="sw rest" /> rest (not graded)
-          </p>
-          {settings.showHints && (
-            <>
-              <p className="legend howto">
-                click a character to hear it, a gap to hear it between what it
-                separates &nbsp;·&nbsp; click a track&rsquo;s name to pick it up,
-                its play button to play it &nbsp;·&nbsp; click the ruler to seek, drag it to
-                pick a range to play &nbsp;·&nbsp; Esc stops playback, then clears the
-                range &nbsp;·&nbsp; L loops &nbsp;·&nbsp; N and P play the next and previous track &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; drag or shift-scroll
-                to pan (the view follows playback)
-              </p>
-            </>
-          )}
-        </div>
-      </section>
+          <div className="belowplot">
+            {/* The key and the instructions on separate lines. Run together they
+                were one paragraph that wrapped wherever the window happened to
+                put it, and the last swatch dropped to the next line on its own —
+                a key reads as a set, and a set with one member below the others
+                reads as two things. */}
+            <p className="legend">
+              <span className="sw ok" /> within tolerance
+              <span className="sw warn" /> up to 2&times; off
+              <span className="sw bad" /> worse
+              <span className="sw ghost" /> missing
+              <span className="sw rest" /> rest (not graded)
+            </p>
+            {settings.showHints && (
+              <>
+                <p className="legend howto">
+                  click a character to hear it, a gap to hear it between what it
+                  separates &nbsp;·&nbsp; click a track&rsquo;s name to pick it up,
+                  its play button to play it &nbsp;·&nbsp; click the ruler to seek, drag it to
+                  pick a range to play &nbsp;·&nbsp; Esc stops playback, then clears the
+                  range &nbsp;·&nbsp; L loops &nbsp;·&nbsp; N and P play the next and previous track &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; drag or shift-scroll
+                  to pan (the view follows playback)
+                </p>
+              </>
+            )}
+          </div>
+        </section>
 
-      {/* The tables, when they are asked for. With nothing recorded the card
-          is not grading at all — it is what to do next — so it stays either
-          way; there is nothing yet for a switch about depth to be about. */}
-      {(blank || settings.advancedGrading) && (
-        <Report
-          review={review}
-          locked={recording}
-          tolerance={settings.tolerance}
-          showHints={settings.showHints}
-          onPlayDeviation={playDeviation}
-          onFocus={setFocus}
-        />
-      )}
+        {/* The tables, when they are asked for. With nothing recorded the card
+            is not grading at all — it is what to do next — so it stays either
+            way; there is nothing yet for a switch about depth to be about. */}
+        {(blank || settings.advancedGrading) && (
+          <Report
+            review={review}
+            locked={recording}
+            tolerance={settings.tolerance}
+            showHints={settings.showHints}
+            onPlayDeviation={playDeviation}
+            onFocus={setFocus}
+          />
+        )}
+      </main>
     </>
   );
 }

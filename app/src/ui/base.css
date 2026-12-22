@@ -453,7 +453,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 }
 /* Open reads as held down rather than as colored in: it is a place you are,
    not a setting that is on. */
-.cornerbtn[aria-pressed="true"] {
+.cornerbtn[aria-expanded="true"] {
   border-color: var(--you);
   color: var(--ink);
   background: var(--panel);
@@ -1333,6 +1333,25 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 
 /* ---- a dialog over the page ---------------------------------------------- */
 
+/* The native <dialog> every drawer, dialog and sheet is drawn in (Modal.tsx).
+   It draws nothing of its own: the `.sheet` or `.drawerwrap` in it does, as
+   it did before there was one. */
+dialog.modal {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+dialog.modal::backdrop { background: none; }
+
 /* Dimmed rather than blacked out: what the dialog is about is the thing behind
    it, and the session you are replacing is worth still being able to see. */
 .sheet {
@@ -1865,6 +1884,10 @@ button.link:hover:not(:disabled) { color: var(--ink); border-color: transparent;
    The hover rule wins on specificity rather than on order, so this stays put
    wherever it is read. */
 button.primary { border-color: var(--you-quiet); color: var(--ink); }
+
+/* The Send page's landmark around its rows. Drawn as if it were not there,
+   so each row stays a row of the app. */
+.pagemain { display: contents; }
 
 .visually-hidden {
   position: absolute;
@@ -3517,6 +3540,9 @@ header .modeswitch button { white-space: nowrap; }
   /* Room under the page for the bar, two lines of it where a page has that
      many actions. */
   .app { padding-bottom: 120px; }
+  /* And as much room when focus moves: a control Tab reaches scrolls clear of
+     the bar, not under it. */
+  html { scroll-padding-bottom: 120px; }
 }
 .qsocontrols:empty { display: none; }
 /* The level meter beside Pause and Stop, as wide as the one beside Stop and review. */
@@ -3683,6 +3709,8 @@ header .modeswitch button { white-space: nowrap; }
 .echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; }
 .echodone > * { flex-shrink: 0; }
 .echodone h2 { margin: 0; font-size: 18px; }
+/* Focus comes here as a run ends, for a screen reader. It is not a control. */
+.echodone h2:focus { outline: none; }
 .echodone .hint { margin: 0; }
 .echodoneacts { display: flex; gap: 8px; }
 .echosub { margin: 8px 0 0; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
@@ -3725,4 +3753,22 @@ header .modeswitch button { white-space: nowrap; }
 @media (max-width: 560px) {
   .sharerows { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sharerows dd { margin-bottom: 6px; }
+}
+
+/* ---- High Contrast ------------------------------------------------------ */
+
+/* Forced colors, as Windows High Contrast sets them, replace every fill. What
+   a fill alone shows would go: the grade under each character, the choice
+   that is set, the level, the tries. These keep theirs. */
+@media (forced-colors: active) {
+  .qsolog .cright::after, .qsolog .cwrong::after, .qsolog .slotdots i, .echotriesdots i, .meter i, .echobarfill {
+    forced-color-adjust: none;
+  }
+  /* The joined buttons' own rule is the one to outdo. */
+  .modeswitch button[aria-pressed="true"], [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
 }

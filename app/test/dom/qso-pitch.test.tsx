@@ -14,6 +14,7 @@ import {
   closeSettings,
   mount,
   open,
+  press,
   send,
   settingsTab,
   slide,
@@ -63,6 +64,20 @@ describe("Station pitch", () => {
 });
 
 describe("one station's pitch, set by hand", () => {
+  it("leaves Enter on Preview and Cancel to the button, and sets the pitch from the slider", async () => {
+    await open({});
+    await send("CQ CQ DE W7YFR W7YFR K");
+    await click(lineMores()[1]!);
+    await click($('[data-testid="qso-station-pitch"]'));
+    await slide("station-pitch-hz", 420);
+    $<HTMLButtonElement>('[data-testid="station-pitch-preview"]')!.focus();
+    await press("Enter");
+    expect($('[data-testid="station-pitch"]'), "still open on Enter at Preview").not.toBeNull();
+    $<HTMLInputElement>("#station-pitch-hz")!.focus();
+    await press("Enter");
+    expect($('[data-testid="station-pitch"]'), "set and closed on Enter at the slider").toBeNull();
+  });
+
   it("is on the station's lines only, and the station sends at it from its next line", async () => {
     await open({});
     await send("CQ CQ DE W7YFR W7YFR K");

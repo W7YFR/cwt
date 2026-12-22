@@ -25,7 +25,9 @@ import { micLog } from "@/micdebug";
 import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
 import { useAdapter } from "./useAdapter";
 import { noteMicOpened, noteMicRefused, useMicAccess } from "./useMicAccess";
-import { drawerOpen } from "./Drawer";
+import { modalOpen } from "./Modal";
+import { ownsEnter } from "./modKey";
+import { oneKeysOn } from "./oneKeys";
 
 export interface UseRecorderOptions {
   deviceId: string | undefined;
@@ -154,6 +156,7 @@ function micError(e: unknown): string {
 /** An R meant as a command: no modifiers, and not typed into a control. */
 function bareR(ev: KeyboardEvent): boolean {
   if (ev.key !== "r" && ev.key !== "R") return false;
+  if (!oneKeysOn()) return false;
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
   const tag = (ev.target as HTMLElement | null)?.tagName;
   return tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT";
@@ -441,7 +444,8 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
    * Enter finishes the take and Escape throws it away, while recording and not
    * otherwise. Those two fire from anywhere, including a text field, which is
    * the one place the usual "skip it if a control has focus" guard would get
-   * wrong. You type what you are about to send, then key it; your hand is on
+   * wrong. A focused button, link or select is the exception for Enter: it
+   * presses what has the focus. You type what you are about to send, then key it; your hand is on
    * the paddle, not the mouse, and the intended-message box is very likely
    * still focused. Making you click a button to stop would mean the last
    * second of every recording is you reaching for the mouse.
@@ -461,12 +465,12 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     if (!recorder && !startKey) return;
     // Mid-composition Enter is committing an IME candidate, not a command.
     if (ev.isComposing) return;
-    // Keys typed in Settings or Help belong there.
-    if (drawerOpen()) return;
+    // Keys typed in Settings, Help or a dialog belong there.
+    if (modalOpen()) return;
     if (!recorder) {
       // Busy is a recording being analyzed — the same state that disables
       // the button this key stands in for.
-      const enter = enterStarts && ev.key === "Enter";
+      const enter = enterStarts && ev.key === "Enter" && !ownsEnter(ev.target);
       if (!(bareR(ev) || enter) || busy) return;
       /* And the same three states that button has, for the same reason:
          the key and the button are two ways in to one thing, and a rule
@@ -481,6 +485,9 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       return;
     }
     if (ev.key === "Enter") {
+      // A focused button, link or select keeps its Enter: it does what its
+      // focus ring says.
+      if (ownsEnter(ev.target)) return;
       ev.preventDefault();
       if (onEnterKey) onEnterKey();
       else void finish();

@@ -148,10 +148,11 @@ export function SpeedSliders({
     <>
       <div className="group" inert={locked} data-locked={locked}>
         <label htmlFor={`${idPrefix}wpm`}>
-          Character speed <output id={`${idPrefix}wpm-out`}>{fmtWpm(charWpm)}</output>
+          Character speed <output id={`${idPrefix}wpm-out`} aria-live="off">{fmtWpm(charWpm)}</output>
         </label>
         <input
           type="range"
+          aria-valuetext={fmtWpm(charWpm)}
           id={`${idPrefix}wpm`}
           min={SPEED_MIN}
           max={SPEED_MAX}
@@ -164,10 +165,11 @@ export function SpeedSliders({
 
       <div className="group" inert={locked} data-locked={locked}>
         <label htmlFor={`${idPrefix}farns`}>
-          Overall (Farnsworth) <output id={`${idPrefix}farns-out`}>{fmtWpm(farnsworthWpm)}</output>
+          Overall (Farnsworth) <output id={`${idPrefix}farns-out`} aria-live="off">{fmtWpm(farnsworthWpm)}</output>
         </label>
         <input
           type="range"
+          aria-valuetext={fmtWpm(farnsworthWpm)}
           id={`${idPrefix}farns`}
           min={SPEED_MIN}
           /* Overall speed cannot exceed character speed, so the slider's
@@ -325,10 +327,11 @@ export function ToleranceSlider({
   return (
     <div className="group">
       <label htmlFor="tol" title={about.title}>
-        Tolerance <output id="tol-out">{fmtTolerance(tolerance)}</output>
+        Tolerance <output id="tol-out" aria-live="off">{fmtTolerance(tolerance)}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={fmtTolerance(tolerance)}
         id="tol"
         min={5}
         max={60}
@@ -412,6 +415,12 @@ export function useTip<T extends HTMLElement>(
   const box = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  /* In the modal its anchor is in, if any: a modal is drawn over the rest of
+     the page, a box on the body included. */
+  const [into, setInto] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    setInto(anchor.current?.closest("dialog") ?? null);
+  }, []);
   useLayoutEffect(() => {
     if (!open || !anchor.current || !box.current) return;
     const d = anchor.current.getBoundingClientRect();
@@ -447,7 +456,7 @@ export function useTip<T extends HTMLElement>(
       >
         {tipText(text)}
       </span>,
-      document.body,
+      into ?? document.body,
     ),
   };
 }
@@ -628,7 +637,8 @@ export function ChoiceGroup({
   action?: React.ReactNode;
   /** Each choice, with a sentence on what it does. The chosen one's shows
    *  under the buttons. */
-  options: ReadonlyArray<{ value: string; label: string; note?: string }>;
+  /** `spoken`: the name a screen reader reads, for a label that is a symbol. */
+  options: ReadonlyArray<{ value: string; label: string; spoken?: string; note?: string }>;
   onChange(value: string): void;
 }): React.ReactElement {
   const note = options.find((o) => o.value === value)?.note;
@@ -650,6 +660,7 @@ export function ChoiceGroup({
             key={o.value}
             type="button"
             aria-pressed={value === o.value}
+            aria-label={o.spoken}
             disabled={barred !== null}
             onClick={() => onChange(o.value)}
           >
@@ -739,13 +750,14 @@ export function ViewControls(props: ViewControlsProps): React.ReactElement | nul
 
       <div className="group">
         <label htmlFor="zoom" title={ZOOM_HELP}>
-          Zoom <output id="zoom-out">{fmtPpu(s.ppu)}</output>
+          Zoom <output id="zoom-out" aria-live="off">{fmtPpu(s.ppu)}</output>
         </label>
         {/* The button is a sibling of the label, not inside it: a label may not
             contain another labelable element. */}
         <div className="sliderow">
           <input
             type="range"
+            aria-valuetext={fmtPpu(s.ppu)}
             id="zoom"
             min={ZOOM_MIN}
             max={ZOOM_MAX}
@@ -1269,10 +1281,11 @@ export function ListeningLevel({
   return (
     <div className="group">
       <label htmlFor="gain" title={about.title}>
-        Playback volume <output id="gain-out">{fmtGain(gainDb)}</output>
+        Playback volume <output id="gain-out" aria-live="off">{fmtGain(gainDb)}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={fmtGain(gainDb)}
         id="gain"
         min={-6}
         max={42}
@@ -1415,7 +1428,7 @@ function KeyIcon({ kind }: { kind: Exclude<KeyKind, "keyer"> }): React.ReactElem
 }
 
 /** What the robot says while the rag chew model writes a line. */
-const WRITING = {
+export const WRITING = {
   reply: "The model is writing the station's reply to your last line.",
   hint: "The model is writing a suggested reply for you.",
 } as const;
@@ -1525,10 +1538,11 @@ export function QsbSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="qsb" title={about.title}>
-        QSB <output id="qsb-out">{qsbDb > 0 ? `${qsbDb} dB` : "Off"}</output>
+        QSB <output id="qsb-out" aria-live="off">{qsbDb > 0 ? `${qsbDb} dB` : "Off"}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={qsbDb > 0 ? `${qsbDb} dB` : "Off"}
         id="qsb"
         min={0}
         max={QSB_MAX_DB}
@@ -1557,10 +1571,11 @@ export function NoiseSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="noise" title={about.title}>
-        Noise <output id="noise-out">{noiseOn(noiseDb) ? `${noiseDb} dB` : "Off"}</output>
+        Noise <output id="noise-out" aria-live="off">{noiseOn(noiseDb) ? `${noiseDb} dB` : "Off"}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={noiseOn(noiseDb) ? `${noiseDb} dB` : "Off"}
         id="noise"
         min={NOISE_OFF_DB}
         max={NOISE_MAX_DB}
@@ -1589,10 +1604,11 @@ export function QrnSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="qrn" title={about.title}>
-        QRN <output id="qrn-out">{QRN_LEVELS[qrn] ?? QRN_LEVELS[0]}</output>
+        QRN <output id="qrn-out" aria-live="off">{QRN_LEVELS[qrn] ?? QRN_LEVELS[0]}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={QRN_LEVELS[qrn] ?? QRN_LEVELS[0]}
         id="qrn"
         min={0}
         max={QRN_LEVELS.length - 1}
@@ -1621,10 +1637,11 @@ export function QrmSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="qrm" title={about.title}>
-        QRM <output id="qrm-out">{qrmOn(qrmDb) ? `${qrmDb} dB` : "Off"}</output>
+        QRM <output id="qrm-out" aria-live="off">{qrmOn(qrmDb) ? `${qrmDb} dB` : "Off"}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={qrmOn(qrmDb) ? `${qrmDb} dB` : "Off"}
         id="qrm"
         min={QRM_OFF_DB}
         max={QRM_MAX_DB}
@@ -1667,7 +1684,7 @@ export function PitchSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="pitch-low" title={about.title}>
-        Station pitch <output id="pitch-out">{lowHz === highHz ? `${lowHz} Hz` : `${lowHz}–${highHz} Hz`}</output>
+        Station pitch <output id="pitch-out" aria-live="off">{lowHz === highHz ? `${lowHz} Hz` : `${lowHz}–${highHz} Hz`}</output>
       </label>
       <TwoEnds
         id="pitch"
@@ -1679,6 +1696,7 @@ export function PitchSlider({
         low={lowHz}
         high={highHz}
         disabled={barred !== null}
+        spoken={(hz) => `${hz} Hz`}
         onChange={(low, high) => onChange({ lowHz: low, highHz: high })}
       />
       {about.tip}
@@ -1700,6 +1718,7 @@ export function RangeSlider({
   low,
   high,
   show,
+  spoken,
   onChange,
 }: {
   id: string;
@@ -1712,13 +1731,15 @@ export function RangeSlider({
   low: number;
   high: number;
   show(low: number, high: number): string;
+  /** One end's value in words, with its unit, as 4 letters. */
+  spoken(v: number): string;
   onChange(low: number, high: number): void;
 }): React.ReactElement {
   const about = useHelp(help);
   return (
     <div className="group">
       <label htmlFor={`${id}-low`} title={about.title}>
-        {label} <output id={`${id}-out`}>{show(low, high)}</output>
+        {label} <output id={`${id}-out`} aria-live="off">{show(low, high)}</output>
       </label>
       <TwoEnds
         id={id}
@@ -1730,6 +1751,7 @@ export function RangeSlider({
         low={low}
         high={high}
         disabled={false}
+        spoken={spoken}
         onChange={onChange}
       />
       {about.tip}
@@ -1749,6 +1771,7 @@ function TwoEnds({
   low,
   high,
   disabled,
+  spoken,
   onChange,
 }: {
   id: string;
@@ -1760,6 +1783,8 @@ function TwoEnds({
   low: number;
   high: number;
   disabled: boolean;
+  /** A value in words, with its unit, as a screen reader reads it. */
+  spoken(v: number): string;
   onChange(low: number, high: number): void;
 }): React.ReactElement {
   const at = (v: number) => (v - min) / (max - min);
@@ -1772,6 +1797,7 @@ function TwoEnds({
         type="range"
         id={`${id}-low`}
         aria-label={lowLabel}
+        aria-valuetext={spoken(low)}
         min={min}
         max={max}
         step={step}
@@ -1783,6 +1809,7 @@ function TwoEnds({
         type="range"
         id={`${id}-high`}
         aria-label={highLabel}
+        aria-valuetext={spoken(high)}
         min={min}
         max={max}
         step={step}
@@ -1796,6 +1823,8 @@ function TwoEnds({
 
 /** Seconds as the wait slider shows them, as 1.5s. */
 const seconds = (sec: number) => `${sec}s`;
+/** And as a screen reader reads them, as 1.5 seconds. */
+const secondsSpoken = (sec: number) => `${sec} ${sec === 1 ? "second" : "seconds"}`;
 
 /** The wait before the next station calls on the QSO page. Consistent sets
  *  one wait. Varied and Uncertain set the shortest and longest wait. One
@@ -1816,7 +1845,7 @@ export function NextWaitSlider({
     <div className="group">
       <label htmlFor={one ? "next-wait" : "next-wait-low"} title={about.title}>
         Wait{" "}
-        <output id="next-wait-out">
+        <output id="next-wait-out" aria-live="off">
           {one ? seconds(wait.sec) : wait.lowSec === wait.highSec ? seconds(wait.lowSec) : `${wait.lowSec}–${wait.highSec}s`}
         </output>
       </label>
@@ -1828,6 +1857,7 @@ export function NextWaitSlider({
           max={WAIT_MAX_SEC}
           step={WAIT_STEP_SEC}
           value={wait.sec}
+          aria-valuetext={secondsSpoken(wait.sec)}
           onChange={(e) => onChange({ ...wait, sec: Number(e.target.value) })}
         />
       ) : (
@@ -1841,6 +1871,7 @@ export function NextWaitSlider({
           low={wait.lowSec}
           high={wait.highSec}
           disabled={false}
+          spoken={secondsSpoken}
           onChange={(lowSec, highSec) => onChange({ ...wait, lowSec, highSec })}
         />
       )}
@@ -1879,10 +1910,11 @@ export function BreakInSlider({
   return (
     <div className="group" data-disabled={barred !== null}>
       <label htmlFor="break-in" title={about.title}>
-        Break-in delay <output id="break-in-out">{ms > 0 ? `${ms} ms` : "Full"}</output>
+        Break-in delay <output id="break-in-out" aria-live="off">{ms > 0 ? `${ms} ms` : "Full"}</output>
       </label>
       <input
         type="range"
+        aria-valuetext={ms > 0 ? `${ms} milliseconds` : "Full"}
         id="break-in"
         min={0}
         max={BREAK_IN_MAX_MS}

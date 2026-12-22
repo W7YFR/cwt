@@ -38,26 +38,41 @@ export function Toolbar({
   );
 }
 
-/** Open while `open`; closed by a click outside it, or by Esc. */
-function usePopover(open: boolean, close: () => void, root: React.RefObject<HTMLElement | null>): void {
+/** Open while `open`; closed by a click outside it, by Esc, or by Tab out of
+ *  it. Esc puts focus back on `button`, which opened it. */
+function usePopover(
+  open: boolean,
+  close: () => void,
+  root: React.RefObject<HTMLElement | null>,
+  button: React.RefObject<HTMLElement | null>,
+): void {
   useEffect(() => {
     if (!open) return;
+    const el = root.current;
     const away = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
+      if (!el?.contains(e.target as Node)) close();
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
       close();
+      button.current?.focus();
+    };
+    // Focus gone to another control. Focus lost with nowhere to go, as a
+    // button inside goes disabled, keeps it open.
+    const out = (e: FocusEvent) => {
+      if (e.relatedTarget instanceof Node && !el?.contains(e.relatedTarget)) close();
     };
     document.addEventListener("mousedown", away);
     window.addEventListener("keydown", esc, true);
+    el?.addEventListener("focusout", out);
     return () => {
       document.removeEventListener("mousedown", away);
       window.removeEventListener("keydown", esc, true);
+      el?.removeEventListener("focusout", out);
     };
-  }, [open, close, root]);
+  }, [open, close, root, button]);
 }
 
 /** Shift a popover left when it would run off the right edge, as the drill
@@ -163,10 +178,11 @@ export function QuickChip({
 }): React.ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const settings = useSettings();
   const close = useRef(() => setOpen(false)).current;
-  usePopover(open, close, root);
+  usePopover(open, close, root, chip);
   useSoundPanel(open && tab === "sound");
   useNameColumn(open, pop);
   useInView(open, pop, true);
@@ -176,6 +192,7 @@ export function QuickChip({
   return (
     <div className="quick" ref={root}>
       <button
+        ref={chip}
         type="button"
         className="chip"
         data-testid={`chip-${id}`}
@@ -219,7 +236,8 @@ export function QuickChip({
   );
 }
 
-/** ⋯: what is done rarely. Its items are buttons; a click on one closes it.
+/** ⋯: what is done rarely. Its items are buttons, and Tab moves along them;
+ *  a click on one closes it.
  *  The toolbar has one, and so does each finished QSO on the QSO page. */
 export function MoreMenu({
   label = "More",
@@ -238,7 +256,7 @@ export function MoreMenu({
   const pop = useRef<HTMLDivElement>(null);
   const close = useRef(() => setOpen(false)).current;
   const tip = useTip<HTMLButtonElement>(label);
-  usePopover(open, close, root);
+  usePopover(open, close, root, tip.anchor);
   useInView(open && !up, pop);
   /* Above the button, placed against the window: a menu inside a scrolling
      log would be cut off by it. Clear of the window's edges, and below the
@@ -269,7 +287,6 @@ export function MoreMenu({
         data-testid={testId}
         aria-label={label}
         aria-expanded={open}
-        aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
         {...tip.on}
       >
@@ -281,9 +298,11 @@ export function MoreMenu({
         <div
           className={up ? "quickpop menu up" : "quickpop menu"}
           ref={pop}
-          role="menu"
           onClick={(e) => {
-            if ((e.target as HTMLElement).closest("button")) setOpen(false);
+            if (!(e.target as HTMLElement).closest("button")) return;
+            setOpen(false);
+            // Back on ⋯, so a dialog the item opens gives focus back there.
+            tip.anchor.current?.focus();
           }}
         >
           {children}
@@ -329,7 +348,7 @@ export function OpenFileItem({
     input.click();
   };
   return (
-    <button type="button" role="menuitem" data-testid={testId} disabled={disabled} title={title} onClick={pick}>
+    <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={pick}>
       <IconUpload /> {label}
     </button>
   );
@@ -361,7 +380,7 @@ interface MenuItemProps {
 
 function MenuItem({ label, icon, disabled = false, title, testId, onClick }: MenuItemProps): React.ReactElement {
   return (
-    <button type="button" role="menuitem" data-testid={testId} disabled={disabled} title={title} onClick={onClick}>
+    <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={onClick}>
       {icon} {label}
     </button>
   );

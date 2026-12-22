@@ -52,6 +52,30 @@ if (!window.IntersectionObserver) {
   } as unknown as typeof IntersectionObserver;
 }
 
+// <dialog>: jsdom has the element but not showModal, show or close, and no
+// Esc. These open and close it by its attribute, and Esc asks the top open
+// one to close with `cancel`, after the page's own handlers, as a browser
+// does. Focus and the inert page behind it are left to the browser tier.
+if (!HTMLDialogElement.prototype.showModal) {
+  const open = (d: HTMLDialogElement) => d.setAttribute("open", "");
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    open(this);
+  };
+  HTMLDialogElement.prototype.show = function (this: HTMLDialogElement) {
+    open(this);
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    const top = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
+    if (top && top.dispatchEvent(new Event("cancel", { cancelable: true }))) top.close();
+  });
+}
+
 // rAF exists in jsdom but runs on a real timer; make it immediate so a test
 // doesn't have to wait a frame to see the effect of a state change.
 window.requestAnimationFrame = ((cb: FrameRequestCallback) =>

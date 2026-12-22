@@ -89,6 +89,24 @@ describe("starting a new session", () => {
     expect(onStart.mock.calls[0]![1]).toBe(false);
   });
 
+  it("leaves Enter on a button to the button: Cancel cancels", async () => {
+    const user = userEvent.setup();
+    const { onStart, onCancel } = open();
+    await user.type(text(), " TEST");
+    const cancel = document.querySelector<HTMLButtonElement>('[data-testid="new-session"] .confirm button')!;
+    cancel.focus();
+    await user.keyboard("{Enter}");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("is a modal dialog named by its heading", () => {
+    open();
+    const dialog = screen.getByTestId("new-session").closest("dialog")!;
+    expect(dialog).toHaveAttribute("open");
+    expect(dialog).toHaveAttribute("aria-labelledby", screen.getByTestId("new-session").querySelector("h2")!.id);
+  });
+
   it("collects how many passes make up an attempt", async () => {
     /* Part of what a session is fixed at, like the speed: a stack whose rows
        are one pass and five passes is not comparable either. It opens at one

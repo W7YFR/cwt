@@ -56,6 +56,11 @@ import type { Decoded } from "@/io/share";
  * genuinely slow one does not look broken. */
 export const BOOT_MESSAGE_DELAY_MS = 400;
 
+/** The title of the page in index.html, for the landing screen. */
+const APP_TITLE = "CWT — CW Trainer";
+/** Each screen's name in the window's title, as the page switch shows it. */
+const SCREEN_NAMES: Record<string, string> = { review: "Send", copy: "Copy", qso: "QSO", echo: "Echo", live: "Live", calibrate: "Calibrate" };
+
 export function App({ link = null }: { link?: Decoded | null }): React.ReactElement {
   return (
     <SettingsProvider>
@@ -275,6 +280,13 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
               : take.loaded && take.review
                 ? "review"
                 : "landing";
+
+  /* The window's title names the page, as "Copy · CWT", so a screen reader
+     says where a page change went, and so do the browser's tabs. */
+  useEffect(() => {
+    const name = SCREEN_NAMES[screen];
+    document.title = name ? `${name} · CWT` : APP_TITLE;
+  }, [screen]);
 
   /* Arriving at a screen means arriving at the top of it.
    *

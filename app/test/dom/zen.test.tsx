@@ -91,7 +91,7 @@ describe("the zen sheet", () => {
         />,
       );
       expect(
-        view.container.querySelectorAll(".zenpass").length,
+        document.querySelectorAll(".zenpass").length,
         `times ${times}`,
       ).toBe(1);
       view.unmount();

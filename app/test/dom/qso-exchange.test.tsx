@@ -76,6 +76,22 @@ describe("Exchange", () => {
     expect($('[data-testid="qso-book-score"]')?.textContent).toMatch(/^\d of 3$/);
   });
 
+  it("is a table to a screen reader, and says the score of a QSO as it is logged", async () => {
+    await open({ qsoTheirText: "exchange", user: USER });
+    const { nr } = await cwtExchange("BOO");
+    await fill(boxes()[2]!, nr || "WA");
+    await key("TU W7YFR");
+    await until("the row", () => rows().length === 1, 10_000);
+    const log = $('[data-testid="qso-log"]')!;
+    expect(log).toHaveAttribute("role", "table");
+    expect(log.querySelectorAll('[role="columnheader"]').length).toBe(4);
+    const cells = rows()[0]!.querySelector('[role="row"]')!.querySelectorAll('[role="cell"]');
+    expect(cells.length).toBe(5);
+    const logged = $('[data-testid="qso-logged"]')!;
+    expect(logged.closest('[role="status"]')).not.toBeNull();
+    expect(logged.textContent).toMatch(/\d of 3/);
+  });
+
   it("waits for Enter while a box is empty", async () => {
     await open({ qsoTheirText: "exchange", user: USER });
     await cwtExchange();

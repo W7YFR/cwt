@@ -99,7 +99,8 @@ import { PageHelp, type KeyGroup } from "./Help";
 import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_LINES_COPY, NEEDS_SLOTS, NOT_AT_END } from "./copy";
 import { DownloadItem, MenuHeading, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
 import { ShareItem, showsScript, takeStartAsk } from "./Share";
-import { drawerOpen } from "./Drawer";
+import { modalOpen } from "./Modal";
+import { oneKeysOn } from "./oneKeys";
 import { CopyText } from "./CopyText";
 import { CopyWhole } from "./CopyWhole";
 import { PageSwitch, type Page } from "./PageSwitch";
@@ -1464,7 +1465,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
      and pauses, and Esc leaves it; the rest is typing. */
   const keyRef = useRef<(ev: KeyboardEvent) => void>(() => {});
   keyRef.current = (ev) => {
-    if (!rec || textDraft || drawerOpen()) return;
+    if (!rec || textDraft || modalOpen()) return;
     const el = ev.target as HTMLElement | null;
     if (modKey(ev)) return;
     if (altKey(ev)) {
@@ -1501,8 +1502,9 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       }
       return;
     }
-    // A character typed anywhere else goes into your slot.
-    if (ev.key.length === 1 && ev.key !== " " && linesShow === "copy") {
+    // A character typed anywhere else goes into your slot, while the one-key
+    // shortcuts are on.
+    if (ev.key.length === 1 && ev.key !== " " && linesShow === "copy" && oneKeysOn()) {
       backToSlot();
       return;
     }
@@ -2061,14 +2063,14 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           }
           more={
             <>
-              <button type="button" role="menuitem" data-testid="copy-open" disabled={reading} onClick={pickFile}>
+              <button type="button" data-testid="copy-open" disabled={reading} onClick={pickFile}>
                 <IconUpload /> Open a recording or a text file…
               </button>
               {file?.script && (
                 <>
                   <MenuHeading>Pitch</MenuHeading>
                   {file.script.stations.map((st, i) => (
-                    <button key={i} type="button" role="menuitem" data-testid="copy-station-pitch" onClick={() => setPitchOf(i)}>
+                    <button key={i} type="button" data-testid="copy-station-pitch" onClick={() => setPitchOf(i)}>
                       Set {st.call || `station ${i + 1}`}'s pitch…
                     </button>
                   ))}
@@ -2228,6 +2230,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       />
 
       <main className="panel qso copy" data-testid="copy">
+        {/* The page's heading, for a screen reader: the page switch shows the name. */}
+        <h2 className="visually-hidden">Copy</h2>
         <div className="copytop">
           <div className="copyhead" role="status" aria-live="polite">
             {state && (
@@ -2259,6 +2263,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                 type="range"
                 className="copyscrub"
                 aria-label="Where the recording is"
+                aria-valuetext={`${clock(pos)} of ${clock(duration)}`}
                 min={0}
                 max={duration}
                 step={0.1}
@@ -2366,7 +2371,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
         )}
 
         {rec && kept && (
-          <div className="copyafter">
+          // Polite: the count changes as each line locks.
+          <div className="copyafter" aria-live="polite">
             {current.total > 0 && (
               <p className="hint qsonote" data-testid="copy-score">
                 {current.right} of {current.total} copied in the lines locked so far.
@@ -2378,6 +2384,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           ref={fileInput}
           className="visually-hidden"
           tabIndex={-1}
+          aria-hidden="true"
           type="file"
           accept={`${ACCEPTED},.txt,text/plain`}
           onChange={(e) => {

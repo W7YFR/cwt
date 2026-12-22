@@ -9,7 +9,7 @@
 
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { loadPrefs, savePrefs } from "@/io/storage";
-import { Drawer, DrawerTabs } from "./Drawer";
+import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { createPortal } from "react-dom";
 import { IconCog } from "./Icons";
 import { SettingsForm } from "./Controls";
@@ -135,8 +135,9 @@ export function SettingsButton(): React.ReactElement {
     <button
       className="iconbtn cornerbtn"
       data-testid="panel-toggle"
-      aria-pressed={host.open}
-      aria-controls="settings-drawer"
+      aria-expanded={host.open}
+      aria-haspopup="dialog"
+      aria-controls={host.open ? "settings-drawer" : undefined}
       aria-label="Settings"
       title="Settings"
       onClick={host.toggle}
@@ -267,9 +268,9 @@ export function SettingsDrawer({
           {tabs.map((t, i) => (
             <Fragment key={t.id}>
               {i > 0 && isApp(t.id) && !isApp(tabs[i - 1]!.id) && <span className="tabsep" aria-hidden="true" />}
-              <button role="tab" data-tab={t.id} aria-selected={t.id === tab} onClick={() => host.setTab(t.id)}>
+              <DrawerTab drawer="settings-drawer" tab={t.id} selected={t.id === tab} onSelect={() => host.setTab(t.id)}>
                 {t.label}
-              </button>
+              </DrawerTab>
             </Fragment>
           ))}
         </DrawerTabs>

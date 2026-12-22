@@ -41,6 +41,8 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   session: null,
   practicing: null,
   landingSeen: null,
+  // How you use the keyboard: yours, not the page's.
+  oneKeys: null,
   settingsOpen: null,
   settingsTab: null,
   keyerWpm: null,

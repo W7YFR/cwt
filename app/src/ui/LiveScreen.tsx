@@ -395,6 +395,8 @@ export function LiveScreen({
       />
 
       <main className="panel qso live" data-testid="live">
+        {/* The page's heading, for a screen reader: the page switch shows the name. */}
+        <h2 className="visually-hidden">Live</h2>
         <div className="qsotop">
           <div className="copyhead" role="status" aria-live="polite">
             <span className="uplabel" data-testid="live-state" data-state={recorder ? "listening" : "stopped"}>
@@ -570,7 +572,6 @@ function WhoPicker({
         type="button"
         className="link"
         data-testid="live-who"
-        aria-haspopup="menu"
         aria-expanded={open}
         title="Change who sent this line"
         onClick={() => setOpen((o) => !o)}
@@ -578,15 +579,14 @@ function WhoPicker({
         {who ?? "?"}
       </button>
       {open && (
-        <span className="quickpop menu" role="menu">
+        <span className="quickpop menu">
           {calls.map((c) => (
-            <button key={c} type="button" role="menuitem" onClick={() => pick(c)}>
+            <button key={c} type="button" onClick={() => pick(c)}>
               {c}
             </button>
           ))}
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               const typed = window.prompt("The call of the station that sent this line")?.trim().toUpperCase();
               if (typed) pick(typed);
@@ -596,14 +596,13 @@ function WhoPicker({
             Another call…
           </button>
           {fixed && (
-            <button type="button" role="menuitem" onClick={() => pick(null)}>
+            <button type="button" onClick={() => pick(null)}>
               Let Live decide
             </button>
           )}
           {who && (
             <button
               type="button"
-              role="menuitem"
               data-testid="live-confirm"
               title={
                 confirmed
@@ -649,7 +648,7 @@ function QsoMenu({
       />
       <DownloadItem label="Text" testId="live-qso-text" onClick={onSaveText} />
       <MenuHeading>Note</MenuHeading>
-      <button type="button" role="menuitem" data-testid="live-note-freq" onClick={onFreq}>
+      <button type="button" data-testid="live-note-freq" onClick={onFreq}>
         Frequency
       </button>
     </MoreMenu>

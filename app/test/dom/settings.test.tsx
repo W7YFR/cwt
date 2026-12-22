@@ -146,6 +146,18 @@ describe("the user section", () => {
     expect(titles()).toEqual(["Saved calibrations", "Calibration recordings"]);
   });
 
+  it("turns the one-key shortcuts off and on again, on by default", async () => {
+    const user = userEvent.setup();
+    open();
+    await settle();
+    const box = document.getElementById("one-keys") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(loadPrefs().oneKeys).toBe(false);
+    await user.click(box);
+    expect(loadPrefs().oneKeys).toBe(true);
+  });
+
   it("saves each field as it is typed, and reads it back", async () => {
     const user = userEvent.setup();
     const { unmount } = open();
@@ -542,6 +554,7 @@ describe("Reset", () => {
       profileId: "p1",
       landingSeen: 3,
       qsoRagChewModel: "gemma-4-E2B-it-q4f16_1-MLC",
+      oneKeys: false,
       deviceId: "usb-mic",
       charWpm: 30,
       farnsworthWpm: 18,
@@ -577,7 +590,7 @@ describe("Reset", () => {
       await user.click(screen.getByTestId(button));
       const dialog = screen.getByTestId("reset-dialog");
       expect(dialog).toHaveAttribute("data-kind", kind);
-      expect(dialog).toHaveAttribute("aria-modal", "true");
+      expect(dialog.closest("dialog")).toHaveAttribute("open");
       expect(document.activeElement).toBe(screen.getByTestId("reset-cancel"));
       await user.click(screen.getByTestId("reset-cancel"));
       expect(screen.queryByTestId("reset-dialog")).toBeNull();

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { MicChip, PageSettings, SettingsButton, SettingsDrawer, SettingsProvider } from "@/ui/SettingsDrawer";
 import { QuickChip, Toolbar } from "@/ui/Toolbar";
 import { PageHelp } from "@/ui/Help";
-import { drawerOpen } from "@/ui/Drawer";
+import { modalOpen } from "@/ui/Modal";
 import { ChoiceGroup, Section } from "@/ui/Controls";
 import { ResetSettings } from "@/ui/Settings";
 
@@ -124,9 +124,9 @@ describe("Settings", () => {
   it("keeps the page's keys off while open", async () => {
     const user = userEvent.setup();
     shell();
-    expect(drawerOpen()).toBe(false);
+    expect(modalOpen()).toBe(false);
     await user.click(screen.getByTestId("panel-toggle"));
-    expect(drawerOpen()).toBe(true);
+    expect(modalOpen()).toBe(true);
   });
 
   it("closes on Esc", async () => {
@@ -160,7 +160,7 @@ describe("Settings", () => {
     expect(screen.getByTestId("reset-dialog")).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByTestId("reset-dialog")).toBeNull();
-    expect(drawerOpen()).toBe(true);
+    expect(modalOpen()).toBe(true);
     expect(document.activeElement).toBe(screen.getByTestId("reset-settings"));
   });
 });
@@ -247,8 +247,64 @@ describe("Help", () => {
     const user = userEvent.setup();
     shell();
     await user.click(screen.getByTestId("help-open"));
-    expect(screen.getByTestId("help-open")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("help-open")).toHaveAttribute("aria-expanded", "true");
     await user.click(screen.getByTestId("mic-chip"));
-    expect(screen.getByTestId("help-open")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("help-open")).toHaveAttribute("aria-expanded", "false");
   });
 });
+
+describe("the drawers to a keyboard and a screen reader", () => {
+  it("say ⚙ opens a dialog, and point at it only while it is open", async () => {
+    const user = userEvent.setup();
+    shell();
+    const cog = screen.getByTestId("panel-toggle");
+    expect(cog).toHaveAttribute("aria-haspopup", "dialog");
+    expect(cog).toHaveAttribute("aria-expanded", "false");
+    expect(cog).not.toHaveAttribute("aria-controls");
+    expect(cog).not.toHaveAttribute("aria-pressed");
+    await user.click(cog);
+    expect(cog).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(cog.getAttribute("aria-controls")!)).not.toBeNull();
+  });
+
+  it("are real tabs: the arrows move along them, and the body is the tab's panel", async () => {
+    const user = userEvent.setup();
+    shell();
+    await user.click(screen.getByTestId("panel-toggle"));
+    const tab = (id: string) => document.querySelector<HTMLElement>(`[data-testid='settings-tab'] [data-tab='${id}']`)!;
+    const panel = document.querySelector("[role='tabpanel']")!;
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab("page").id);
+    expect(tab("page").tabIndex, "the tab on show is the one Tab stop").toBe(0);
+    expect(tab("sound").tabIndex).toBe(-1);
+    tab("page").focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(tab("sound"));
+    expect(tab("sound")).toHaveAttribute("aria-selected", "true");
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab("sound").id);
+    await user.keyboard("{End}");
+    expect(tab("reset")).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowRight}");
+    expect(tab("page"), "round to the first").toHaveAttribute("aria-selected", "true");
+  });
+
+  it("put focus back on a chip when Esc closes its popover, and close it when Tab leaves", async () => {
+    const user = userEvent.setup();
+    shell();
+    const chip = screen.getByTestId("chip-pick");
+    await user.click(chip);
+    const pop = screen.getByTestId("pop-pick");
+    pop.querySelector<HTMLButtonElement>("button")!.focus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("pop-pick")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+
+    await user.click(chip);
+    screen.getByTestId("pop-pick").querySelector<HTMLButtonElement>("button")!.focus();
+    await user.tab({ shift: true });
+    expect(document.activeElement, "on the chip, still inside").toBe(chip);
+    expect(screen.queryByTestId("pop-pick")).not.toBeNull();
+    await user.tab({ shift: true });
+    expect(screen.queryByTestId("pop-pick"), "closed once focus left it").toBeNull();
+  });
+});
+

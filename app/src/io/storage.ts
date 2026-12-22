@@ -431,6 +431,10 @@ export interface Prefs {
   /** The newest landing screen this visitor has passed through — see
    *  LANDING_VERSION in ui/Landing.tsx. */
   landingSeen?: number;
+  /** The one-key shortcuts work: Space, T, N, P, L, Home and End on Send, R
+   *  on Send, QSO and Echo, and a letter typed anywhere on Copy. Absent: on.
+   *  Off for speech input, where a spoken word can come through as letters. */
+  oneKeys?: boolean;
   /** Settings was open, so a reload opens it again, at the same tab. */
   settingsOpen?: boolean;
   settingsTab?: string;
@@ -674,7 +678,8 @@ export interface VailPrefs {
  *  their friends and drills, what they gave a page to send or copy, the
  *  recording a reload comes back to, and the calibration in use. Also the
  *  rag chew's model: it names gigabytes on disk, and the default could make
- *  Enable offer to download another. Reset settings keeps these and drops
+ *  Enable offer to download another. And the one-key shortcuts: off, they are
+ *  how this person can use the app at all. Reset settings keeps these and drops
  *  every other field. A new field is a setting until it is added here. */
 export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
   "user",
@@ -691,6 +696,7 @@ export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
   "profileId",
   "landingSeen",
   "qsoRagChewModel",
+  "oneKeys",
 ];
 
 /** A drill the user wrote. The text is stored as `normalizeDrill` leaves it,
@@ -882,6 +888,7 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   session: isSession,
   practicing: isBool,
   landingSeen: isNum,
+  oneKeys: isBool,
   settingsOpen: isBool,
   settingsTab: isStr,
   keyerWpm: isNum,

@@ -403,7 +403,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelect
  *  so pressing it while open closes it. */
 async function settingsTab(tab: string): Promise<void> {
   const cog = $<HTMLElement>("[data-testid='panel-toggle']")!;
-  if (cog.getAttribute("aria-pressed") !== "true") await act(async () => cog.click());
+  if (cog.getAttribute("aria-expanded") !== "true") await act(async () => cog.click());
   await act(async () => $<HTMLElement>(`[data-testid='settings-tab'] [data-tab='${tab}']`)!.click());
 }
 
@@ -435,7 +435,7 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     expect(chart(), "the page did not move").toBe(before);
 
     await act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      $<HTMLElement>("[data-testid='settings'] .drawerclose")!.click();
       await new Promise((res) => setTimeout(res, 300));
     });
     expect($("[data-testid='settings']"), "gone once it has slid out").toBeNull();
@@ -919,9 +919,10 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
       container.querySelector<HTMLButtonElement>("[data-testid='sound-path-open']")!.click();
     });
 
-    const sheet = container.querySelector<HTMLElement>("[data-testid='sound-path']")!;
+    // In the app's modal, on the body.
+    const sheet = document.querySelector<HTMLElement>("[data-testid='sound-path']")!;
     const prose = sheet.querySelector<HTMLElement>(".prose")!;
-    const close = container.querySelector<HTMLElement>("[data-testid='sound-path-close']")!;
+    const close = document.querySelector<HTMLElement>("[data-testid='sound-path-close']")!;
     const title = sheet.querySelector<HTMLElement>("h2")!;
 
     // The reading scrolls, and it is the only thing that does.

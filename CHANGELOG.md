@@ -7,6 +7,34 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Added
+
+- **One-key shortcuts**, in Settings under **You**, turns off the keys that work alone: Space, T, N, P, L, Home and End on the Send page, R on the Send, QSO and Echo pages, and a letter typed anywhere on the Copy page. It is on at first.
+- A screen reader reads each graded copy as a count and the words wrong or missed, by their place, never the station's text.
+- A screen reader hears **Link copied**, each QSO's score as it is logged, the Copy page's score as lines lock, the word missed on the Echo page, and each slider's value with its unit.
+- To a screen reader, the QSO logbook and the Echo **Log** are tables, each page has a heading and a main part, and the window's title names the page.
+
+### Changed
+
+- The Echo page's guide says to start sending when the ring says **Your turn**.
+- On the QSO page, the status line says when the model writes the station's reply.
+- On the Echo page, the status line names a missed word, and focus moves to the results when a run ends.
+
+### Fixed
+
+- Settings, Help and every dialog take focus when they open, and Tab stays inside them. Esc closes them, and focus goes back to the button that opened them.
+- The arrow keys move between the tabs in Settings and Help.
+- While recording, Enter on a focused button presses that button. Before, it ended the take, and on the Echo page it ended the run.
+- Enter on **Cancel** in **New session**, **Script** and a station's pitch dialog cancels, and Enter on **Preview** plays the preview. Before, Enter saved.
+- Esc in a quick setting or ⋯ puts focus back on its button, and Tab out of one closes it. **Keep these settings** leaves focus on the page.
+- On a phone, a control Tab reaches no longer hides under the buttons at the foot of the screen.
+- In Windows High Contrast, the page you are on, the choice that is set, the grade dots, the tries and the level show again.
+
+### Development
+
+- Every drawer, dialog and sheet is drawn in `Modal` (`app/src/ui/Modal.tsx`), a native `<dialog>` opened with `showModal()`. `CLAUDE.md` says so.
+- The browser tests run axe-core on each page, Settings tab, Help tab and dialog, and test the keys of the modal. axe-core 4.10.2 is a dev dependency.
+
 ## v1.53.0 — 2026-12-22
 
 ### Added

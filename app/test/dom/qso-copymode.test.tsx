@@ -117,7 +117,11 @@ describe("copy mode options", () => {
     // Your copy as typed: each character right. The rest of the station's
     // line is blanks, each marked missed, so the copy does not look whole.
     // Nothing of the station's characters or the count shows.
-    expect(shown!.textContent!.trimEnd()).toBe(typed);
+    // What shows: the hidden line a screen reader reads is left out.
+    const seen = shown!.cloneNode(true) as HTMLElement;
+    seen.querySelector('[data-testid="grade-words"]')?.remove();
+    expect(seen.textContent!.trimEnd()).toBe(typed);
+    expect(shown!.querySelector('[data-testid="grade-words"]')).not.toBeNull();
     expect(shown!.querySelectorAll(".cright")).toHaveLength(typed.replace(/ /g, "").length);
     const missed = [...shown!.querySelectorAll(".cwrong")];
     expect(missed.length).toBeGreaterThan(0);

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import * as mic from "@/capture/mic";
 import { useRecorder } from "@/ui/useRecorder";
+import { savePrefs } from "@/io/storage";
 
 beforeEach(() => {
   /* A named input, which is how the page knows the microphone has already
@@ -138,5 +139,44 @@ describe("the record key", () => {
     rerender({ on: true });
     await pressR();
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the keys while recording", () => {
+  it("leave Enter on a focused button to the button", async () => {
+    const { view } = listening(true);
+    await settled(view);
+    await pressR();
+    await waitFor(() => expect(view.result.current.recorder).not.toBeNull());
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.focus();
+    await act(async () => {
+      fireEvent.keyDown(button, { key: "Enter" });
+    });
+    expect(view.result.current.recorder, "still recording").not.toBeNull();
+    expect(view.result.current.recorder!.stop).not.toHaveBeenCalled();
+    // From a text box, Enter still ends the take.
+    vi.mocked(view.result.current.recorder!.stop).mockResolvedValue({ samples: new Float32Array(480), rate: 48000, peak: 0.5 });
+    const box = document.createElement("input");
+    document.body.append(box);
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    await waitFor(() => expect(view.result.current.recorder).toBeNull());
+    button.remove();
+    box.remove();
+  });
+});
+
+describe("the one-key shortcuts switched off", () => {
+  afterEach(() => localStorage.clear());
+
+  it("leave R to the page: no recording starts", async () => {
+    savePrefs({ oneKeys: false });
+    const { start, view } = listening(true);
+    await settled(view);
+    await pressR();
+    expect(start).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { KEY_WORDS } from "@/qso/ragchew";
+import { WRITING } from "@/ui/Controls";
 import { $, $$, callIn, click, key, open, send, theirs, until, useQsoRig, wait, yourTurn } from "../qso-rig";
 
 vi.mock("@/capture/mic", async (real) => (await import("../qso-fakes")).fakeMic(await real()));
@@ -81,6 +82,8 @@ describe("the robot while the model writes the station's line", () => {
     await key(CHAT);
     await until("the robot's row", () => waitRow() !== null);
     expect(waitRow()!.querySelector('[data-key="model"]')?.getAttribute("data-busy")).toBe("reply");
+    // And in words, in the status line a screen reader reads.
+    expect($('[data-testid="qso"] [role="status"]')!.textContent).toContain(WRITING.reply);
     // Your line is in the log, the row is after it, and the row is no line.
     expect(lineCount()).toBe(lines + 1);
     expect($$(".qsolog li").at(-2)?.classList.contains("you")).toBe(true);

@@ -13,6 +13,7 @@ import { useRef } from "react";
 import { patternOf } from "@/morse";
 import { charsOf, letterDots, slotRight, slotText, type LineCopy } from "@/copy/lines";
 import type { Over } from "@/copy/decode";
+import { GradeWords, wordsSaid, type WordGrade } from "./Graded";
 
 /** Where a character is in the audio, for a selection or a click to play. */
 function timeAttrs(c: { t0: number; t1: number }): Record<string, number> {
@@ -205,6 +206,28 @@ function lockedDots(char: string, typed: string): ReturnType<typeof letterDots> 
   return slotText(char).length > 1 && typed.trim() ? letterDots(char, typed, true) : null;
 }
 
+/** The slots of `over` as copied, for a screen reader: the count, and the
+ *  words wrong and missed by their place. */
+function slotWords(over: Over, copy: LineCopy): string {
+  let i = 0;
+  let right = 0;
+  let total = 0;
+  const words = over.words.map((w): WordGrade => {
+    const marks = w.chars.map((c) => {
+      const typed = copy.slots[i++] ?? "";
+      const ok = slotRight(c.char, typed);
+      if (patternOf(c.char)) {
+        total++;
+        if (ok) right++;
+      }
+      return { ok, typed: typed.trim() !== "" };
+    });
+    if (marks.every((m) => m.ok)) return "right";
+    return marks.some((m) => m.typed) ? "wrong" : "missed";
+  });
+  return wordsSaid(right, total, words);
+}
+
 export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React.ReactElement {
   let i = 0;
   return (
@@ -225,6 +248,7 @@ export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React
           })}
         </span>
       ))}
+      <GradeWords text={slotWords(over, copy)} />
     </span>
   );
 }
@@ -256,6 +280,7 @@ export function SlotsAsText({ over, copy }: { over: Over; copy: LineCopy }): Rea
           })}
         </span>
       ))}
+      <GradeWords text={slotWords(over, copy)} />
     </span>
   );
 }
@@ -312,11 +337,13 @@ export function SlotsLocked({
           </span>
         ))}
       </span>
+      {/* The count is in the line a screen reader reads, with the dots. */}
       {sent && showCount && (
-        <span className="copied">
+        <span className="copied" aria-hidden={marks || undefined}>
           {right} of {keyed} copied
         </span>
       )}
+      {marks && <GradeWords text={slotWords(over, copy)} />}
     </span>
   );
 }

@@ -818,6 +818,7 @@ function Advanced({
               max={STEPS_PER_MS * max * 1000}
               step={1}
               value={steps}
+              aria-valuetext={`${(steps / STEPS_PER_MS).toFixed(1)} milliseconds`}
               data-testid="offset"
               onChange={(e) => onChange(Number(e.target.value) / STEPS_PER_MS / 1000)}
             />

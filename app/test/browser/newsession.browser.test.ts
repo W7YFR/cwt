@@ -111,11 +111,11 @@ function mount() {
 function press(label: string) {
   const named = (b: HTMLButtonElement) =>
     (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
-  const button = Array.from(host.querySelectorAll("button")).find(
+  const button = Array.from(document.body.querySelectorAll("button")).find(
     (b) => named(b) === label,
   );
   if (!button) {
-    const had = Array.from(host.querySelectorAll("button")).map(named);
+    const had = Array.from(document.body.querySelectorAll("button")).map(named);
     throw new Error(`no "${label}" button; screen had ${JSON.stringify(had)}`);
   }
   return act(async () => {
@@ -126,7 +126,7 @@ function press(label: string) {
 
 const type = (testid: string, value: string) =>
   act(async () => {
-    const field = host.querySelector<HTMLTextAreaElement>(`#${testid}`)!;
+    const field = document.querySelector<HTMLTextAreaElement>(`#${testid}`)!;
     const setter = Object.getOwnPropertyDescriptor(
       field instanceof HTMLTextAreaElement
         ? HTMLTextAreaElement.prototype
@@ -142,7 +142,7 @@ const recording = () => host.querySelector(".recordbar.recording") !== null;
 const button = (label: string): HTMLButtonElement => {
   const named = (b: HTMLButtonElement) =>
     (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
-  return Array.from(host.querySelectorAll("button")).find((b) => named(b) === label)!;
+  return Array.from(document.body.querySelectorAll("button")).find((b) => named(b) === label)!;
 };
 
 describe("a new session that starts recording", () => {
@@ -190,7 +190,7 @@ describe("a new session that starts recording", () => {
     const app = mount();
     await press("New session");
     await press("Save and record");
-    expect(host.querySelector("[data-testid='new-session']")).toBe(null);
+    expect(document.querySelector("[data-testid='new-session']")).toBe(null);
     expect(app.settings()).toBeTruthy();
   });
 });

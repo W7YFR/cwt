@@ -280,7 +280,7 @@ export function DrillPicker({ drills, onPick, floating = false }: DrillPickerPro
           }
         }}
       >
-        Drill ▾
+        Drill <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <div

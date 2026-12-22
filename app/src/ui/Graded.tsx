@@ -84,6 +84,7 @@ export function RightOnly({
   return (
     <span className="text rightonly" data-testid={testId}>
       <Marked marks={marks} dot={() => true} attrs={attrs} at={at} />
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }
@@ -113,6 +114,7 @@ export function YourMarks({
   return (
     <span className="text yourmarks" data-testid={testId}>
       <Marked marks={grade.yours} dot={() => true} attrs={attrs} at={grade.yourSent} />
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }
@@ -195,6 +197,74 @@ function columnPlaces(columns: readonly Column[]): (number | null)[] {
   });
 }
 
+/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${end}`;
+}
+
+/** Runs of word numbers, such as 2nd word, 4th to 6th words, or from the
+ *  7th word when the run goes to the last word. */
+function wordRuns(at: readonly number[], words: number): string {
+  const runs: [number, number][] = [];
+  for (const n of at) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === n - 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs
+    .map(([a, b]) =>
+      b === words && b > a ? `from the ${ordinal(a)} word` : a === b ? `${ordinal(a)} word` : `${ordinal(a)} to ${ordinal(b)} words`,
+    )
+    .join(", ");
+}
+
+/** A graded copy in words, for a screen reader: how many characters are
+ *  right, and which words are wrong or missed, by their place. It never says
+ *  what was sent, so it gives nothing away while the line is still a test. */
+export function gradeWords(sent: string, typed: string): string {
+  const grade = gradeCopy(sent, typed);
+  const words = wordsOf(grade.columns).filter((w) => w.some((col) => count(col.sent) > 0));
+  return wordsSaid(
+    grade.right,
+    grade.total,
+    words.map((word) => {
+      const yours = word.flatMap((col) => col.yours).filter((m) => m.ok !== null);
+      const sentMarks = word.flatMap((col) => col.sent).filter((m) => m.ok !== null);
+      if (yours.every((m) => m.ok) && sentMarks.every((m) => m.ok)) return "right";
+      return yours.some((m) => m.ok) ? "wrong" : "missed";
+    }),
+  );
+}
+
+/** How each word sent was copied. */
+export type WordGrade = "right" | "wrong" | "missed";
+
+/** The count, then the words wrong and the words missed, by their place. */
+export function wordsSaid(right: number, total: number, words: readonly WordGrade[]): string {
+  const at = (g: WordGrade) => words.flatMap((w, i) => (w === g ? [i + 1] : []));
+  const wrong = at("wrong");
+  const missed = at("missed");
+  return [
+    `${right} of ${total} characters right.`,
+    wrong.length ? `Wrong: ${wordRuns(wrong, words.length)}.` : "",
+    missed.length ? `Missed: ${wordRuns(missed, words.length)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** A graded copy in words, read by a screen reader and not seen: `text`, or
+ *  `gradeWords` of `sent` and `typed`. */
+export function GradeWords({ sent = "", typed = "", text }: { sent?: string; typed?: string; text?: string }): React.ReactElement {
+  return (
+    <span className="visually-hidden" data-testid="grade-words">
+      {text ?? gradeWords(sent, typed)}
+    </span>
+  );
+}
+
 /** Your copy, graded: what you typed over what was sent, lined up character
  *  by character. Blue under each character you got right, red under each you
  *  got wrong and under each you missed. Then the count. */
@@ -256,11 +326,13 @@ export function Graded({
           </span>
         ))}
       </span>
+      {/* The count is in the line a screen reader reads. */}
       {showCount && (
-        <span className="copied">
+        <span className="copied" aria-hidden="true">
           {grade.right} of {grade.total} copied
         </span>
       )}
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }
