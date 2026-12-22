@@ -17,6 +17,11 @@ nothing to the site. The next release carries them.
 
 - ⋯ is on the row of the page's buttons, and the quick settings have a row of their own.
 
+### Fixed
+
+- The microphone chip on the Send page says **Not calibrated**, as on the other pages, whatever recording is open.
+- The microphone chip no longer shows **Default input** for a moment after a reload or a page change.
+
 ### Development
 
 - `CLAUDE.md` says to check Reset settings and share links when a setting is added or removed.

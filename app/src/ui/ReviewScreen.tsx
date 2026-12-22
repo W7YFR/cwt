@@ -818,7 +818,6 @@ export function ReviewScreen({
             deviceId={deviceId}
             profiles={profiles}
             profileId={profileId}
-            applies={loaded.take.source === MIC_SOURCE}
             keyed={rec.keyed}
           />
           <PageHelp title="Send" guide={SEND_GUIDE} keys={SEND_KEYS} />

@@ -212,6 +212,25 @@ describe("the microphone chip", () => {
     await user.click(chip);
     expect(screen.getByTestId("app-tab").textContent).toBe("microphone");
   });
+
+  const chip = (devices: { deviceId: string; label: string }[], deviceId = "d1") =>
+    render(
+      <SettingsProvider>
+        <MicChip devices={devices} deviceId={deviceId} profiles={[]} profileId={undefined} />
+      </SettingsProvider>,
+    );
+
+  it("shows the input it last named until the browser lists the inputs", () => {
+    const first = chip([{ deviceId: "d1", label: "Input 1" }]);
+    first.unmount();
+    // A reload, or another page: the list is empty for a moment.
+    const next = chip([]);
+    expect(screen.getByTestId("mic-chip").textContent).toContain("Input 1");
+    next.unmount();
+    // Another input picked: its name is not known yet.
+    chip([], "d2");
+    expect(screen.getByTestId("mic-chip").textContent).not.toContain("Input 1");
+  });
 });
 
 describe("Help", () => {

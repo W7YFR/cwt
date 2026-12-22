@@ -146,29 +146,52 @@ export function SettingsButton(): React.ReactElement {
   );
 }
 
+/* The input's name as the chip last showed it. The browser lists the inputs
+   a moment after a page mounts, so a reload or a page change would show
+   "Default input" and then the name. Until the list comes, the chip shows
+   the name it had for the same input. */
+const LABEL_KEY = "cwt:mic-label";
+
+function lastLabel(deviceId: string | undefined): string | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LABEL_KEY) ?? "null") as { deviceId?: unknown; label?: unknown } | null;
+    return kept && kept.deviceId === (deviceId ?? "") && typeof kept.label === "string" ? kept.label : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepLabel(deviceId: string | undefined, label: string): void {
+  try {
+    localStorage.setItem(LABEL_KEY, JSON.stringify({ deviceId: deviceId ?? "", label }));
+  } catch {
+    /* no storage: the chip shows Default input until the list comes */
+  }
+}
+
 /** The microphone in use and whether it is calibrated, in the header of a
- *  page that records. Opens Settings at Input. */
+ *  page that records. The same on every page. Opens Settings at Input. */
 export function MicChip({
   devices,
   deviceId,
   profiles,
   profileId,
-  applies = true,
   keyed = false,
 }: {
   devices: readonly InputDevice[];
   deviceId: string | undefined;
   profiles: readonly Profile[];
   profileId: string | undefined;
-  /** False for a recording opened from a file, which no calibration
-   *  corrects. */
-  applies?: boolean;
   /** The next take records from the Vail adapter. */
   keyed?: boolean;
 }): React.ReactElement {
   const host = useSettings();
   // Still connecting again after a reload.
   const connecting = useAdapter().status === "looking";
+  const listed = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label;
+  useEffect(() => {
+    if (listed !== undefined) keepLabel(deviceId, listed);
+  }, [deviceId, listed]);
   if (keyed) {
     return (
       <button
@@ -187,20 +210,19 @@ export function MicChip({
     );
   }
   const active = profiles.find((p) => p.id === profileId) ?? null;
-  const input = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label ?? "Default input";
-  const state = !applies ? "Not corrected" : active ? "Calibrated" : "Not calibrated";
+  const input = listed ?? lastLabel(deviceId) ?? "Default input";
   return (
     <button
-      className={`calchip micchip ${applies && active ? "ok" : "none"}`}
+      className={`calchip micchip ${active ? "ok" : "none"}`}
       data-testid="mic-chip"
-      data-state={!applies ? "file" : active ? "active" : "none"}
+      data-state={active ? "active" : "none"}
       title={`${input} · ${active ? `calibrated as “${active.nickname}”` : "not calibrated"}. Change it in Settings.`}
       onClick={() => host.show("microphone")}
     >
       <span className="dot" aria-hidden="true" />
       <span className="micname">{input}</span>
       <span aria-hidden="true">·</span>
-      <span>{state}</span>
+      <span>{active ? "Calibrated" : "Not calibrated"}</span>
     </button>
   );
 }
