@@ -9,7 +9,7 @@ nothing to the site. The next release carries them.
 
 ### Changed
 
-- A finished **Echo** run shows its results on the page, in place of the ring or above the **Log**, until the next run starts. They no longer open in a dialog.
+- A finished **Echo** run shows its results on the page, not in a dialog. They take the ring's place in **Stage**, or sit above the **Log**, until the next run starts.
 
 ## v1.51.0 — 2026-12-21
 
