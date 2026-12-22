@@ -3675,7 +3675,13 @@ header .modeswitch button { white-space: nowrap; }
 .echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 0 auto; column-gap: 10px; padding: 6px 0; font-size: 14px; }
 /* My list: the list, its upload icon and New list on one row. */
 .echolistrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-/* The end of a run. */
+/* The end of a run, on the page in the stage's place: the stage's box, its
+   lines from the left. */
+.echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; }
+.echodone > * { flex-shrink: 0; }
+.echodone h2 { margin: 0; font-size: 18px; }
+.echodone .hint { margin: 0; }
+.echodoneacts { display: flex; gap: 8px; }
 .echosub { margin: 8px 0 0; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
 .echobars { display: flex; flex-direction: column; gap: 6px; }
 .echobar { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 2.5rem; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-dim); }

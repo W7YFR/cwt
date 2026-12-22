@@ -277,7 +277,7 @@ interface Run {
   sendKey: KeyKind;
 }
 
-/** A run's end, for the dialog. */
+/** A run's end, for the results on the page. */
 interface Summary {
   totals: Totals;
   key: Practice;
@@ -1379,6 +1379,9 @@ export function EchoScreen({
     </div>
   );
 
+  /** Once a run ends, its results show on the page until the next run starts. */
+  const results = !running && summary ? <RunResults summary={summary} onMissed={() => start(summary.missed)} /> : null;
+
   const stat = (label: string, value: React.ReactNode, testId: string, cls?: string) => (
     <div className={cls ? `score ${cls}` : "score"} data-testid={testId}>
       <span>{label}</span>
@@ -1536,42 +1539,25 @@ export function EchoScreen({
           </div>
         ) : settings.view === "stage" ? (
           <div className="echobody">
-            {stage}
+            {results ?? stage}
             <div className="echoside">{logRows(true)}</div>
           </div>
         ) : (
-          <div className="qsomain">{logRows(false)}</div>
+          <div className="qsomain">
+            {results}
+            {logRows(false)}
+          </div>
         )}
       </main>
 
-      {summary && (
-        <RunDone
-          summary={summary}
-          onClose={() => setSummary(null)}
-          onMissed={() => start(summary.missed)}
-          onNew={() => start()}
-        />
-      )}
       {viewing && <ListDialog list={viewing} onClose={() => setViewing(null)} onRemove={() => removeList(viewing.id)} />}
     </>
   );
 }
 
-/** The end of a run: its points, its streak, how many tries the words took,
- *  and the words you missed. */
-function RunDone({
-  summary,
-  onClose,
-  onMissed,
-  onNew,
-}: {
-  summary: Summary;
-  onClose(): void;
-  onMissed(): void;
-  onNew(): void;
-}): React.ReactElement {
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => box.current?.focus(), []);
+/** The end of a run, on the page: its points, its streak, how many tries the
+ *  words took, and the words you missed. It stays until the next run starts. */
+function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void }): React.ReactElement {
   const t = summary.totals;
   const rows: ReadonlyArray<[string, number, string]> = [
     ["First try", t.byTry[1], "b1"],
@@ -1583,84 +1569,56 @@ function RunDone({
   ];
   const most = Math.max(1, ...rows.map((r) => r[1]));
   const kind = summary.key === "calls" ? "Call signs" : summary.key === "words" ? "Words" : "My list";
-  return createPortal(
-    <div
-      className="sheet"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="echo-done-title"
-        data-testid="echo-done"
-        data-own-escape=""
-        tabIndex={-1}
-        ref={box}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
-      >
-        <h2 id="echo-done-title">Run done</h2>
-        <p className="hint">
-          {kind} · {t.done} {t.done === 1 ? "word" : "words"} · started at {fmtSpeed(summary.start)}
-          {t.topSpeed && fmtSpeed(t.topSpeed) !== fmtSpeed(summary.start) ? `, up to ${fmtSpeed(t.topSpeed)}` : ""}
-        </p>
-        <div className="echostats wide">
-          <div className="score" data-testid="echo-done-points">
-            <span>Points</span>
-            <b>{t.points.toLocaleString()}</b>
-            {summary.newBest && <span className="echonewbest">New best</span>}
-          </div>
-          <div className="score">
-            <span>Right</span>
-            <b>
-              {t.right} of {t.done}
-            </b>
-          </div>
-          <div className="score">
-            <span>Best streak</span>
-            <b>{t.bestStreak}</b>
-          </div>
+  return (
+    <section className="echostage echodone" data-testid="echo-done" aria-labelledby="echo-done-title">
+      <h2 id="echo-done-title">Run done</h2>
+      <p className="hint">
+        {kind} · {t.done} {t.done === 1 ? "word" : "words"} · started at {fmtSpeed(summary.start)}
+        {t.topSpeed && fmtSpeed(t.topSpeed) !== fmtSpeed(summary.start) ? `, up to ${fmtSpeed(t.topSpeed)}` : ""}
+      </p>
+      <div className="echostats wide">
+        <div className="score" data-testid="echo-done-points">
+          <span>Points</span>
+          <b>{t.points.toLocaleString()}</b>
+          {summary.newBest && <span className="echonewbest">New best</span>}
         </div>
-        <h3 className="echosub">Tries for each word</h3>
-        <div className="echobars">
-          {rows.map(([label, n, cls]) => (
-            <div key={label} className="echobar">
-              <span>{label}</span>
-              <span className="echobartrack">
-                <span className={`echobarfill ${cls}`} style={{ width: `${(n / most) * 100}%` }} />
-              </span>
-              <span>{n}</span>
-            </div>
-          ))}
+        <div className="score">
+          <span>Right</span>
+          <b>
+            {t.right} of {t.done}
+          </b>
         </div>
-        {summary.missed.length > 0 && (
-          <>
-            <h3 className="echosub">Words you missed or skipped</h3>
-            <p className="echomissed" data-testid="echo-missed">
-              {summary.missed.join(" · ")}
-            </p>
-          </>
-        )}
-        <div className="confirm">
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-          {summary.missed.length > 0 && (
+        <div className="score">
+          <span>Best streak</span>
+          <b>{t.bestStreak}</b>
+        </div>
+      </div>
+      <h3 className="echosub">Tries for each word</h3>
+      <div className="echobars">
+        {rows.map(([label, n, cls]) => (
+          <div key={label} className="echobar">
+            <span>{label}</span>
+            <span className="echobartrack">
+              <span className={`echobarfill ${cls}`} style={{ width: `${(n / most) * 100}%` }} />
+            </span>
+            <span>{n}</span>
+          </div>
+        ))}
+      </div>
+      {summary.missed.length > 0 && (
+        <>
+          <h3 className="echosub">Words you missed or skipped</h3>
+          <p className="echomissed" data-testid="echo-missed">
+            {summary.missed.join(" · ")}
+          </p>
+          <div className="echodoneacts">
             <button type="button" data-testid="echo-run-missed" onClick={onMissed}>
               Run the Missed Words
             </button>
-          )}
-          <button type="button" className="primary" data-testid="echo-new-run" onClick={onNew}>
-            New Run
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

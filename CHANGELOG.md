@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Changed
+
+- A finished **Echo** run shows its results on the page, in place of the ring or above the **Log**, until the next run starts. They no longer open in a dialog.
+
 ## v1.51.0 — 2026-12-21
 
 ### Added
