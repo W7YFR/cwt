@@ -1,0 +1,273 @@
+/* Share links: a link asks before it changes anything, keeps your settings
+ * first, gets its page ready for a new session, and the banner keeps the
+ * link's settings or takes you back to yours. */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { decodeShared, encodeShared, sharedOf, type Shared } from "@/io/share";
+import { loadBefore, takeShared } from "@/io/shareBefore";
+import { loadPrefs, recallEchoRun, recallQso, rememberEchoRun, rememberQso, savePrefs, type Prefs } from "@/io/storage";
+import { MoreMenu } from "@/ui/Toolbar";
+import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, openLink, reloader, showsScript, showsSend, takeStartAsk } from "@/ui/Share";
+import type { ReviewSettings } from "@/types";
+
+const mine: Prefs = {
+  page: "qso",
+  user: { callsign: "W7YFR" },
+  deviceId: "mic-1",
+  copyKind: "cq",
+  copyCharWpm: 18,
+  copyFarnsworthWpm: 18,
+  noiseDb: -30,
+  qsoGuide: "pota",
+};
+
+const pota: Shared = { page: "copy", prefs: { copyKind: "pota", copyRunQsos: 5, qsbDb: 10 } };
+
+/** The address, with `shared` in its query. */
+function arrive(shared: Shared | string): void {
+  const data = typeof shared === "string" ? shared : encodeShared(shared);
+  history.replaceState(null, "", `/?q=1&settings=${data}#top`);
+}
+
+let reload: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  reload = vi.spyOn(reloader, "reload").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
+  reload.mockRestore();
+  showsScript(false);
+  showsSend(null);
+});
+
+describe("opening a link", () => {
+  it("asks, and takes the settings off the address", () => {
+    savePrefs(mine);
+    arrive(pota);
+    const link = openLink();
+    expect(link?.shared).toEqual(pota);
+    expect(location.search).toBe("?q=1");
+    expect(location.hash).toBe("#top");
+    // Nothing changes until you say so.
+    expect(loadPrefs()).toEqual(mine);
+  });
+
+  it("asks on a first visit too", () => {
+    arrive(pota);
+    expect(openLink()?.shared).toEqual(pota);
+    expect(loadPrefs()).toEqual({});
+  });
+
+  it("does not ask for settings you already have", () => {
+    const { copyCharWpm: _c, copyFarnsworthWpm: _f, noiseDb: _n, ...rest } = mine;
+    savePrefs({ ...rest, ...pota.prefs, page: "copy" });
+    arrive(pota);
+    expect(openLink()).toBeNull();
+    expect(location.search).toBe("?q=1");
+  });
+
+  it("leaves a link that is not shared settings alone", () => {
+    savePrefs(mine);
+    arrive("bm90LWpzb24");
+    expect(openLink()).toBeNull();
+    expect(loadPrefs()).toEqual(mine);
+  });
+});
+
+describe("the sheet a link opens", () => {
+  it("lists what the link sets", () => {
+    arrive(pota);
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    const rows = screen.getByTestId("share-rows").querySelectorAll("dd");
+    // The page, the kind and number of QSOs, and QSB.
+    expect(rows).toHaveLength(3);
+  });
+
+  it("uses the settings, keeping yours first, and reloads", async () => {
+    savePrefs(mine);
+    arrive(pota);
+    const onClose = vi.fn();
+    render(<ShareConfirm link={openLink()!} onClose={onClose} />);
+    expect(screen.getByTestId("share-confirm").dataset.page).toBe("copy");
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(reload).toHaveBeenCalledOnce();
+    const now = loadPrefs();
+    expect(now).toMatchObject({ page: "copy", copyKind: "pota", copyRunQsos: 5, qsbDb: 10 });
+    // The Copy page's fields the link leaves out go back to default. Yours stay.
+    expect(now.copyCharWpm).toBeUndefined();
+    expect(now.noiseDb).toBeUndefined();
+    expect(now.user).toEqual(mine.user);
+    expect(now.qsoGuide).toBe("pota");
+    expect(loadBefore()).toMatchObject({ page: "qso", prefs: { copyKind: "cq", copyCharWpm: 18, noiseDb: -30 } });
+    // The Copy page generates the link's QSO after the reload, once.
+    expect(takeStartAsk()).toBe("generate");
+    expect(takeStartAsk()).toBeNull();
+  });
+
+  it("starts a new session on the Send page", async () => {
+    savePrefs({ ...mine, expected: "PARIS", currentId: "take-1", session: { ids: ["take-1"], selected: 0 } });
+    arrive({ page: "practice", prefs: { expected: "CQ TEST", charWpm: 22, farnsworthWpm: 18 } });
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    const now = loadPrefs();
+    expect(now).toMatchObject({ page: "practice", expected: "CQ TEST", charWpm: 22, farnsworthWpm: 18, practicing: true });
+    expect(now.currentId).toBeUndefined();
+    expect(now.session).toBeUndefined();
+    expect(takeStartAsk()).toBeNull();
+  });
+
+  it("clears the QSO page's log for a new QSO", async () => {
+    savePrefs(mine);
+    rememberQso({ v: 1, lines: [] });
+    arrive({ page: "qso", prefs: { qsoGuide: "sst" } });
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(recallQso()).toBeNull();
+    expect(loadPrefs().qsoGuide).toBe("sst");
+  });
+
+  it("ends a paused Echo run, and keeps your list", async () => {
+    savePrefs({ ...mine, echo: { practice: "list", listId: "l1" } });
+    rememberEchoRun({ words: [] });
+    arrive({ page: "echo", prefs: { echo: { view: "log", tries: 0 } } });
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(recallEchoRun()).toBeNull();
+    expect(loadPrefs()).toMatchObject({ page: "echo", echo: { view: "log", tries: 0, listId: "l1" } });
+  });
+
+  it("changes nothing on Keep mine", async () => {
+    savePrefs(mine);
+    arrive(pota);
+    const onClose = vi.fn();
+    render(<ShareConfirm link={openLink()!} onClose={onClose} />);
+    await userEvent.click(screen.getByTestId("share-keep"));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+    expect(loadPrefs()).toEqual(mine);
+    expect(loadBefore()).toBeNull();
+  });
+
+  it("notes settings it left out", () => {
+    savePrefs(mine);
+    arrive(btoa(JSON.stringify({ v: 1, p: "copy", ck: "cwt", cn: 99 })).replace(/=+$/, ""));
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    expect(screen.getByTestId("share-skipped")).toBeInTheDocument();
+  });
+
+  it("asks the Copy page to put the script on the page, once", async () => {
+    savePrefs(mine);
+    arrive(sharedOf({ copyText: "CQ DE K7ABC" }, "copy", { text: true }));
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(loadPrefs().copyText).toBe("CQ DE K7ABC");
+    expect(takeStartAsk()).toBe("script");
+    expect(takeStartAsk()).toBeNull();
+  });
+});
+
+describe("the banner", () => {
+  it("shows only while a link's settings are in use over yours", () => {
+    savePrefs(mine);
+    const { container, unmount } = render(<SharedBanner />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    takeShared(pota);
+    render(<SharedBanner />);
+    expect(screen.getByTestId("share-banner")).toBeInTheDocument();
+  });
+
+  it("writes your settings back, changes made since included, and opens your page", async () => {
+    savePrefs(mine);
+    takeShared(pota);
+    savePrefs({ ...loadPrefs(), copyKind: "sst", qsoGuide: "cwt" });
+    render(<SharedBanner />);
+    await userEvent.click(screen.getByTestId("share-back"));
+    expect(reload).toHaveBeenCalledOnce();
+    // The Copy page's fields as they were. The QSO page's change stays.
+    expect(loadPrefs()).toEqual({ ...mine, qsoGuide: "cwt" });
+    expect(loadBefore()).toBeNull();
+  });
+
+  it("keeps the link's settings on Keep these settings", async () => {
+    savePrefs(mine);
+    takeShared(pota);
+    render(<SharedBanner />);
+    await userEvent.click(screen.getByTestId("share-keep-these"));
+    expect(screen.queryByTestId("share-banner")).toBeNull();
+    expect(loadBefore()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    expect(loadPrefs().copyKind).toBe("pota");
+  });
+
+  it("keeps your own settings across a second link", async () => {
+    savePrefs(mine);
+    takeShared(pota);
+    takeShared({ page: "qso", prefs: { qsoGuide: "cwt", noiseDb: -10 } });
+    render(<SharedBanner />);
+    await userEvent.click(screen.getByTestId("share-back"));
+    expect(loadPrefs()).toEqual(mine);
+  });
+});
+
+describe("Share settings in ⋯", () => {
+  const menu = (page: "copy" | "echo" | "practice" = "copy") =>
+    render(
+      <>
+        <MoreMenu>
+          <ShareItem page={page} />
+        </MoreMenu>
+        <ShareDialogs />
+      </>,
+    );
+
+  it("makes a link to the page's settings that opens to them", async () => {
+    savePrefs({ ...mine, page: "copy" });
+    menu();
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
+    expect(link.search).toBe(`?settings=${encodeShared(sharedOf(mine, "copy"))}`);
+    // Opened where the settings are already: nothing to ask.
+    history.replaceState(null, "", link.pathname + link.search);
+    expect(openLink()).toBeNull();
+    expect(location.search).toBe("");
+    await userEvent.click(screen.getByTestId("share-dialog-close"));
+    expect(screen.queryByTestId("share-dialog")).toBeNull();
+  });
+
+  it("carries the Copy page's script only while it is on the page", async () => {
+    savePrefs({ ...mine, page: "copy", copyText: "CQ DE K7ABC" });
+    showsScript(true);
+    menu();
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
+    expect(link.search).toBe(`?settings=${encodeShared(sharedOf(loadPrefs(), "copy", { text: true }))}`);
+  });
+
+  it("carries the Send page's settings as the page shows them", async () => {
+    // A session opened at 25 wpm keeps its speed without saving it.
+    savePrefs({ ...mine, page: "practice", charWpm: 20, farnsworthWpm: 20, times: 1 });
+    showsSend({ charWpm: 25, farnsworthWpm: 25, times: 3 } as ReviewSettings);
+    menu("practice");
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
+    const shared = decodeShared(link.searchParams.get("settings")!)!.shared;
+    expect(shared.prefs).toMatchObject({ charWpm: 25, farnsworthWpm: 25, times: 3 });
+  });
+
+  it("says when your word list stays out of an Echo link", async () => {
+    savePrefs({ ...mine, page: "echo", echo: { practice: "list", listId: "l1" } });
+    menu("echo");
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    expect(screen.getByTestId("share-no-list")).toBeInTheDocument();
+  });
+});

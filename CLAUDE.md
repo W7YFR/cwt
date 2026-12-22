@@ -138,6 +138,29 @@ simplified technical English:
 - No filler, no hedging, no preamble.
 - One term per concept. Reuse the same word for the same thing.
 
+## Settings
+
+A setting is a field of `Prefs` in `app/src/io/storage.ts`. When you add,
+rename or remove one, check the two places that handle every setting.
+
+- Reset settings resets every field to its default, except the fields in
+  `KEPT_ON_RESET`. Add a field there when it is the user's own: who they are,
+  what they gave a page, or what they saved.
+- Share links carry the fields in `WIRE` in `app/src/io/share.ts`. Each
+  field has a wire name, or null when it never goes in a link. A field about
+  the user or this computer, or one that turns on a download, is null. The
+  app does not compile until the field is in `WIRE`.
+- A `copy*` or `qso*` field joins its page's link by its name. A setting of
+  the Send page goes in `SEND` by hand. A choice of the Echo page is a key of
+  the `echo` field: it goes in a link unless it is in `ECHO_YOURS`.
+- A field that goes in a link also gets a row in `app/src/ui/shareRows.ts`:
+  its name as the page shows it, and its value. The sheet a link opens lists
+  these rows.
+- Never reuse a removed field's wire name. A link made before would read as
+  the new field.
+- Update the tests: `app/test/dom/settings.test.tsx` for Reset settings, and
+  `app/test/pure/share.test.ts` and `app/test/dom/share.test.tsx` for links.
+
 ## The app's own controls
 
 Every tooltip, alert, modal, prompt, confirm and menu in the app uses the

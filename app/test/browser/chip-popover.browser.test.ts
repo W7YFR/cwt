@@ -3,11 +3,9 @@
  * A change made in the popover changes the chip's value, and so its width.
  * At the end of a full line the chip then wraps to the next line, or comes
  * back up. The popover moves with the chip. Placed only when it opened, it
- * kept its old offset and ran off the left or the right edge.
- *
- * At the right end of a line, a chip that gets narrower moves right in
- * place. The popover moves into the window's scrollbar gutter, which the
- * window counts as in view.
+ * kept its old offset and ran off the left or the right edge. The chips
+ * have a row of their own, so a chip at the end of it wraps; none sits at
+ * the right end of the actions' row.
  *
  * Geometry, so a real browser: jsdom has no layout and no intersections.
  */
@@ -24,16 +22,11 @@ const LONG = "A much longer value";
 
 let host: HTMLElement;
 let root: Root;
-let line: HTMLStyleElement;
 
 beforeEach(async () => {
   await page.viewport(700, 600);
   host = document.createElement("div");
   host.style.padding = "0 16px";
-  /* The chips on a line of their own, as on the QSO page. */
-  line = document.createElement("style");
-  line.textContent = ".toolchips { flex-basis: 100%; }";
-  document.head.append(line);
   document.body.append(host);
   root = createRoot(host);
 });
@@ -41,7 +34,6 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  line.remove();
 });
 
 /** A filler as wide as `filler()` says, then the chip under test, whose
@@ -109,18 +101,5 @@ describe("a quick setting's popover", () => {
     expect(r.moved, "the chip moved up").toBe(true);
     expect(r.left).toBeGreaterThanOrEqual(0);
     expect(r.right).toBeLessThanOrEqual(r.window);
-  });
-
-  it("stays in from the edge when its chip gets narrower at the right end of a line", async () => {
-    line.remove();
-    await act(async () => root.render(createElement(Bar, { start: "Paced", to: "Zen", filler: () => 0 })));
-    const chip = $<HTMLElement>("[data-testid='chip-test']");
-    await act(async () => chip.click());
-    const left = chip.getBoundingClientRect().left;
-    await act(async () => $<HTMLElement>("[data-testid='switch']").click());
-    await frames();
-    const pop = $<HTMLElement>("[data-testid='pop-test']").getBoundingClientRect();
-    expect(chip.getBoundingClientRect().left, "the chip moved right").toBeGreaterThan(left);
-    expect(pop.right).toBeLessThanOrEqual(document.documentElement.clientWidth - 16);
   });
 });

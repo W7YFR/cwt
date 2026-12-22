@@ -56,6 +56,7 @@ import {
 } from "./SlotMenu";
 import { breakLines } from "@/morse";
 import { AppName } from "./Wordmark";
+import { keepShared } from "@/io/shareBefore";
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -144,8 +145,11 @@ export function ResetSettings(): React.ReactElement {
     opener.current?.focus();
   }, []);
   const confirm = async (kind: ResetKind) => {
-    if (kind === "settings") resetSettings();
-    else await clearAllData();
+    if (kind === "settings") {
+      resetSettings();
+      // Back to my settings would undo the reset.
+      keepShared();
+    } else await clearAllData();
     location.reload();
   };
   return (

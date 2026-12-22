@@ -996,6 +996,12 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   vail: isVail,
 };
 
+/** Whether `value` is a good value for the preference `key`, as `loadPrefs`
+ *  reads it. A share link's values are checked by the same rules. */
+export function checkPref(key: keyof Prefs, value: unknown): boolean {
+  return value !== undefined && PREF_SHAPE[key](value);
+}
+
 export function loadPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);

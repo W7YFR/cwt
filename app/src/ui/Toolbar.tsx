@@ -28,12 +28,12 @@ export function Toolbar({
   return (
     <div className="toolbar" data-testid="toolbar">
       <div className="toolactions">{actions}</div>
+      {more && <MoreMenu>{more}</MoreMenu>}
       {chips && (
         <div className="toolchips" role="group" aria-label="Quick settings">
           {chips}
         </div>
       )}
-      {more && <MoreMenu>{more}</MoreMenu>}
     </div>
   );
 }

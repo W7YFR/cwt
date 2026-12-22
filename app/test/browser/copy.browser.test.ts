@@ -1745,3 +1745,20 @@ describe("skipping by line", () => {
     expect(at()).toBeGreaterThan(start(0));
   });
 });
+
+describe("settings from a link just used", () => {
+  it("puts a generated QSO on the page, ready to play", async () => {
+    sessionStorage.setItem("cwt:share-start", "generate");
+    mount({ copyKind: "pota", copyRunQsos: 1 });
+    await until("the QSO to be ready", () => state() === "ready");
+    expect(sessionStorage.getItem("cwt:share-start")).toBeNull();
+  });
+
+  it("puts the link's script on the page, ready to play", async () => {
+    sessionStorage.setItem("cwt:share-start", "script");
+    mount({ copyText: "CQ DE K7ABC K\nK7ABC DE W1AW K" });
+    await until("the script to be ready", () => state() === "ready");
+    await playThrough();
+    expect(lines()).toHaveLength(2);
+  });
+});

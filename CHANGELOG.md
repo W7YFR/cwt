@@ -7,6 +7,28 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.53.0 — 2026-12-22
+
+### Added
+
+- **Share settings…** in ⋯ on the Send, Copy, QSO and Echo pages makes a link to the page's settings. Your name, call, friends, word lists and microphone stay out of the link.
+- A shared link lists the settings it sets, with **Use these settings** and **Keep mine**. Using them gets the page ready for a new session.
+- After you use a link's settings, a banner offers **Keep these settings** and **Back to my settings**.
+
+### Changed
+
+- ⋯ is on the row of the page's buttons, and the quick settings have a row of their own.
+
+### Fixed
+
+- The microphone chip on the Send page says **Not calibrated**, as on the other pages, whatever recording is open.
+- The microphone chip no longer shows **Default input** for a moment after a reload or a page change.
+- A Vail adapter on the Send page no longer keys at your saved speed when the open session has another speed.
+
+### Development
+
+- `CLAUDE.md` says to check Reset settings and share links when a setting is added or removed.
+
 ## v1.52.0 — 2026-12-22
 
 ### Changed

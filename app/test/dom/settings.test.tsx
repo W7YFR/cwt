@@ -558,6 +558,7 @@ describe("Reset", () => {
     saveProfile(PROFILE());
     for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms"]) localStorage.setItem(key, "{}");
     for (const key of ["cwt:live-page", "cwt:debug", "cwt:debugLLM"]) localStorage.setItem(key, "1");
+    localStorage.setItem("cwt:share-before", JSON.stringify({ page: "qso", fields: ["noiseDb"], prefs: {} }));
     localStorage.setItem("other:key", "1");
     sessionStorage.setItem("cwt:landing", "1");
     sessionStorage.setItem("cwt:micdebug", "1");
@@ -596,6 +597,8 @@ describe("Reset", () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(kept()).toEqual([...KEPT_ON_RESET].sort());
     expect(loadPrefs()).toMatchObject({ user: { callsign: "W7YFR" }, profileId: "p1", qsoScriptYou: 1 });
+    // Back to my settings would undo the reset.
+    expect(localStorage.getItem("cwt:share-before")).toBeNull();
     expect(loadProfiles()).toHaveLength(1);
     for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms", "cwt:live-page", "cwt:debug", "cwt:debugLLM"]) {
       expect(localStorage.getItem(key)).not.toBeNull();
