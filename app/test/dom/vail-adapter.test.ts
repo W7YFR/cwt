@@ -4,9 +4,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 import { adapterState, connectAdapter, disconnectAdapter, onKey, restoreAdapter, setAdapterSettings } from "@/capture/adapter";
 import { installMockVail, type MockVail } from "@/capture/mockVail";
 import { loadPrefs, savePrefs, saveSpeed } from "@/io/storage";
+import { useAdapterSpeed } from "@/ui/useAdapter";
 
 const until = async (ok: () => boolean, ms = 2000) => {
   const end = Date.now() + ms;
@@ -144,6 +146,18 @@ describe("the Vail adapter", () => {
       await until(() => adapterState().status === "none");
       expect(vail.sent).toEqual([]);
     });
+  });
+
+  it("keys at a page's own speed while the page is open, and at the saved speed after", async () => {
+    saveSpeed(20, 20);
+    // A session on the Send page at 25 wpm, which keeps its speed unsaved.
+    const page = renderHook(({ wpm }) => useAdapterSpeed(wpm), { initialProps: { wpm: 25 } });
+    await act(() => connectAdapter());
+    expect(vail.ditMs).toBe(48);
+    page.rerender({ wpm: 30 });
+    expect(vail.ditMs).toBe(40);
+    page.unmount();
+    expect(vail.ditMs).toBe(60);
   });
 
   it("connects again when the adapter is plugged in again", async () => {

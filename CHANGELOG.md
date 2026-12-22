@@ -21,6 +21,7 @@ nothing to the site. The next release carries them.
 
 - The microphone chip on the Send page says **Not calibrated**, as on the other pages, whatever recording is open.
 - The microphone chip no longer shows **Default input** for a moment after a reload or a page change.
+- On the Send page, a Vail adapter keys at the speed of the session on the page. It keyed at your saved speed when the session had another speed.
 
 ### Development
 
