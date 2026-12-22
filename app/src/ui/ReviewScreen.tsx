@@ -33,7 +33,8 @@ import {
   fitSpeed,
 } from "./Controls";
 import { DownloadItem, MenuHeading, OpenFileItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
-import { ShareItem } from "./Share";
+import { ShareItem, showsSend } from "./Share";
+import { useAdapterSpeed } from "./useAdapter";
 import { drawerOpen } from "./Drawer";
 import { ACCEPTED } from "@/capture/file";
 import { OPEN_FILE_CLOSED, OPEN_FILE_HELP } from "./copy";
@@ -248,6 +249,11 @@ export function ReviewScreen({
   const player = playerRef.current;
 
   useEffect(() => () => player.destroy(), [player]);
+  useEffect(() => showsSend(settings), [settings]);
+  useEffect(() => () => showsSend(null), []);
+  // A session opened keeps its own speed without saving it. The Vail adapter
+  // keys at the speed the page shows.
+  useAdapterSpeed(settings.charWpm);
   const stop = useCallback(() => player.stop(), [player]);
 
   const maxSeconds = useMemo(() => recordLimit(settings) ?? undefined, [settings]);

@@ -5,11 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { encodeShared, sharedOf, type Shared } from "@/io/share";
+import { decodeShared, encodeShared, sharedOf, type Shared } from "@/io/share";
 import { loadBefore, takeShared } from "@/io/shareBefore";
 import { loadPrefs, recallEchoRun, recallQso, rememberEchoRun, rememberQso, savePrefs, type Prefs } from "@/io/storage";
 import { MoreMenu } from "@/ui/Toolbar";
-import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, openLink, reloader, showsScript, takeStartAsk } from "@/ui/Share";
+import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, openLink, reloader, showsScript, showsSend, takeStartAsk } from "@/ui/Share";
+import type { ReviewSettings } from "@/types";
 
 const mine: Prefs = {
   page: "qso",
@@ -41,6 +42,7 @@ afterEach(() => {
   history.replaceState(null, "", "/");
   reload.mockRestore();
   showsScript(false);
+  showsSend(null);
 });
 
 describe("opening a link", () => {
@@ -214,7 +216,7 @@ describe("the banner", () => {
 });
 
 describe("Share settings in ⋯", () => {
-  const menu = (page: "copy" | "echo" = "copy") =>
+  const menu = (page: "copy" | "echo" | "practice" = "copy") =>
     render(
       <>
         <MoreMenu>
@@ -247,6 +249,18 @@ describe("Share settings in ⋯", () => {
     await userEvent.click(screen.getByTestId("share-settings"));
     const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
     expect(link.search).toBe(`?settings=${encodeShared(sharedOf(loadPrefs(), "copy", { text: true }))}`);
+  });
+
+  it("carries the Send page's settings as the page shows them", async () => {
+    // A session opened at 25 wpm keeps its speed without saving it.
+    savePrefs({ ...mine, page: "practice", charWpm: 20, farnsworthWpm: 20, times: 1 });
+    showsSend({ charWpm: 25, farnsworthWpm: 25, times: 3 } as ReviewSettings);
+    menu("practice");
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
+    const shared = decodeShared(link.searchParams.get("settings")!)!.shared;
+    expect(shared.prefs).toMatchObject({ charWpm: 25, farnsworthWpm: 25, times: 3 });
   });
 
   it("says when your word list stays out of an Echo link", async () => {

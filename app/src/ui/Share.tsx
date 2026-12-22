@@ -9,9 +9,12 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LINK_WARN, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf, type Decoded, type Shared, type SharePage } from "@/io/share";
+import {
+  LINK_WARN, PAGE_FIELDS, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf, type Decoded, type Shared, type SharePage,
+} from "@/io/share";
 import { backToMine, keepShared, loadBefore, takeShared } from "@/io/shareBefore";
-import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso } from "@/io/storage";
+import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso, type Prefs } from "@/io/storage";
+import type { ReviewSettings } from "@/types";
 import { settingsOf as echoSettingsOf } from "@/echo/echo";
 import { shareRows } from "./shareRows";
 import { MenuHeading } from "./Toolbar";
@@ -83,9 +86,25 @@ export function showsScript(on: boolean): void {
   script = on;
 }
 
+/* ---- the Send page's session --------------------------------------------- */
+
+/* The Send page's settings as the page shows them. A session opened keeps its
+   own speed and does not save it, and other changes save a moment later. So
+   the saved settings can differ from the page, and the link takes the page's.
+   The Send page says so as its settings change. Null off the Send page. */
+let send: Partial<Prefs> | null = null;
+export function showsSend(settings: ReviewSettings | null): void {
+  if (!settings) {
+    send = null;
+    return;
+  }
+  send = Object.fromEntries(PAGE_FIELDS.practice.filter((k) => k in settings).map((k) => [k, settings[k as keyof ReviewSettings]]));
+}
+
 /** The settings of `page` as they are now. */
 function current(page: SharePage): Shared {
-  return sharedOf(loadPrefs(), page, { text: page === "copy" && script });
+  const prefs = page === "practice" && send ? { ...loadPrefs(), ...send } : loadPrefs();
+  return sharedOf(prefs, page, { text: page === "copy" && script });
 }
 
 /* ---- the sheet a link opens --------------------------------------------- */

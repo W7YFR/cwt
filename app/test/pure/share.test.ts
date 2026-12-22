@@ -239,6 +239,13 @@ describe("the sheet's rows", () => {
     expect(shareRows({ page: "qso", prefs: {} })).toHaveLength(1);
   });
 
+  it("shows a number as the number, and a switch as On or Off", () => {
+    const rows = shareRows({ page: "practice", prefs: { times: 3, collapseRests: false } });
+    expect(rows.map((r) => r.value)).toEqual(expect.arrayContaining(["3", "Off"]));
+    const echo = shareRows({ page: "echo", prefs: { echo: { length: "words", words: 25 } } });
+    expect(echo.map((r) => r.value)).toContain("25");
+  });
+
   it("reads a kept Stop after each line from before Stop after", () => {
     const stops = (prefs: Prefs) => shareRows(sharedOf(prefs, "copy")).filter((r) => r.name === "Stop after");
     expect(stops({ copyWait: true })).toEqual(stops({ copyStopAfter: "line" }));

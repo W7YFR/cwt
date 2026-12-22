@@ -25,7 +25,8 @@ export interface ShareRow {
 type Choices = Readonly<Record<string, string>>;
 type Row = { name: string; value?: (v: unknown) => string };
 
-const ON_OFF = (v: unknown): string => (v ? "On" : "Off");
+/** A row with no `value` of its own: On or Off for a switch, the value as it is for a number. */
+const AS_IS = (v: unknown): string => (typeof v === "boolean" ? (v ? "On" : "Off") : String(v));
 const choice = (names: Choices) => (v: unknown): string => names[String(v)] ?? String(v);
 const seconds = (v: unknown): string => `${String(v)}s`;
 /** A range as "3-5", shown as 3–5. */
@@ -214,7 +215,7 @@ function joined(p: Partial<Prefs>, page: SharePage): ShareRow[] {
       const v = p.echo[k];
       if (v === undefined) continue;
       const row = ECHO_ROWS[k as keyof typeof ECHO_ROWS];
-      rows.push({ name: row.name, value: (row.value ?? ON_OFF)(v) });
+      rows.push({ name: row.name, value: (row.value ?? AS_IS)(v) });
     }
   }
   if (has("keyStyle", "styleKeys")) {
@@ -231,7 +232,7 @@ export function shareRows(shared: Shared): ShareRow[] {
   for (const key of ROW_FIELDS) {
     if (p[key] === undefined) continue;
     const row = ROWS[key]!;
-    rows.push({ name: row.name, value: (row.value ?? ON_OFF)(p[key]) });
+    rows.push({ name: row.name, value: (row.value ?? AS_IS)(p[key]) });
   }
   return rows;
 }
