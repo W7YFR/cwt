@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.53.0 — 2026-12-22
+
 ### Added
 
 - **Share settings…** in ⋯ on the Send, Copy, QSO and Echo pages makes a link to the page's settings. Your name, call, friends, word lists and microphone stay out of the link.
