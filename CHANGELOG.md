@@ -9,9 +9,13 @@ nothing to the site. The next release carries them.
 
 ### Added
 
-- **Share this preset…** in ⋯ on the Send, Copy and QSO pages makes a link to the page's settings. Your name, call, friends and microphone stay out of the link.
-- A shared link shows what it sets, with **Use this preset** and **Keep mine**. **Use this preset** gets the page ready for a new session, and **Back to my settings** in the banner puts your settings back.
-- **Save this preset…** saves the page's settings by name. ⋯ lists your presets and four of the app's, to switch to in one click. **Reset settings** keeps your presets.
+- **Share settings…** in ⋯ on the Send, Copy, QSO and Echo pages makes a link to the page's settings. Your name, call, friends, word lists and microphone stay out of the link.
+- A shared link lists the settings it sets, with **Use these settings** and **Keep mine**. Using them gets the page ready for a new session.
+- After you use a link's settings, a banner offers **Keep these settings** and **Back to my settings**.
+
+### Changed
+
+- ⋯ is on the row of the page's buttons, and the quick settings have a row of their own.
 
 ### Development
 

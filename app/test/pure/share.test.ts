@@ -4,19 +4,20 @@
 import { describe, expect, it } from "vitest";
 import type { Prefs } from "@/io/storage";
 import {
-  APP_PRESETS,
   PAGE_FIELDS,
-  PRESET_VERSION,
+  SHARE_VERSION,
   SHARED_PREFS,
-  applyPreset,
-  decodePreset,
-  describePreset,
-  encodePreset,
-  hasPreset,
+  applyShared,
+  decodeShared,
+  encodeShared,
+  hasShared,
   linkFor,
-  presetInHash,
-  presetOf,
+  sharedInQuery,
+  sharedOf,
+  type Shared,
 } from "@/io/share";
+import { DEFAULT_SETTINGS as ECHO_DEFAULTS } from "@/echo/echo";
+import { ECHO_ROW_FIELDS, JOINED, ROW_FIELDS, shareRows } from "@/ui/shareRows";
 
 /** A link's data, written by hand. */
 function wire(obj: unknown): string {
@@ -42,25 +43,28 @@ const mine: Prefs = {
   styleKeys: ["bug", "straight"],
   keyStyle: "only",
   qsoGuide: "pota",
+  qsoNextCall: "varied",
+  qsoNextCallRange: { lowSec: 1.5, highSec: 3 },
   charWpm: 20,
   farnsworthWpm: 20,
+  echo: { ...ECHO_DEFAULTS, practice: "words", letters: "4-6", tries: 0, listId: "l1", adapterFollows: false },
 };
 
-describe("a preset's fields", () => {
+describe("a link's fields", () => {
   it("never carries what is about you or this computer", () => {
-    const never = ["user", "friends", "customDrills", "deviceId", "profileId", "gainDb", "currentId", "session", "presets", "vail"] as const;
+    const never = ["user", "friends", "customDrills", "deviceId", "profileId", "gainDb", "currentId", "session", "vail"] as const;
     for (const k of [...never, "qsoRagChewHints"] as const) {
       expect(SHARED_PREFS).not.toContain(k);
     }
   });
 
-  it("puts every shared field in some page's preset", () => {
+  it("puts every shared field in some page's link", () => {
     const paged = new Set<string>([...Object.values(PAGE_FIELDS).flat(), "page", "copyText", "copyPicks"]);
     expect(SHARED_PREFS.filter((k) => !paged.has(k))).toEqual([]);
   });
 
   it("takes only the page's fields, and the script only when asked", () => {
-    const s = presetOf(mine, "copy");
+    const s = sharedOf(mine, "copy");
     expect(s.prefs).toEqual({
       copyKind: "cwt",
       copyRunQsos: 5,
@@ -71,126 +75,173 @@ describe("a preset's fields", () => {
       styleKeys: ["bug", "straight"],
       keyStyle: "only",
     });
-    expect(presetOf(mine, "copy", { text: true }).prefs.copyText).toBe(mine.copyText);
-    expect(presetOf(mine, "qso").prefs).toMatchObject({ qsoGuide: "pota", charWpm: 20, noiseDb: -20 });
-    expect(presetOf(mine, "practice").prefs).toEqual({ charWpm: 20, farnsworthWpm: 20 });
+    expect(sharedOf(mine, "copy", { text: true }).prefs.copyText).toBe(mine.copyText);
+    expect(sharedOf(mine, "qso").prefs).toMatchObject({ qsoGuide: "pota", charWpm: 20, noiseDb: -20 });
+    expect(sharedOf(mine, "practice").prefs).toEqual({ charWpm: 20, farnsworthWpm: 20 });
+  });
+
+  it("carries when the next station calls, and its wait", () => {
+    expect(sharedOf(mine, "qso").prefs).toMatchObject({ qsoNextCall: "varied", qsoNextCallRange: { lowSec: 1.5, highSec: 3 } });
+    const d = decodeShared(wire({ v: 1, p: "qso", qn: "consistent", qns: 2.5, qnr: { lowSec: 0.1, highSec: 9 } }))!;
+    expect(d.shared.prefs).toEqual({ qsoNextCall: "consistent", qsoNextCallSec: 2.5 });
+    expect(d.skipped).toBe(1);
+    // Immediate, from before Consistent, is no longer a choice.
+    expect(decodeShared(wire({ v: 1, p: "qso", qn: "immediate" }))!.skipped).toBe(1);
+  });
+});
+
+describe("Echo's choices", () => {
+  it("carries only those set away from default, without your list or your adapter", () => {
+    const s = sharedOf(mine, "echo");
+    expect(s.prefs).toEqual({
+      charWpm: 20,
+      farnsworthWpm: 20,
+      noiseDb: -20,
+      styleKeys: ["bug", "straight"],
+      keyStyle: "only",
+      echo: { practice: "words", letters: "4-6", tries: 0 },
+    });
+    expect(sharedOf({}, "echo").prefs).toEqual({});
+  });
+
+  it("leaves My list out with the list it sends", () => {
+    const s = sharedOf({ echo: { practice: "list", listId: "l1", shuffled: false } }, "echo");
+    expect(s.prefs).toEqual({ echo: { shuffled: false } });
+    const d = decodeShared(wire({ v: 1, p: "echo", e: { practice: "list", listId: "l9", adapterFollows: false, view: "log" } }))!;
+    expect(d.shared.prefs).toEqual({ echo: { view: "log" } });
+    expect(d.skipped).toBe(3);
+  });
+
+  it("drops a choice Echo would not read, and keeps the rest", () => {
+    const d = decodeShared(wire({ v: 1, p: "echo", e: { tries: 7, letters: "1-9", view: "log", zz: 1 } }))!;
+    expect(d.shared.prefs).toEqual({ echo: { view: "log" } });
+    expect(d.skipped).toBe(3);
+    expect(decodeShared(wire({ v: 1, p: "echo", e: "log" }))!.skipped).toBe(1);
+  });
+
+  it("keeps your list and your adapter when it is used", () => {
+    const next = applyShared(mine, { page: "echo", prefs: { echo: { view: "log" } } });
+    expect(next.echo).toEqual({ listId: "l1", adapterFollows: false, view: "log" });
+    expect(next.page).toBe("echo");
+    expect(next.charWpm).toBeUndefined();
+    expect(hasShared(next, { page: "echo", prefs: { echo: { view: "log" } } })).toBe(true);
   });
 });
 
 describe("the encoding", () => {
   it("comes back as it went, for each page", () => {
-    for (const page of ["practice", "copy", "qso"] as const) {
-      const s = presetOf(mine, page, { text: true });
-      expect(decodePreset(encodePreset(s))).toEqual({ preset: s, skipped: 0, newer: false });
+    for (const page of ["practice", "copy", "qso", "echo"] as const) {
+      const s = sharedOf(mine, page, { text: true });
+      expect(decodeShared(encodeShared(s))).toEqual({ shared: s, skipped: 0, newer: false });
     }
   });
 
-  it("carries text in any script, in a URL-safe hash", () => {
-    const s = presetOf({ copyText: "Ünïcode ½ ✓ =+/?&#", copyPicks: [] }, "copy", { text: true });
-    const data = encodePreset(s);
+  it("carries text in any script, in a URL-safe query", () => {
+    const s = sharedOf({ copyText: "Ünïcode ½ ✓ =+/?&#", copyPicks: [] }, "copy", { text: true });
+    const data = encodeShared(s);
     expect(data).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(decodePreset(data)!.preset).toEqual(s);
+    expect(decodeShared(data)!.shared).toEqual(s);
     const link = linkFor(s, "https://www.w7yfr.com/cwt/");
-    expect(presetInHash(new URL(link).hash)).toBe(data);
+    expect(sharedInQuery(new URL(link).search)).toBe(data);
   });
 
   it("writes its version and page", () => {
-    const raw = JSON.parse(atob(encodePreset({ page: "qso", prefs: { qsoGuide: "cwt" } }).replace(/-/g, "+").replace(/_/g, "/")));
-    expect(raw).toEqual({ v: PRESET_VERSION, p: "qso", qk: "cwt" });
+    const raw = JSON.parse(atob(encodeShared({ page: "qso", prefs: { qsoGuide: "cwt" } }).replace(/-/g, "+").replace(/_/g, "/")));
+    expect(raw).toEqual({ v: SHARE_VERSION, p: "qso", qk: "cwt" });
   });
 
   it("ignores names it does not know, and counts them", () => {
-    const d = decodePreset(wire({ v: 1, p: "copy", ck: "sst", zz: 3, future: "x" }))!;
-    expect(d.preset.prefs).toEqual({ copyKind: "sst" });
+    const d = decodeShared(wire({ v: 1, p: "copy", ck: "sst", zz: 3, future: "x" }))!;
+    expect(d.shared.prefs).toEqual({ copyKind: "sst" });
     expect(d.skipped).toBe(2);
   });
 
   it("drops bad values and keeps the rest", () => {
-    const d = decodePreset(
+    const d = decodeShared(
       wire({ v: 1, p: "copy", ck: "ragchew", cn: 50, cwp: 500, cfw: 18, bo: "yes", nz: -20, sk: ["paddle"], ct: "x".repeat(5000) }),
     )!;
-    expect(d.preset.prefs).toEqual({ copyFarnsworthWpm: 18, noiseDb: -20 });
+    expect(d.shared.prefs).toEqual({ copyFarnsworthWpm: 18, noiseDb: -20 });
     expect(d.skipped).toBe(6);
   });
 
-  it("carries where the Copy page stops, and says so", () => {
-    const s = presetOf({ copyStopAfter: "word", copyInput: "end" }, "copy");
-    expect(decodePreset(encodePreset(s))!.preset).toEqual(s);
-    const lines = (prefs: Prefs) => describePreset(presetOf(prefs, "copy")).length;
-    expect(lines({ copyStopAfter: "line" })).toBe(lines({}) + 1);
-    // A kept Stop after each line from before Stop after.
-    expect(lines({ copyWait: true })).toBe(lines({ copyStopAfter: "line" }));
-    expect(lines({ copyWait: true, copyStopAfter: "nothing" })).toBe(lines({}));
+  it("carries where the Copy page stops", () => {
+    const s = sharedOf({ copyStopAfter: "word", copyInput: "end" }, "copy");
+    expect(decodeShared(encodeShared(s))!.shared).toEqual(s);
   });
 
   it("drops an overall speed faster than the character speed", () => {
-    const d = decodePreset(wire({ v: 1, p: "qso", w: 15, fw: 20 }))!;
-    expect(d.preset.prefs).toEqual({ charWpm: 15 });
+    const d = decodeShared(wire({ v: 1, p: "qso", w: 15, fw: 20 }))!;
+    expect(d.shared.prefs).toEqual({ charWpm: 15 });
     expect(d.skipped).toBe(1);
   });
 
   it("drops a field that belongs to another page", () => {
-    // A user field never has a wire name, and a QSO field is not a Copy preset's.
-    const d = decodePreset(wire({ v: 1, p: "copy", qk: "cwt", user: { callsign: "X" } }))!;
-    expect(d.preset.prefs).toEqual({});
-    expect(d.skipped).toBe(2);
+    // A user field never has a wire name, and a QSO field is not a Copy link's.
+    const d = decodeShared(wire({ v: 1, p: "copy", qk: "cwt", e: { view: "log" }, user: { callsign: "X" } }))!;
+    expect(d.shared.prefs).toEqual({});
+    expect(d.skipped).toBe(3);
   });
 
   it("reads a newer version's fields it knows, and says it is newer", () => {
-    const d = decodePreset(wire({ v: PRESET_VERSION + 1, p: "copy", ck: "cwt", nw: 1 }))!;
-    expect(d.preset.prefs).toEqual({ copyKind: "cwt" });
+    const d = decodeShared(wire({ v: SHARE_VERSION + 1, p: "copy", ck: "cwt", nw: 1 }))!;
+    expect(d.shared.prefs).toEqual({ copyKind: "cwt" });
     expect(d.newer).toBe(true);
   });
 
-  it("is null for what is not a preset", () => {
+  it("is null for what is not shared settings", () => {
     const bads = ["", "!!!", wire({ p: "copy" }), wire({ v: 0, p: "copy" }), wire({ v: 1, p: "live" }), wire([1, 2]), btoa("\xff\xfe")];
     for (const bad of bads) {
-      expect(decodePreset(bad)).toBeNull();
+      expect(decodeShared(bad)).toBeNull();
     }
-    expect(presetInHash("#other")).toBeNull();
-    expect(presetInHash("#preset=")).toBeNull();
+    expect(sharedInQuery("?other=1")).toBeNull();
+    expect(sharedInQuery("?settings=")).toBeNull();
+    expect(sharedInQuery("?settings=a+b")).toBeNull();
   });
 });
 
-describe("using a preset", () => {
+describe("using shared settings", () => {
   it("writes its fields, clears the page's others, opens its page and keeps the rest", () => {
-    const s = { page: "copy" as const, prefs: { copyKind: "sst" as const } };
-    const next = applyPreset({ ...mine, page: "practice" }, s);
+    const s: Shared = { page: "copy", prefs: { copyKind: "sst" } };
+    const next = applyShared({ ...mine, page: "practice" }, s);
     expect(next.page).toBe("copy");
     expect(next.copyKind).toBe("sst");
     expect(next.copyRunQsos).toBeUndefined();
     expect(next.noiseDb).toBeUndefined();
-    // Not the Copy page's, or not in this preset.
+    // Not the Copy page's, or not in this link.
     expect(next.user).toEqual(mine.user);
     expect(next.deviceId).toBe("mic-1");
     expect(next.qsoGuide).toBe("pota");
     expect(next.copyText).toBe(mine.copyText);
-    expect(hasPreset(next, s)).toBe(true);
-    expect(hasPreset(mine, s)).toBe(false);
+    expect(hasShared(next, s)).toBe(true);
+    expect(hasShared(mine, s)).toBe(false);
   });
 
-  it("replaces the script when the preset carries one", () => {
-    const s = presetOf({ copyText: "CQ CQ" }, "copy", { text: true });
-    const next = applyPreset(mine, s);
+  it("replaces the script when the link carries one", () => {
+    const s = sharedOf({ copyText: "CQ CQ" }, "copy", { text: true });
+    const next = applyShared(mine, s);
     expect(next.copyText).toBe("CQ CQ");
     expect(next.copyPicks).toBeUndefined();
   });
 });
 
-describe("the app's presets", () => {
-  it("each survives the encoding whole", () => {
-    for (const a of APP_PRESETS) {
-      const d = decodePreset(encodePreset(a))!;
-      expect(d.skipped).toBe(0);
-      expect(d.preset).toEqual({ page: a.page, prefs: a.prefs });
-    }
+describe("the sheet's rows", () => {
+  it("has a row for every field a link carries", () => {
+    const rowed = new Set<string>([...ROW_FIELDS, ...JOINED, "page"]);
+    expect(SHARED_PREFS.filter((k) => !rowed.has(k))).toEqual([]);
+    const yours = ["listId", "adapterFollows"];
+    expect(Object.keys(ECHO_DEFAULTS).filter((k) => !yours.includes(k) && !ECHO_ROW_FIELDS.includes(k as never))).toEqual([]);
   });
 
-  it("each has words for what it sets", () => {
-    for (const a of APP_PRESETS) {
-      const lines = describePreset(a);
-      expect(lines.length).toBeGreaterThan(2);
-      expect(lines.every((l) => l.length > 0)).toBe(true);
-    }
+  it("names the page, then each setting the link sets", () => {
+    const rows = shareRows(sharedOf(mine, "echo"));
+    expect(rows[0]).toEqual({ name: "Page", value: "Echo" });
+    expect(rows.map((r) => r.value)).toEqual(expect.arrayContaining(["Words", "4–6", "∞"]));
+    expect(shareRows({ page: "qso", prefs: {} })).toHaveLength(1);
+  });
+
+  it("reads a kept Stop after each line from before Stop after", () => {
+    const stops = (prefs: Prefs) => shareRows(sharedOf(prefs, "copy")).filter((r) => r.name === "Stop after");
+    expect(stops({ copyWait: true })).toEqual(stops({ copyStopAfter: "line" }));
+    expect(stops({})).toEqual([]);
   });
 });

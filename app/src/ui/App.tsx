@@ -47,7 +47,7 @@ import { OPEN_FILE_CLOSED } from "./copy";
 import { useMicAccess } from "./useMicAccess";
 import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
-import { PresetBanner, ShareConfirm, ShareDialogs } from "./Share";
+import { SharedBanner, ShareConfirm, ShareDialogs } from "./Share";
 import type { Decoded } from "@/io/share";
 
 /** How long the boot may take before it says anything.
@@ -491,7 +491,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           </span>
         </p>
       )}
-      <PresetBanner />
+      <SharedBanner />
 
       {unset && (
         <p className="banner warn" role="status" data-testid="unset-notes">

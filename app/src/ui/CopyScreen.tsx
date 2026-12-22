@@ -98,7 +98,7 @@ import { PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
 import { PageHelp, type KeyGroup } from "./Help";
 import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_LINES_COPY, NEEDS_SLOTS, NOT_AT_END } from "./copy";
 import { DownloadItem, MenuHeading, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
-import { PresetItems, takeStartAsk } from "./Share";
+import { ShareItem, showsScript, takeStartAsk } from "./Share";
 import { drawerOpen } from "./Drawer";
 import { CopyText } from "./CopyText";
 import { CopyWhole } from "./CopyWhole";
@@ -771,8 +771,11 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       setTextDraft({ text: p.copyText ?? "", title: TEXT_TITLE, picks: p.copyPicks ?? [] });
     }
   };
-  /* A preset just used: its QSO goes on the page, ready to play, once the
-     recording kept from before is back. A generated one, or its script. */
+  // Share settings carries the script while it is on the page.
+  useEffect(() => showsScript(file?.script?.kind === "text"), [file]);
+  /* Settings from a link just used: their QSO goes on the page, ready to
+     play, once the recording kept from before is back. A generated one, or
+     the link's script. */
   useEffect(() => {
     if (recalling) return;
     const asked = takeStartAsk();
@@ -2095,7 +2098,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
                 title="Save the QSO's lines as a text file, which Script can open"
                 onClick={downloadText}
               />
-              <PresetItems page="copy" text={file?.script?.kind === "text"} />
+              <ShareItem page="copy" />
             </>
           }
         />

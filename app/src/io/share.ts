@@ -1,31 +1,30 @@
-/* A preset: the settings that set up one kind of practice on one page, as a
- * share link carries it and a saved preset keeps it.
+/* Shared settings: the settings that set up one kind of practice on one page,
+ * as a share link carries them.
  *
- * A link is the app's address with the preset in its hash, `#preset=<data>`.
- * The data is base64url of JSON: `v`, the encoding's version, `p`, the page,
- * and each setting set away from its default under a short wire name. Absent
- * is default, as in `cwt:prefs`.
+ * A link is the app's address with the settings in its query,
+ * `?settings=<data>`. The data is base64url of JSON: `v`, the encoding's
+ * version, `p`, the page, and each setting set away from its default under a
+ * short wire name. Absent is default, as in `cwt:prefs`.
  *
  * Pure: nothing here reads or writes storage. See docs/share-links.md.
  */
 
 import { checkPref, type Prefs } from "./storage";
-import { NOISE_OFF_DB } from "@/audio/qsb";
-import { QRM_OFF_DB } from "@/copy/band";
 import { TIMES_MAX, TIMES_MIN } from "@/timing";
-import type { KeyKind } from "@/timing/fist";
+import { WAIT_MAX_SEC, WAIT_MIN_SEC } from "@/qso/caller";
+import { DEFAULT_SETTINGS as ECHO_DEFAULTS, settingsOf as echoSettingsOf, type EchoSettings } from "@/echo/echo";
 
 /** The encoding's version. Raise it only when a wire name's value changes
- *  meaning, and map the old meaning in `decodePreset`. */
-export const PRESET_VERSION = 1;
+ *  meaning, and map the old meaning in `decodeShared`. */
+export const SHARE_VERSION = 1;
 
-/** The pages a preset opens. Live has no practice settings to share. */
-export type PresetPage = "practice" | "copy" | "qso";
+/** The pages a link opens. Live has no practice settings to share. */
+export type SharePage = "practice" | "copy" | "qso" | "echo";
 
-export interface Preset {
-  page: PresetPage;
-  /** The page's settings, and the band for Copy and QSO. Only fields set
-   *  away from default. */
+export interface Shared {
+  page: SharePage;
+  /** The page's settings, and the band for Copy, QSO and Echo. Only fields
+   *  set away from default. */
   prefs: Partial<Prefs>;
 }
 
@@ -59,7 +58,6 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   user: null,
   friends: null,
   customDrills: null,
-  presets: null,
   // Needs a download and the terms accepted, or holds your own call.
   qsoRagChew: null,
   qsoRagChewModel: null,
@@ -127,6 +125,8 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   qsoYourText: "qy",
   qsoHints: "qh",
   qsoNextCall: "qn",
+  qsoNextCallSec: "qns",
+  qsoNextCallRange: "qnr",
   qsoGradeTyping: "qg",
   qsoAllowEdits: "qe",
   qsoBandNoise: "qbn",
@@ -137,7 +137,9 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   qsoLockedShows: "qls",
   qsoShowSpeed: "qss",
   qsoShowTheirSpeed: "qts",
-  // The sound and the band, on Copy and QSO.
+  // Echo: its choices in one field. `ECHO_YOURS` stay out.
+  echo: "e",
+  // The sound and the band, on Copy, QSO and Echo.
   qsbDb: "qsb",
   noiseDb: "nz",
   qrn: "qrn",
@@ -157,52 +159,101 @@ export const SHARED_PREFS: (keyof Prefs)[] = keys.filter((k) => WIRE[k] !== null
 /** The preference for each wire name. */
 const FROM_WIRE = new Map(SHARED_PREFS.map((k) => [WIRE[k]!, k]));
 
+const SPEED: (keyof Prefs)[] = ["charWpm", "farnsworthWpm"];
 const BAND: (keyof Prefs)[] = ["qsbDb", "noiseDb", "qrn", "qrmDb", "bandOn", "agc", "stationPitch", "keyStyle", "styleKeys"];
 const SEND: (keyof Prefs)[] = [
-  "charWpm", "farnsworthWpm", "expected", "times", "tolerance", "view", "collapseRests", "paceCursor", "paceLeadSec", "breakSec",
+  ...SPEED, "expected", "times", "tolerance", "view", "collapseRests", "paceCursor", "paceLeadSec", "breakSec",
   "paceAbsolute", "charMarkers", "runScores", "advancedGrading", "ignoreConstruction", "showHints", "showRuns", "captionAll",
   "letterSize", "zenMode", "plainFollow", "plainGrading", "zenProgress", "zenGrading",
 ];
-/** The Copy page's script. In a preset only when the page showed a script. */
+/** The Copy page's script. In a link only when the page showed a script. */
 const COPY_TEXT: (keyof Prefs)[] = ["copyText", "copyPicks"];
 const COPY: (keyof Prefs)[] = [
   ...SHARED_PREFS.filter((k) => k.startsWith("copy") && !COPY_TEXT.includes(k)),
   ...BAND,
 ];
-const QSO: (keyof Prefs)[] = [...SHARED_PREFS.filter((k) => k.startsWith("qso")), "charWpm", "farnsworthWpm", ...BAND];
+const QSO: (keyof Prefs)[] = [...SHARED_PREFS.filter((k) => k.startsWith("qso")), ...SPEED, ...BAND];
+const ECHO: (keyof Prefs)[] = ["echo", ...SPEED, ...BAND];
 
-/** The fields each page's preset is about, script aside. */
-export const PAGE_FIELDS: Readonly<Record<PresetPage, readonly (keyof Prefs)[]>> = { practice: SEND, copy: COPY, qso: QSO };
+/** The fields each page's link is about, script aside. */
+export const PAGE_FIELDS: Readonly<Record<SharePage, readonly (keyof Prefs)[]>> = { practice: SEND, copy: COPY, qso: QSO, echo: ECHO };
 
-/** The fields `preset` writes when it is used: its page's, and the Copy
- *  page's script when it carries one. Those it does not set go back to
- *  their default. */
-export function fieldsOf(preset: Preset): (keyof Prefs)[] {
-  const text = preset.page === "copy" && preset.prefs.copyText !== undefined;
-  return [...PAGE_FIELDS[preset.page], ...(text ? COPY_TEXT : [])];
+/* ---- Echo's choices ------------------------------------------------------ */
+
+/** Echo's choices that are yours, not the practice's: the list My list sends
+ *  is one of your own, and Sync Vail speed is about your adapter. They never
+ *  go in a link, and a link never changes them. */
+const ECHO_YOURS: readonly (keyof EchoSettings)[] = ["listId", "adapterFollows"];
+
+/** Echo's choices in `raw` that a link carries: each one set away from its
+ *  default, as Echo reads it, but yours. My list stays out with the list it
+ *  sends. Undefined when none is. */
+export function echoShared(raw: unknown): Partial<EchoSettings> | undefined {
+  const all = echoSettingsOf(raw);
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(ECHO_DEFAULTS) as (keyof EchoSettings)[]) {
+    if (ECHO_YOURS.includes(k) || (k === "practice" && all.practice === "list")) continue;
+    if (JSON.stringify(all[k]) !== JSON.stringify(ECHO_DEFAULTS[k])) out[k] = all[k];
+  }
+  return Object.keys(out).length ? (out as Partial<EchoSettings>) : undefined;
 }
 
-/** The preset in `prefs` for `page`. `text`: the Copy page shows a script,
- *  so the preset carries it. */
-export function presetOf(prefs: Prefs, page: PresetPage, { text = false } = {}): Preset {
+/** Echo's choices in a link, one by one: each that Echo reads as it is
+ *  written, but yours and My list. `skipped` counts the rest. */
+function echoFrom(raw: unknown): { echo: Partial<EchoSettings>; skipped: number } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { echo: {}, skipped: 1 };
+  const echo: Record<string, unknown> = {};
+  let skipped = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    const key = k as keyof EchoSettings;
+    const known = key in ECHO_DEFAULTS && !ECHO_YOURS.includes(key) && !(key === "practice" && v === "list");
+    if (known && JSON.stringify(echoSettingsOf({ [key]: v })[key]) === JSON.stringify(v)) echo[key] = v;
+    else skipped++;
+  }
+  return { echo: echo as Partial<EchoSettings>, skipped };
+}
+
+/* ---- using shared settings ----------------------------------------------- */
+
+/** The fields `shared` writes when it is used: its page's, and the Copy
+ *  page's script when it carries one. Those it does not set go back to
+ *  their default. */
+export function fieldsOf(shared: Shared): (keyof Prefs)[] {
+  const text = shared.page === "copy" && shared.prefs.copyText !== undefined;
+  return [...PAGE_FIELDS[shared.page], ...(text ? COPY_TEXT : [])];
+}
+
+/** The settings in `prefs` for `page`. `text`: the Copy page shows a script,
+ *  so the link carries it. */
+export function sharedOf(prefs: Prefs, page: SharePage, { text = false } = {}): Shared {
   const fields = [...PAGE_FIELDS[page], ...(page === "copy" && text ? COPY_TEXT : [])];
   const out: Record<string, unknown> = {};
-  for (const k of fields) if (prefs[k] !== undefined) out[k] = prefs[k];
+  for (const k of fields) {
+    const v = k === "echo" ? echoShared(prefs.echo) : prefs[k];
+    if (v !== undefined) out[k] = v;
+  }
   return { page, prefs: out as Partial<Prefs> };
 }
 
-/** `prefs` with `preset` used: its fields written, the ones it leaves out
- *  back to default, and its page open. */
-export function applyPreset(prefs: Prefs, preset: Preset): Prefs {
+/** `prefs` with `shared` used: its fields written, the ones it leaves out
+ *  back to default, and its page open. Echo's choices that are yours stay. */
+export function applyShared(prefs: Prefs, shared: Shared): Prefs {
   const out: Prefs = { ...prefs };
-  for (const k of fieldsOf(preset)) delete out[k];
-  return { ...out, ...preset.prefs, page: preset.page };
+  for (const k of fieldsOf(shared)) delete out[k];
+  const next: Prefs = { ...out, ...shared.prefs, page: shared.page };
+  if (shared.page === "echo") {
+    const mine = echoSettingsOf(prefs.echo);
+    const yours = Object.fromEntries(ECHO_YOURS.map((k) => [k, mine[k]]));
+    next.echo = { ...yours, ...shared.prefs.echo };
+  }
+  return next;
 }
 
-/** Whether `prefs` already has `preset`: the same page and the same fields. */
-export function hasPreset(prefs: Prefs, preset: Preset): boolean {
-  if ((prefs.page ?? "practice") !== preset.page) return false;
-  return fieldsOf(preset).every((k) => JSON.stringify(prefs[k]) === JSON.stringify(preset.prefs[k]));
+/** Whether `prefs` already has `shared`: the same page and the same fields. */
+export function hasShared(prefs: Prefs, shared: Shared): boolean {
+  if ((prefs.page ?? "practice") !== shared.page) return false;
+  const mine = sharedOf(prefs, shared.page, { text: shared.prefs.copyText !== undefined });
+  return fieldsOf(shared).every((k) => JSON.stringify(mine.prefs[k]) === JSON.stringify(shared.prefs[k]));
 }
 
 /* ---- the encoding ------------------------------------------------------ */
@@ -219,11 +270,11 @@ function fromBase64Url(data: string): string {
   return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** `preset` as a link's hash holds it, after `#preset=`. */
-export function encodePreset(preset: Preset): string {
-  const out: Record<string, unknown> = { v: PRESET_VERSION, p: preset.page };
-  for (const k of fieldsOf(preset)) {
-    const v = preset.prefs[k];
+/** `shared` as a link's query holds it, after `?settings=`. */
+export function encodeShared(shared: Shared): string {
+  const out: Record<string, unknown> = { v: SHARE_VERSION, p: shared.page };
+  for (const k of fieldsOf(shared)) {
+    const v = shared.prefs[k];
     if (v !== undefined) out[WIRE[k]!] = v;
   }
   return toBase64Url(JSON.stringify(out));
@@ -234,17 +285,24 @@ export const TEXT_MAX = 4000;
 
 const SPEEDS: (keyof Prefs)[] = ["charWpm", "farnsworthWpm", "copyCharWpm", "copyFarnsworthWpm"];
 
+const isWait = (v: unknown) => typeof v === "number" && v >= WAIT_MIN_SEC && v <= WAIT_MAX_SEC;
+
 /** A value a link may carry for `key`, beyond its type. */
 function inRange(key: keyof Prefs, v: unknown): boolean {
   if (SPEEDS.includes(key)) return typeof v === "number" && v >= 5 && v <= 60;
   if (key === "copyRunQsos") return Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10;
   if (key === "times") return Number.isInteger(v) && (v as number) >= TIMES_MIN && (v as number) <= TIMES_MAX;
   if (key === "expected" || key === "copyText") return (v as string).length <= TEXT_MAX;
+  if (key === "qsoNextCallSec") return isWait(v);
+  if (key === "qsoNextCallRange") {
+    const r = v as { lowSec: number; highSec: number };
+    return isWait(r.lowSec) && isWait(r.highSec);
+  }
   return true;
 }
 
 export interface Decoded {
-  preset: Preset;
+  shared: Shared;
   /** How many settings in the link were not understood or not good, and
    *  were left out. */
   skipped: number;
@@ -252,10 +310,12 @@ export interface Decoded {
   newer: boolean;
 }
 
-/** The preset in `data`, the text after `#preset=`. Null when it is not a
- *  preset at all. Field by field, as `loadPrefs` reads: an unknown name or a
- *  bad value is left out, and that setting takes its default. */
-export function decodePreset(data: string): Decoded | null {
+const PAGES: readonly SharePage[] = ["practice", "copy", "qso", "echo"];
+
+/** The settings in `data`, the text after `?settings=`. Null when it is not
+ *  shared settings at all. Field by field, as `loadPrefs` reads: an unknown
+ *  name or a bad value is left out, and that setting takes its default. */
+export function decodeShared(data: string): Decoded | null {
   let raw: unknown;
   try {
     raw = JSON.parse(fromBase64Url(data));
@@ -265,15 +325,19 @@ export function decodePreset(data: string): Decoded | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.v !== "number" || !Number.isInteger(r.v) || r.v < 1) return null;
-  if (r.p !== "practice" && r.p !== "copy" && r.p !== "qso") return null;
-  const page: PresetPage = r.p;
+  if (!PAGES.includes(r.p as SharePage)) return null;
+  const page = r.p as SharePage;
   const allowed = new Set<keyof Prefs>([...PAGE_FIELDS[page], ...(page === "copy" ? COPY_TEXT : [])]);
   const prefs: Record<string, unknown> = {};
   let skipped = 0;
   for (const [name, value] of Object.entries(r)) {
     if (name === "v" || name === "p") continue;
     const key = FROM_WIRE.get(name);
-    if (!key || !allowed.has(key) || !checkPref(key, value) || !inRange(key, value)) skipped++;
+    if (key === "echo" && allowed.has(key)) {
+      const e = echoFrom(value);
+      skipped += e.skipped;
+      if (Object.keys(e.echo).length) prefs.echo = e.echo;
+    } else if (!key || !allowed.has(key) || !checkPref(key, value) || !inRange(key, value)) skipped++;
     else prefs[key] = value;
   }
   // Overall speed no faster than character speed: a bad pair drops the overall.
@@ -283,156 +347,19 @@ export function decodePreset(data: string): Decoded | null {
       skipped++;
     }
   }
-  return { preset: { page, prefs: prefs as Partial<Prefs> }, skipped, newer: r.v > PRESET_VERSION };
+  return { shared: { page, prefs: prefs as Partial<Prefs> }, skipped, newer: r.v > SHARE_VERSION };
 }
 
-/** What follows `#preset=` in `hash`, or null when it holds no preset. */
-export function presetInHash(hash: string): string | null {
-  const m = /^#preset=([A-Za-z0-9_-]+)$/.exec(hash);
-  return m ? m[1]! : null;
+/** A share link's data, from the address's query string, or null. */
+export function sharedInQuery(search: string): string | null {
+  const data = new URLSearchParams(search).get("settings");
+  return data && /^[A-Za-z0-9_-]+$/.test(data) ? data : null;
 }
 
-/** The share link for `preset`, at the app's address `base` (no hash). */
-export function linkFor(preset: Preset, base: string): string {
-  return `${base}#preset=${encodePreset(preset)}`;
+/** The link to `shared` from the app at `base`. */
+export function linkFor(shared: Shared, base: string): string {
+  return `${base}?settings=${encodeShared(shared)}`;
 }
 
 /** Chat apps, SMS and email can cut a link longer than this. */
 export const LINK_WARN = 2000;
-
-/* ---- in plain words ---------------------------------------------------- */
-
-const PAGE_NAMES: Record<PresetPage, string> = { practice: "Send", copy: "Copy", qso: "QSO" };
-const KIND_NAMES: Record<string, string> = { cq: "CQ", pota: "POTA", sst: "SST", mst: "MST", cwt: "CWT" };
-const KEY_NAMES: Record<KeyKind, string> = { keyer: "a keyer", bug: "a bug", straight: "a straight key" };
-
-function speedText(charWpm: number, farnsworthWpm: number): string {
-  return charWpm === farnsworthWpm ? `${charWpm} wpm` : `${charWpm}/${farnsworthWpm} wpm`;
-}
-
-/** What `preset` sets, as short sentences for the sheets. The rest is
- *  counted, not listed. */
-export function describePreset(preset: Preset): string[] {
-  const p = preset.prefs;
-  const lines = [`Opens the ${PAGE_NAMES[preset.page]} page.`];
-  const told = new Set<keyof Prefs>();
-  const tell = (line: string, ...fields: (keyof Prefs)[]) => {
-    lines.push(line);
-    for (const f of fields) told.add(f);
-  };
-  if (preset.page === "practice") {
-    if (p.expected) {
-      const text = p.expected.replace(/\s+/g, " ").trim();
-      tell(`The message to send is "${text.length > 40 ? `${text.slice(0, 40)}…` : text}".`, "expected");
-    }
-    if (p.charWpm) tell(`Your speed is ${speedText(p.charWpm, p.farnsworthWpm ?? p.charWpm)}.`, "charWpm", "farnsworthWpm");
-    if (p.times && p.times > 1) tell(`The message is sent ${p.times} times in a row.`, "times");
-  }
-  if (preset.page === "copy") {
-    if (p.copyText !== undefined) {
-      const n = p.copyText.split("\n").filter((l) => l.trim()).length;
-      tell(`The Copy page gets a script of ${n} ${n === 1 ? "line" : "lines"}, ready to play.`, "copyText", "copyPicks");
-    }
-    const kind = KIND_NAMES[p.copyKind ?? "cq"]!;
-    const runs = p.copyRunQsos ?? 3;
-    // With a script, Generate QSO is for later: said only when the preset sets it.
-    if (p.copyText === undefined || p.copyKind !== undefined) {
-      tell(
-        (p.copyKind ?? "cq") === "cq"
-          ? `Generate QSO makes a ${kind} QSO.`
-          : `Generate QSO makes a ${kind} run of ${runs} ${runs === 1 ? "QSO" : "QSOs"}.`,
-        "copyKind",
-        "copyRunQsos",
-      );
-    }
-    const c = p.copyCharWpm;
-    if ((p.copySpeed === "mine" || p.copyText !== undefined) && c !== undefined) {
-      tell(`The stations send at ${speedText(c, p.copyFarnsworthWpm ?? c)}.`, "copySpeed", "copyCharWpm", "copyFarnsworthWpm");
-    } else if (p.copyText === undefined && p.copySpeed !== "mine") {
-      tell(`The stations send at the usual speeds for a ${kind} QSO.`, "copySpeed");
-    }
-    const stop = p.copyStopAfter ?? (p.copyWait || p.copyGap === "wait" ? "line" : "nothing");
-    if (stop === "nothing") told.add("copyStopAfter").add("copyWait");
-    else tell(`The QSO stops after each ${stop} so you can type.`, "copyStopAfter", "copyWait");
-  }
-  if (preset.page === "qso") {
-    tell(`Your preferred mode is ${KIND_NAMES[p.qsoGuide ?? "cq"]}.`, "qsoGuide");
-    if (p.qsoNextCall === "immediate") told.add("qsoNextCall");
-    if (p.qsoNextCall === "varied") tell("In a run, the next station calls at once or after a longer wait.", "qsoNextCall");
-    if (p.qsoNextCall === "uncertain") {
-      const line = "In a run, the next station calls at once or after a longer wait. Now and then nobody calls until you call CQ again.";
-      tell(line, "qsoNextCall");
-    }
-    if (p.charWpm) tell(`Your speed is ${speedText(p.charWpm, p.farnsworthWpm ?? p.charWpm)}.`, "charWpm", "farnsworthWpm");
-  }
-  if (preset.page !== "practice") {
-    const added = [
-      (p.noiseDb ?? NOISE_OFF_DB) > NOISE_OFF_DB && "noise",
-      (p.qsbDb ?? 0) > 0 && "QSB",
-      (p.qrn ?? 0) > 0 && "QRN",
-      (p.qrmDb ?? QRM_OFF_DB) > QRM_OFF_DB && "QRM",
-    ].filter((a): a is string => !!a);
-    tell(
-      p.bandOn === false || added.length === 0
-        ? "The band is clean."
-        : `The band has ${added.length === 1 ? added[0] : `${added.slice(0, -1).join(", ")} and ${added.at(-1)}`}.`,
-      "bandOn",
-      "noiseDb",
-      "qsbDb",
-      "qrn",
-      "qrmDb",
-    );
-    if (p.keyStyle === "keyer") told.add("keyStyle");
-    if (p.keyStyle === "mixed") tell("Most stations send with a keyer. Now and then one sends with a bug or a straight key.", "keyStyle");
-    if (p.keyStyle === "only") {
-      const ks = (p.styleKeys ?? ["keyer"]).map((k) => KEY_NAMES[k]);
-      const named = ks.length === 1 ? ks[0] : `${ks.slice(0, -1).join(", ")} or ${ks.at(-1)}`;
-      tell(`The stations send on ${named} only.`, "keyStyle", "styleKeys");
-    }
-  }
-  const more = (Object.keys(p) as (keyof Prefs)[]).filter((k) => !told.has(k)).length;
-  if (more > 0) lines.push(`It also sets ${more} other ${more === 1 ? "setting" : "settings"} for the ${PAGE_NAMES[preset.page]} page.`);
-  return lines;
-}
-
-/* ---- the app's presets -------------------------------------------------- */
-
-export interface AppPreset extends Preset {
-  id: string;
-  name: string;
-}
-
-/** Presets that ship with the app, for a newcomer to explore. */
-export const APP_PRESETS: readonly AppPreset[] = [
-  {
-    id: "cwt-25",
-    name: "CWT at 25",
-    page: "copy",
-    prefs: { copyKind: "cwt", copyRunQsos: 5, copySpeed: "mine", copyCharWpm: 25, copyFarnsworthWpm: 25, noiseDb: -20 },
-  },
-  {
-    id: "slow-pota",
-    name: "Slow POTA copy",
-    page: "copy",
-    prefs: { copyKind: "pota", copyRunQsos: 3, copySpeed: "mine", copyCharWpm: 15, copyFarnsworthWpm: 10, copyStopAfter: "line" },
-  },
-  {
-    id: "straight-cq",
-    name: "CQ on a straight key",
-    page: "copy",
-    prefs: {
-      copyKind: "cq",
-      copySpeed: "mine",
-      copyCharWpm: 18,
-      copyFarnsworthWpm: 18,
-      keyStyle: "only",
-      styleKeys: ["straight"],
-    },
-  },
-  {
-    id: "work-cwt",
-    name: "Work a CWT",
-    page: "qso",
-    prefs: { qsoGuide: "cwt", charWpm: 25, farnsworthWpm: 25, qsoNextCall: "varied", noiseDb: -20 },
-  },
-];

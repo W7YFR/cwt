@@ -83,6 +83,7 @@ import { LevelMeter, RecDot } from "./Record";
 import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { ShareItem } from "./Share";
 import { useLiveCopy } from "./useLiveCopy";
 import { usePreview } from "./usePreview";
 import { useRecorder } from "./useRecorder";
@@ -1479,6 +1480,7 @@ export function EchoScreen({
               </QuickChip>
             </>
           }
+          more={<ShareItem page="echo" />}
         />
       </header>
 
