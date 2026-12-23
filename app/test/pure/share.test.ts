@@ -105,8 +105,8 @@ describe("Echo's choices", () => {
   });
 
   it("leaves My list out with the list it sends", () => {
-    const s = sharedOf({ echo: { practice: "list", listId: "l1", shuffled: false } }, "echo");
-    expect(s.prefs).toEqual({ echo: { shuffled: false } });
+    const s = sharedOf({ echo: { practice: "list", listId: "l1", tries: 1 } }, "echo");
+    expect(s.prefs).toEqual({ echo: { tries: 1 } });
     const d = decodeShared(wire({ v: 1, p: "echo", e: { practice: "list", listId: "l9", adapterFollows: false, view: "log" } }))!;
     expect(d.shared.prefs).toEqual({ echo: { view: "log" } });
     expect(d.skipped).toBe(3);

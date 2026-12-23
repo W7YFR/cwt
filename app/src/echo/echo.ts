@@ -6,10 +6,11 @@
 
 import { erased } from "@/qso/cq";
 import { faster, slower, type Speed } from "@/qso/speed";
-import type { CallKind, WordList } from "./words";
+import { STEPS, type CallKind, type WordList } from "./words";
 
 /** What a run sends. */
-export type Practice = "calls" | "words" | "list";
+export type Practice = "calls" | "words" | "list" | "progression";
+export const PRACTICE_KEYS: readonly Practice[] = ["calls", "words", "list", "progression"];
 /** When a run ends: after a number of words, after a time, or at Stop. */
 export type RunLength = "words" | "time" | "endless";
 /** Tries for each word. 0 is no limit. */
@@ -35,9 +36,12 @@ export interface EchoSettings {
   callLength: string;
   /** Speed up sets the Vail adapter's keyer speed too. */
   adapterFollows: boolean;
+  /** The step Progression starts at, from 1. */
+  step: number;
+  /** Progression repeats its step and never moves on to the next. */
+  stepOnly: boolean;
   /** The list My list sends, by id. */
   listId: string | null;
-  shuffled: boolean;
   length: RunLength;
   words: number;
   minutes: number;
@@ -60,8 +64,9 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   letters: "3-5",
   callLength: "4-5",
   adapterFollows: true,
+  step: 1,
+  stepOnly: false,
   listId: null,
-  shuffled: true,
   length: "words",
   words: 25,
   minutes: 5,
@@ -107,7 +112,7 @@ export function settingsOf(raw: unknown): EchoSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof EchoSettings, unknown>>;
   const d = DEFAULT_SETTINGS;
   return {
-    practice: oneOf(r.practice, ["calls", "words", "list"] as const, d.practice),
+    practice: oneOf(r.practice, PRACTICE_KEYS, d.practice),
     calls: oneOf(r.calls, ["any", "us", "dx"] as const, d.calls),
     portable: typeof r.portable === "boolean" ? r.portable : d.portable,
     wordList: oneOf(r.wordList, ["ham", "common", "both"] as const, d.wordList),
@@ -115,8 +120,9 @@ export function settingsOf(raw: unknown): EchoSettings {
     // "any", from before the slider: the whole range.
     callLength: r.callLength === "any" ? `${CALL_CHARS.min}-${CALL_CHARS.max}` : (rangeIn(r.callLength, CALL_CHARS) ?? d.callLength),
     adapterFollows: typeof r.adapterFollows === "boolean" ? r.adapterFollows : d.adapterFollows,
+    step: typeof r.step === "number" && Number.isInteger(r.step) && r.step >= 1 && r.step <= STEPS.length ? r.step : d.step,
+    stepOnly: typeof r.stepOnly === "boolean" ? r.stepOnly : d.stepOnly,
     listId: typeof r.listId === "string" ? r.listId : null,
-    shuffled: typeof r.shuffled === "boolean" ? r.shuffled : d.shuffled,
     length: oneOf(r.length, ["words", "time", "endless"] as const, d.length),
     words: oneOf(r.words, WORD_COUNTS, d.words),
     minutes: oneOf(r.minutes, MINUTES, d.minutes),
@@ -254,6 +260,10 @@ export interface OpenRun {
   key: Practice;
   /** The words of a run of the missed words, or null. */
   words: string[] | null;
+  /** The step a Progression run started at. */
+  step?: number;
+  /** The Progression run stays on its step. */
+  stepOnly?: boolean;
   /** How long the run had gone, ms, for a run of a set time. */
   elapsedMs: number;
   start: Speed;
@@ -293,7 +303,9 @@ function isOpenRun(v: unknown): v is OpenRun {
   const o = v as Partial<OpenRun> | null;
   return (
     !!o &&
-    (o.key === "calls" || o.key === "words" || o.key === "list") &&
+    PRACTICE_KEYS.includes(o.key as Practice) &&
+    (o.step === undefined || typeof o.step === "number") &&
+    (o.stepOnly === undefined || typeof o.stepOnly === "boolean") &&
     (o.words === null || (Array.isArray(o.words) && o.words.every((w) => typeof w === "string"))) &&
     typeof o.elapsedMs === "number" &&
     isSpeed(o.start) &&
@@ -324,6 +336,17 @@ export interface EchoList {
   at: number;
   /** Opened from a file, not typed in. */
   file: boolean;
+  /** The words come in a random order, not as listed. */
+  shuffled: boolean;
+}
+
+/** The lists as stored, checked. A list from before each list had its own
+ *  order takes `shuffled`, the order the page used for every list then. */
+export function listsOf(raw: unknown, shuffled: boolean): EchoList[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((v) => (v && typeof v === "object" && typeof (v as Partial<EchoList>).shuffled !== "boolean" ? { ...v, shuffled } : v) as unknown)
+    .filter(isList);
 }
 
 export function isList(v: unknown): v is EchoList {
@@ -335,6 +358,7 @@ export function isList(v: unknown): v is EchoList {
     Array.isArray(l.words) &&
     l.words.every((w) => typeof w === "string") &&
     typeof l.at === "number" &&
-    typeof l.file === "boolean"
+    typeof l.file === "boolean" &&
+    typeof l.shuffled === "boolean"
   );
 }

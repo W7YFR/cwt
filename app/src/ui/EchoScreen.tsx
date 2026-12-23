@@ -20,13 +20,15 @@ import {
   afterRight,
   afterWrong,
   check,
-  isList,
   savedRunOf,
   CALL_CHARS,
+  DEFAULT_SETTINGS,
   WORD_LETTERS,
   lettersOf,
+  listsOf,
   MINUTES,
   pointsFor,
+  PRACTICE_KEYS,
   settingsOf,
   totalsOf,
   WORD_COUNTS,
@@ -38,7 +40,7 @@ import {
   type Round,
   type Totals,
 } from "@/echo/echo";
-import { drawFrom, listWords, randomEchoCall, wordsIn, type Draw } from "@/echo/words";
+import { drawFrom, listWords, progressionFrom, randomEchoCall, STEPS, wordsIn, type Draw } from "@/echo/words";
 import { appWpm, sendAdapterSpeed } from "@/capture/adapter";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { loadPrefs, loadSpeed, recallEcho, recallEchoRun, rememberEcho, rememberEchoRun, savePrefs, saveSpeed } from "@/io/storage";
@@ -116,6 +118,11 @@ type Phase = "idle" | "sending" | "listening" | "answer" | "shown";
 const PRACTICES = [
   { value: "calls", label: "Call signs", note: "Each word is a call sign." },
   { value: "words", label: "Words", note: "Each word is a word from a list." },
+  {
+    value: "progression",
+    label: "Progression",
+    note: "Each word changes one letter from the word before it. New letters come in step by step.",
+  },
   { value: "list", label: "My list", note: "Each word comes from a list of your own." },
 ];
 const CALL_KINDS = [
@@ -127,10 +134,6 @@ const WORD_LISTS = [
   { value: "ham", label: "Ham words", note: "Words heard on the air, such as RIG, ANT and WX." },
   { value: "common", label: "Common words", note: "Everyday English, such as HOUSE and GREEN." },
   { value: "both", label: "Both", note: "Ham words and common words, mixed." },
-];
-const ORDERS = [
-  { value: "shuffled", label: "Shuffled", note: "The words in a random order. No word comes again until every word has gone." },
-  { value: "listed", label: "As listed", note: "The words in the list's order, then from the top again." },
 ];
 const LENGTHS = [
   { value: "words", label: "Words", note: "The run ends after a set number of words." },
@@ -186,7 +189,17 @@ const ADAPTER_FOLLOWS_HELP =
   "The keyer takes the character speed only.";
 const NO_ADAPTER = "Connect a Vail adapter in Settings, under Input.";
 const LETTERS_HELP = "How many letters each word has.";
-const LIST_HELP = "The list My list sends. Open a .txt file with a space or a new line between words, or type the words in.";
+const STEP_HELP =
+  "Step 1 uses only E, T, A and N. Each step after it adds new letters, and its words get longer. " +
+  "A run starts at this step and goes on into the next steps.";
+const STEP_ONLY_HELP = "The run sends only this step's words, again from the top when they run out. It never moves on to the next step.";
+/** Progression's steps, as the Step menu shows them. */
+const STEP_OPTIONS = STEPS.map((s, i) => {
+  const letters = [...s.adds];
+  const named = letters.length === 1 ? letters[0]! : `${letters.slice(0, -1).join(", ")} and ${letters[letters.length - 1]!}`;
+  return { value: String(i + 1), label: i === 0 ? `1 · ${named}` : `${i + 1} · adds ${named}` };
+});
+const LIST_HELP = "The list My list sends. Add a list or change one in Settings, under My lists.";
 const RUN_HELP = "When the run ends.";
 const VIEW_HELP = "How the page shows a run.";
 
@@ -251,12 +264,14 @@ function recalled(): Kept {
   const bests: Bests = {};
   const b = raw?.bests;
   if (b && typeof b === "object") {
-    for (const key of ["calls", "words", "list"] as const) {
+    for (const key of PRACTICE_KEYS) {
       const v = (b as Record<string, unknown>)[key] as { streak?: unknown; score?: unknown } | undefined;
       if (v && typeof v.streak === "number" && typeof v.score === "number") bests[key] = { streak: v.streak, score: v.score };
     }
   }
-  const lists = Array.isArray(raw?.lists) ? raw.lists.filter(isList) : [];
+  // Before each list had its own order, one Order choice served every list.
+  const oldOrder = (loadPrefs().echo as { shuffled?: unknown } | undefined)?.shuffled;
+  const lists = listsOf(raw?.lists, oldOrder !== false);
   return { bests, lists };
 }
 
@@ -268,6 +283,9 @@ interface Run {
   /** The words it holds, for a run of the missed words. */
   only: number | null;
   words: string[] | null;
+  /** The step a Progression run started at. */
+  step: number;
+  stepOnly: boolean;
   started: number;
   start: Speed;
   speed: Speed;
@@ -685,6 +703,8 @@ export function EchoScreen({
     const resume = spec.resume;
     /** Words already drawn, when the run goes on after a pause or reload. */
     const from = resume ? roundsRef.current.length : 0;
+    const step = resume?.step ?? settings.step;
+    const stepOnly = resume ? (resume.stepOnly ?? false) : settings.stepOnly;
     const draw: Draw = spec.words
       ? drawFrom(spec.words, false, rand, from)
       : spec.key === "calls"
@@ -694,7 +714,9 @@ export function EchoScreen({
           }
         : spec.key === "words"
           ? drawFrom(wordsIn(settings.wordList, lettersOf(settings.letters)), true, rand)
-          : drawFrom(list?.words ?? [], settings.shuffled, rand, from);
+          : spec.key === "progression"
+            ? drawFrom(progressionFrom(step, stepOnly), false, rand, from)
+            : drawFrom(list?.words ?? [], list?.shuffled ?? true, rand, from);
     const keys = keyStyle.keys;
     const sendKey: KeyKind = keys
       ? keys[Math.floor(rand() * keys.length)]!
@@ -709,6 +731,8 @@ export function EchoScreen({
           draw,
           only: resume.words ? resume.words.length : null,
           words: resume.words,
+          step,
+          stepOnly,
           started: Date.now() - resume.elapsedMs,
           start: resume.start,
           speed: resume.speed,
@@ -722,6 +746,8 @@ export function EchoScreen({
           draw,
           only: spec.words ? spec.words.length : null,
           words: spec.words,
+          step,
+          stepOnly,
           started: Date.now(),
           start: speed,
           speed,
@@ -743,10 +769,12 @@ export function EchoScreen({
     else nextWord();
   };
 
+  /** The run ends, under way or paused, and its results show. */
   const finish = () => {
-    const r = run.current;
+    const r = run.current ?? paused;
     quiet();
     run.current = null;
+    setPaused(null);
     setPhase("idle");
     if (r) {
       const done = roundsRef.current.filter((x) => x.outcome);
@@ -778,6 +806,8 @@ export function EchoScreen({
   const openOf = (r: Run): OpenRun => ({
     key: r.key,
     words: r.words,
+    step: r.step,
+    stepOnly: r.stepOnly,
     elapsedMs: Date.now() - r.started,
     start: r.start,
     speed: r.speed,
@@ -849,6 +879,22 @@ export function EchoScreen({
 
   const list = kept.lists.find((l) => l.id === settings.listId) ?? null;
   const noList = settings.practice === "list" && (!list || list.words.length === 0);
+
+  /* My list with no words is undone once the Practice popover and Settings
+     both close: the practice goes back to what it was. */
+  const practiceBefore = useRef<Practice>(settings.practice === "list" ? DEFAULT_SETTINGS.practice : settings.practice);
+  if (settings.practice !== "list") practiceBefore.current = settings.practice;
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const editing = practiceOpen || settingsHost.open;
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    const ended = wasEditing.current && !editing;
+    wasEditing.current = editing;
+    if (!ended) return;
+    if (noList) set({ practice: practiceBefore.current, listId: kept.lists.find((l) => l.words.length > 0)?.id ?? null });
+    // On the popover and Settings closing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
   const start = (words: string[] | null = null, resume?: OpenRun) => {
     if (noList && !words && !resume) return;
     player.wake();
@@ -866,16 +912,22 @@ export function EchoScreen({
     }
   };
   stopRef.current = () => {
-    if (run.current) finish();
+    if (run.current || paused) finish();
     else if (rec.recorder) void rec.discard();
   };
 
   /* ---- your lists ---------------------------------------------------------- */
-  const [viewing, setViewing] = useState<EchoList | null>(null);
-  const addList = (name: string, words: string[], file: boolean) => {
-    const l: EchoList = { id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, name, words, at: Date.now(), file };
+  /** The list in the dialog, or null for a new one. */
+  const [viewing, setViewing] = useState<{ list: EchoList | null; editing: boolean } | null>(null);
+  const saveList = (id: string, name: string, words: string[], shuffled: boolean) => {
+    setKept((k) => ({ ...k, lists: k.lists.map((l) => (l.id === id ? { ...l, name, words, shuffled } : l)) }));
+  };
+  const addList = (name: string, words: string[], file: boolean, shuffled = true) => {
+    const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const l: EchoList = { id, name, words, at: Date.now(), file, shuffled };
     setKept((k) => ({ ...k, lists: [...k.lists, l] }));
-    set({ listId: l.id, practice: "list" });
+    // The first list, or one in place of a list gone, is the one My list sends.
+    if (!list) set({ listId: l.id });
   };
   const openFile = () => {
     const input = document.createElement("input");
@@ -895,16 +947,10 @@ export function EchoScreen({
     });
     input.click();
   };
-  const typeList = (text: string) => {
-    if (list && !list.file) {
-      setKept((k) => ({ ...k, lists: k.lists.map((l) => (l.id === list.id ? { ...l, words: listWords(text) } : l)) }));
-    }
-  };
-  const [draft, setDraft] = useState<string | null>(null);
   const removeList = (id: string) => {
     setKept((k) => ({ ...k, lists: k.lists.filter((l) => l.id !== id) }));
     if (settings.listId === id) set({ listId: null });
-    if (viewing?.id === id) setViewing(null);
+    if (viewing?.list?.id === id) setViewing(null);
   };
 
   /* ---- what shows ---------------------------------------------------------- */
@@ -913,7 +959,15 @@ export function EchoScreen({
   const lengthLabel =
     settings.length === "words" ? `×${settings.words}` : settings.length === "time" ? `${settings.minutes} min` : "∞";
   const practiceLabel =
-    settings.practice === "calls" ? "Calls" : settings.practice === "words" ? "Words" : list ? listName(list.name) : "My list";
+    settings.practice === "calls"
+      ? "Calls"
+      : settings.practice === "words"
+        ? "Words"
+        : settings.practice === "progression"
+          ? `Step ${settings.step}`
+          : list
+            ? listName(list.name)
+            : "My list";
   /* Your sending on this turn. Until the decoder starts the turn, it still
      holds the last one, which must not show. */
   const fresh = phase === "listening" && copy.turn > answered.current;
@@ -941,7 +995,7 @@ export function EchoScreen({
       ? paused
         ? "Press Continue to go on with this run, or New Run to start over."
         : noList
-        ? "Open a list or type one in under Practice."
+        ? "Add a list in Settings, under My lists."
         : summary
           ? "Press Start for a new run."
           : `Press Start to hear the first ${settings.practice === "calls" ? "call sign" : "word"}.`
@@ -986,7 +1040,9 @@ export function EchoScreen({
       onChange={(v) => set({ listId: v || null })}
     />
   );
-  const practiceSection = (
+  /** What you practice. In the Practice popover, a link to your lists in
+   *  Settings too. */
+  const practiceSection = (inPopover: boolean) => (
     <Section name="practice" title="What you practice">
       <div className="panelgroups">
         <ChoiceGroup
@@ -1053,41 +1109,34 @@ export function EchoScreen({
             />
           </>
         )}
+        {settings.practice === "progression" && (
+          <>
+            <SelectGroup
+              id="echo-step"
+              label="Step"
+              help={STEP_HELP}
+              value={String(settings.step)}
+              options={STEP_OPTIONS}
+              onChange={(v) => set({ step: Number(v) })}
+            />
+            <Check
+              id="echo-step-only"
+              label="Stay on this step"
+              help={STEP_ONLY_HELP}
+              checked={settings.stepOnly}
+              onChange={(stepOnly) => set({ stepOnly })}
+            />
+          </>
+        )}
         {settings.practice === "list" && (
           <>
-            <div className="echolistrow">
-              {listChoice}
-              <TipButton tip="Open a .txt file of words or call signs" label="Open a file" className="iconbtn" testId="echo-open" onClick={openFile}>
-                <IconUpload />
-              </TipButton>
-              <button type="button" data-testid="echo-new-list" onClick={() => addList("New list", [], false)}>
-                New list
+            {listChoice}
+            {/* Set right, as the popover's More in Settings. */}
+            {inPopover && (
+              <button type="button" className="link quickmore" data-testid="echo-manage-lists" onClick={() => settingsHost.show("page", "echo-lists")}>
+                Manage my lists ›
               </button>
-            </div>
-            {list && !list.file && (
-              <div className="group">
-                <textarea
-                  className="drilltext echolisttext"
-                  data-testid="echo-list-text"
-                  rows={4}
-                  aria-label="The words in this list"
-                  placeholder="Type or paste words or call signs, with a space or a new line between them."
-                  value={draft ?? list.words.join(" ")}
-                  onChange={(e) => {
-                    setDraft(e.target.value);
-                    typeList(e.target.value);
-                  }}
-                  onBlur={() => setDraft(null)}
-                />
-              </div>
             )}
-            <ChoiceGroup
-              id="echo-order"
-              label="Order"
-              value={settings.shuffled ? "shuffled" : "listed"}
-              options={ORDERS}
-              onChange={(v) => set({ shuffled: v === "shuffled" })}
-            />
           </>
         )}
         <ChoiceGroup
@@ -1225,12 +1274,13 @@ export function EchoScreen({
           <KeyStyleGroup ks={keyStyle} />
         </div>
       </Section>
-      <section className="panelsec echolists">
+      <section className="panelsec echolists" data-settings-at="echo-lists">
         <h3>My lists</h3>
-        <p className="lede">
-          Lists you opened or typed in for <b>My list</b>. Choose one under <b>Practice</b>.
-        </p>
-        <div className="actionrow">
+        <p className="lede">Create custom word lists to practice against. Separate each word with a space.</p>
+        <div className="drillrowactions">
+          <button type="button" data-testid="echo-new-list" onClick={() => setViewing({ list: null, editing: true })}>
+            New list
+          </button>
           <TipButton tip="Open a .txt file of words or call signs" label="Open a file" className="iconbtn" testId="echo-open-settings" onClick={openFile}>
             <IconUpload />
           </TipButton>
@@ -1245,19 +1295,22 @@ export function EchoScreen({
                   <code className="drillrowtext">{l.name}</code>
                   <span className="hint">
                     {l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.file ? "opened" : "typed in"}{" "}
-                    {new Date(l.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    {new Date(l.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {l.shuffled ? "shuffled" : "in order"}
                   </span>
                 </div>
                 <div className="drillrowactions">
-                  <button data-testid="echo-list-view" onClick={() => setViewing(l)}>
-                    View
-                  </button>
                   <button
                     data-testid="echo-list-use"
                     disabled={settings.practice === "list" && settings.listId === l.id}
                     onClick={() => set({ practice: "list", listId: l.id })}
                   >
                     Use
+                  </button>
+                  <button data-testid="echo-list-view" onClick={() => setViewing({ list: l, editing: false })}>
+                    View
+                  </button>
+                  <button data-testid="echo-list-edit-row" onClick={() => setViewing({ list: l, editing: true })}>
+                    Edit
                   </button>
                   <button data-testid="echo-list-remove" onClick={() => removeList(l.id)}>
                     Remove
@@ -1502,15 +1555,22 @@ export function EchoScreen({
               <button data-testid="echo-skip" disabled={!running || phase === "shown" || !current || !!current.outcome} onClick={skip}>
                 Skip
               </button>
-              <button data-testid="echo-stop" disabled={!recorder} onClick={() => stopRef.current()}>
+              <button data-testid="echo-stop" disabled={!recorder && !paused} onClick={() => stopRef.current()}>
                 Stop
               </button>
             </>
           }
           chips={
             <>
-              <QuickChip id="practice" label="Practice" value={`${practiceLabel} ${lengthLabel}`} tab="page" locked={running}>
-                {practiceSection}
+              <QuickChip
+                id="practice"
+                label="Practice"
+                value={`${practiceLabel} ${lengthLabel}`}
+                tab="page"
+                locked={running}
+                onOpen={setPracticeOpen}
+              >
+                {practiceSection(true)}
               </QuickChip>
               <QuickChip id="view" label="View" value={settings.view === "stage" ? "Stage" : "Log"} tab="page">
                 <Section name="view" title="The page">
@@ -1538,7 +1598,7 @@ export function EchoScreen({
 
       <PageSettings
         tabs={[
-          { id: "page", label: "Echo", scope: "Only on the Echo page.", content: <>{practiceSection}{pageSection}</> },
+          { id: "page", label: "Echo", scope: "Only on the Echo page.", content: <>{practiceSection(false)}{pageSection}</> },
           {
             id: "sound",
             label: "Sound",
@@ -1606,7 +1666,20 @@ export function EchoScreen({
         )}
       </main>
 
-      {viewing && <ListDialog list={viewing} onClose={() => setViewing(null)} onRemove={() => removeList(viewing.id)} />}
+      {viewing && (
+        <ListDialog
+          key={viewing.list?.id ?? "new"}
+          list={viewing.list}
+          editing={viewing.editing}
+          onClose={() => setViewing(null)}
+          onRemove={() => viewing.list && removeList(viewing.list.id)}
+          onSave={(name, words, shuffled) => {
+            if (viewing.list) saveList(viewing.list.id, name, words, shuffled);
+            else addList(name, words, false, shuffled);
+            setViewing(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -1624,7 +1697,7 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
     ...(t.byTry.skipped ? [["Skipped", t.byTry.skipped, "b3"] as [string, number, string]] : []),
   ];
   const most = Math.max(1, ...rows.map((r) => r[1]));
-  const kind = summary.key === "calls" ? "Call signs" : summary.key === "words" ? "Words" : "My list";
+  const kind = PRACTICES.find((p) => p.value === summary.key)?.label ?? "My list";
   // Focus here as the run ends: Stop or Skip, which had it, goes disabled,
   // and a screen reader reads the results from here on.
   const title = useRef<HTMLHeadingElement>(null);
@@ -1685,9 +1758,42 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
 }
 
 /** The words of one of your lists. Over Settings, where View opens it. */
-function ListDialog({ list, onClose, onRemove }: { list: EchoList; onClose(): void; onRemove(): void }): React.ReactElement {
+/** The name a new list takes when you give it none. */
+const NEW_LIST_NAME = "New list";
+
+/** One of your lists: its words, to read, or to change with Edit. */
+function ListDialog({
+  list,
+  editing: startEditing,
+  onClose,
+  onRemove,
+  onSave,
+}: {
+  /** Null for a new list. */
+  list: EchoList | null;
+  /** Open with the list ready to change. */
+  editing: boolean;
+  onClose(): void;
+  onRemove(): void;
+  onSave(name: string, words: string[], shuffled: boolean): void;
+}): React.ReactElement {
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => box.current?.focus(), []);
+  const [editing, setEditing] = useState(startEditing || !list);
+  const [name, setName] = useState(list ? listName(list.name) : "");
+  const [text, setText] = useState(list ? list.words.join(" ") : "");
+  const [shuffled, setShuffled] = useState(list ? list.shuffled : true);
+  const words = listWords(text);
+  const edit = () => {
+    if (!list) return;
+    setName(listName(list.name));
+    setText(list.words.join(" "));
+    setShuffled(list.shuffled);
+    setEditing(true);
+  };
+  const save = () => {
+    onSave(name.trim() || (list ? listName(list.name) : NEW_LIST_NAME), words, shuffled);
+  };
   return (
     <Modal onClose={onClose} labelledBy="echo-list-title">
       <div
@@ -1702,21 +1808,80 @@ function ListDialog({ list, onClose, onRemove }: { list: EchoList; onClose(): vo
           tabIndex={-1}
           ref={box}
         >
-          <h2 id="echo-list-title">{list.name}</h2>
-          <p className="hint">
-            {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
-            {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-          </p>
-          <p className="echolistwords" data-testid="echo-list-words">
-            {list.words.length ? list.words.join(" ") : "This list has no words yet."}
-          </p>
+          <h2 id="echo-list-title">{!list ? "New list" : editing ? `Edit ${listName(list.name)}` : list.name}</h2>
+          {editing ? (
+            <>
+              <label className="panelfield">
+                <span className="fieldname">Name</span>
+                <input
+                  type="text"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={name}
+                  placeholder={list ? undefined : NEW_LIST_NAME}
+                  onChange={(e) => setName(e.target.value)}
+                  data-testid="echo-list-name"
+                />
+              </label>
+              <textarea
+                className="drilltext echolisttext"
+                data-testid="echo-list-edit"
+                rows={6}
+                aria-label="The words in this list"
+                placeholder="Type or paste words or call signs, with a space or a new line between them."
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <p className="hint">
+                {words.length} {words.length === 1 ? "word" : "words"}
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  id="echo-list-shuffled"
+                  data-testid="echo-list-shuffled"
+                  checked={shuffled}
+                  onChange={(e) => setShuffled(e.target.checked)}
+                />
+                <span>Shuffle the word order</span>
+              </label>
+            </>
+          ) : (
+            list && (
+              <>
+                <p className="hint">
+                  {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
+                  {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {list.shuffled ? "shuffled" : "in order"}
+                </p>
+                <p className="echolistwords" data-testid="echo-list-words">
+                  {list.words.length ? list.words.join(" ") : "This list has no words yet."}
+                </p>
+              </>
+            )
+          )}
           <div className="confirm">
-            <button type="button" onClick={onRemove}>
-              Remove
-            </button>
-            <button type="button" className="primary" onClick={onClose}>
-              Close
-            </button>
+            {editing ? (
+              <>
+                <button type="button" onClick={() => (startEditing || !list ? onClose() : setEditing(false))}>
+                  Cancel
+                </button>
+                <button type="button" className="primary" data-testid="echo-list-save" disabled={words.length === 0} onClick={save}>
+                  Save
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={onRemove}>
+                  Remove
+                </button>
+                <button type="button" data-testid="echo-list-edit-button" onClick={edit}>
+                  Edit
+                </button>
+                <button type="button" className="primary" onClick={onClose}>
+                  Close
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

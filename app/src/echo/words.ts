@@ -132,3 +132,138 @@ export function drawFrom(words: readonly string[], shuffled: boolean, rand: Rand
     },
   };
 }
+
+/** One step of Progression: the letters it adds, and its ladders. In a
+ *  ladder, each word changes one letter of the word before it, or adds one.
+ *  A ladder never takes a letter away, so its words only grow. A step uses
+ *  only its own letters and the letters of the steps before it. */
+export interface Step {
+  readonly adds: string;
+  readonly ladders: readonly string[];
+}
+
+/** Progression's steps, in order. The first steps use the letters heard
+ *  most. The words grow longer from step to step. */
+export const STEPS: readonly Step[] = [
+  {
+    adds: "ETAN",
+    ladders: [
+      "AT EAT NEAT",
+      "AN ANT",
+      "TAN TEN",
+    ],
+  },
+  {
+    adds: "OS",
+    ladders: [
+      "TO TOO TOE TONE STONE STONES",
+      "SO NO NOT NOTE NOTES",
+      "ON ONE ONES",
+      "SON SOON",
+      "SEA SEE SET SETS SEAS SEAT SENT TENT TEST NEST NESTS TESTS",
+      "SAT OAT OATS EATS",
+    ],
+  },
+  {
+    adds: "IR",
+    ladders: [
+      "IN IT SIT SIN TIN TIE TIRE TORE SORE SNORE STORE STARE STARS START",
+      "AIR SIR STIR STAR SEAR NEAR TEAR TEARS",
+      "RAT RAN RAIN RAINS TRAINS",
+      "ROT RIOT RIOTS",
+      "OR ORE ARE",
+      "RISE RISEN",
+    ],
+  },
+  {
+    adds: "HD",
+    ladders: [
+      "HE HER HERD HERO HERE HARE HATE HATS HEATS HEADS READS ROADS",
+      "HAT HAD HID DID AID ADD AND SAND HAND HARD HEARD HEART",
+      "HIT HOT DOT DOE HOE SHOE SHOT SHORT SHORE SHARE SHADE SHADES",
+      "HEN DEN DENT",
+    ],
+  },
+  {
+    adds: "LU",
+    ladders: [
+      "LOT LIT LIE LID LIDS LIES LINES LANES LANDS LENDS",
+      "LAD LOAD LEAD LEND LAND LANE LONE LOSE LOST LAST LEST LEAST",
+      "OUT NUT RUT RUN SUN SUE DUE DUET DUST RUST",
+      "ROLE SOLE SOLD TOLD HOLD HOLE",
+      "ALL TALL TALE TILE TILL HILL HILLS",
+    ],
+  },
+  {
+    adds: "CM",
+    ladders: [
+      "ME MET MEN MAN MAT MATH MASH CASH CAST CART CHART",
+      "CAT COT COST MOST MUST MUSH MUSE MUTE MATE MANE CANE CAME",
+      "CAN CAR CARD CORD CORN CORE MORE MOLE MILE MINE MIND MILD",
+      "ICE NICE MICE RICE DICE DIME DOME HOME SOME COME CODE CONE",
+    ],
+  },
+  {
+    adds: "WG",
+    ladders: [
+      "TON TOWN DOWN GOWN",
+      "WE WET GET GOT GOD GOLD GOOD WOOD WORD WORLD",
+      "WIT WITH WISH WISE WIDE WINE WING RING SING SINGS SONGS",
+      "WAR WARM WARN WORN",
+      "WIN WON WOW LOW TOW HOW SOW SEW SAW SAG STAG SNAG",
+    ],
+  },
+  {
+    adds: "FY",
+    ladders: [
+      "FAT FIT FIST FAST FACT FACE FATE FARE FARM FORM FORT",
+      "FAR FAIR FAIL FALL FELL FULL FUEL FEEL FEED FEET FELT",
+      "TOY TRY DRY FRY FLY SLY SAY LAY DAY WAY WAYS",
+      "SOFT LOFT LEFT LIFT GIFT GIFTS",
+    ],
+  },
+  {
+    adds: "PB",
+    ladders: [
+      "BIG BIT BID BIND BEND BOND BOLD BOLT BOAT BOAST BEAST BEASTS",
+      "BAG BAT BRAT BEAT BENT BEST PEST POST PORT PORTS POSTS PESTS",
+      "BOY BUY BUT BET BED BRED BREW BROW BLOW BLEW BLED BLEND",
+      "PAN PANT PLANT",
+      "TIP TRIP TRAP STRAP",
+    ],
+  },
+  {
+    adds: "KV",
+    ladders: [
+      "KIT KID KIN PIN PINK PICK KICK SICK STICK STACK SNACK SHACK",
+      "ASK TASK TALK TACK SACK RACK ROCK LOCK LOOK TOOK HOOK BOOK",
+      "INK SINK LINK LINE LIKE LAKE MAKE BAKE RAKE WAKE CAKE CAVE",
+      "VAN VANS VANE VINE DINE DIVE LIVE FIVE GIVE GAVE RAVE SAVE",
+    ],
+  },
+  {
+    adds: "JXQZ",
+    ladders: [
+      "JAM JAR JAW JAB JOB JOG JOY JOT JET JETS JOTS JOBS",
+      "SIX MIX FIX FOX BOX BOW BOG LOG DOG DIG JIG JIGS",
+      "TAX TAXI",
+      "QUIZ QUIT QUITE QUOTE QUOTES",
+      "GATE GAZE MAZE HAZE DAZE",
+      "ZAP ZIP ZIPS",
+    ],
+  },
+];
+
+/** The words of a step, in order. */
+export function stepWords(step: Step): string[] {
+  return step.ladders.flatMap((l) => l.split(" "));
+}
+
+/** The words of Progression from step `from` (from 1) to the last step, in
+ *  order. A run that gets past the last step starts again at step 1. With
+ *  `only`, the words of step `from` alone. */
+export function progressionFrom(from: number, only = false): string[] {
+  const at = Math.min(Math.max(1, Math.round(from)), STEPS.length) - 1;
+  if (only) return stepWords(STEPS[at]!);
+  return [...STEPS.slice(at), ...STEPS.slice(0, at)].flatMap(stepWords);
+}

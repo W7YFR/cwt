@@ -10,7 +10,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { installMockVail } from "@/capture/mockVail";
 import { connectAdapter, disconnectAdapter } from "@/capture/adapter";
-import { rememberEcho, saveSpeed, savePrefs } from "@/io/storage";
+import { loadPrefs, recallEcho, rememberEcho, saveSpeed, savePrefs } from "@/io/storage";
 import { EchoScreen } from "@/ui/EchoScreen";
 import { withSettings } from "../settings-host";
 import "@/ui/base.css";
@@ -198,6 +198,22 @@ describe("a run cut short", () => {
     await until("the word to show", () => rows().some((r) => r.dataset.outcome === "right"));
     expect(rows().at(-1)?.dataset.outcome, "the first word is the one sent back").toBe("right");
   }, RUN_MS);
+
+  it("ends a paused run on Stop, with its results", async () => {
+    setUp(2);
+    mount();
+    await start();
+    await sendBack(WORD);
+    await until("the next word", () => phase() === "sending");
+    await click($('[data-testid="echo-pause"]'));
+    await until("the Continue button", () => !!$('[data-testid="echo-continue"]'));
+    const stop = $<HTMLButtonElement>('[data-testid="echo-stop"]')!;
+    expect(stop.disabled, "Stop works while paused").toBe(false);
+    await click(stop);
+    await until("the results", () => !!$('[data-testid="echo-done"]'));
+    expect($('[data-testid="echo-continue"]'), "nothing left to continue").toBeNull();
+    expect(rows().map((r) => r.dataset.outcome), "the paused word is dropped").toEqual(["right"]);
+  }, RUN_MS);
 });
 
 describe("the keys and a screen reader", () => {
@@ -245,4 +261,114 @@ describe("the end of a run", () => {
     await until("a new run", () => phase() === "sending");
     expect($('[data-testid="echo-done"]'), "the results go when the next run starts").toBeNull();
   }, RUN_MS);
+});
+
+/* ---- your lists -------------------------------------------------------- */
+
+interface StoredList {
+  id: string;
+  name: string;
+  words: string[];
+  shuffled: boolean;
+}
+const storedLists = () => ((recallEcho() as { lists?: StoredList[] } | null)?.lists ?? []);
+const echoPrefs = () => (loadPrefs().echo ?? {}) as { practice?: string; listId?: string | null };
+const dialog = () => $('[data-testid="echo-list-dialog"]');
+
+/** Set a field as typing does, so React sees it. */
+async function type(el: HTMLElement | null, text: string): Promise<void> {
+  expect(el, "a field to type in").not.toBeNull();
+  await act(async () => {
+    await userEvent.fill(el!, text);
+  });
+}
+
+/** The Practice popover, with My list picked. */
+async function pickMyList(): Promise<void> {
+  await click($('[data-testid="chip-practice"]'));
+  await click($$<HTMLButtonElement>('[data-testid="pop-practice"] button').find((b) => b.textContent === "My list") ?? null);
+}
+
+/** Settings, at My lists, from the popover's link. */
+async function manageLists(): Promise<void> {
+  await pickMyList();
+  await click($('[data-testid="echo-manage-lists"]'));
+  await until("My lists", () => !!$('[data-settings-at="echo-lists"]'));
+}
+
+describe("your lists", () => {
+  beforeEach(() => savePrefs({ echo: { practice: "words" } }));
+
+  it("opens Settings at My lists from the popover", async () => {
+    mount();
+    await manageLists();
+    expect($('[data-testid="pop-practice"]'), "the popover closes").toBeNull();
+    await until("My lists in view", () => {
+      const r = $('[data-settings-at="echo-lists"]')!.getBoundingClientRect();
+      return r.top < window.innerHeight && r.bottom > 0;
+    });
+  });
+
+  it("makes a list in one dialog, with its name, words and order, and closes on Save", async () => {
+    mount();
+    await manageLists();
+    await click($('[data-testid="echo-new-list"]'));
+    const save = () => $<HTMLButtonElement>('[data-testid="echo-list-save"]')!;
+    expect(save().disabled, "no Save with no words").toBe(true);
+    expect($<HTMLInputElement>('[data-testid="echo-list-shuffled"]')!.checked, "shuffled by default").toBe(true);
+    await type($('[data-testid="echo-list-name"]'), "Club calls");
+    await type($('[data-testid="echo-list-edit"]'), "W1AW N5ZO, K3LR");
+    await click($('[data-testid="echo-list-shuffled"]'));
+    await click(save());
+    expect(dialog(), "Save closes the dialog").toBeNull();
+    const [l] = storedLists();
+    expect(l).toMatchObject({ name: "Club calls", words: ["W1AW", "N5ZO", "K3LR"], shuffled: false });
+    expect(echoPrefs().listId, "the first list is the one My list sends").toBe(l!.id);
+  });
+
+  it("drops a new list on Cancel", async () => {
+    mount();
+    await manageLists();
+    await click($('[data-testid="echo-new-list"]'));
+    await type($('[data-testid="echo-list-edit"]'), "W1AW");
+    await click($$<HTMLButtonElement>('[data-testid="echo-list-dialog"] button').find((b) => b.textContent === "Cancel") ?? null);
+    expect(dialog()).toBeNull();
+    expect(storedLists()).toEqual([]);
+  });
+
+  it("edits a list, one opened from a file too, and closes on Save", async () => {
+    rememberEcho({ bests: {}, lists: [{ id: "f", name: "contest.txt", words: ["CQ", "TEST"], at: 0, file: true }] });
+    mount();
+    await manageLists();
+    await click($('[data-testid="echo-list-edit-row"]'));
+    expect($<HTMLTextAreaElement>('[data-testid="echo-list-edit"]')!.value).toBe("CQ TEST");
+    await type($('[data-testid="echo-list-edit"]'), "CQ TEST 5NN");
+    await click($('[data-testid="echo-list-save"]'));
+    expect(dialog(), "Save closes the dialog").toBeNull();
+    expect(storedLists()[0]).toMatchObject({ id: "f", name: "contest", words: ["CQ", "TEST", "5NN"], shuffled: true });
+  });
+
+  it("puts the practice back when My list is left with no list", async () => {
+    mount();
+    await pickMyList();
+    expect(echoPrefs().practice).toBe("list");
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await until("the popover to close", () => !$('[data-testid="pop-practice"]'));
+    await until("the practice to go back", () => echoPrefs().practice === "words");
+  });
+
+  it("keeps My list when the list has words", async () => {
+    rememberEcho({ bests: {}, lists: [{ id: "a", name: "Calls", words: ["W1AW"], at: 0, file: false, shuffled: true }] });
+    savePrefs({ echo: { practice: "words", listId: "a" } });
+    mount();
+    await pickMyList();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await until("the popover to close", () => !$('[data-testid="pop-practice"]'));
+    await wait(100);
+    expect(echoPrefs().practice).toBe("list");
+  });
 });

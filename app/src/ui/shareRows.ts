@@ -117,13 +117,14 @@ const ROWS: Partial<Record<keyof Prefs, Row>> = {
 
 /** Each of Echo's choices a link carries, as the Echo page names it. */
 const ECHO_ROWS: Readonly<Record<Exclude<keyof EchoSettings, "listId" | "adapterFollows">, Row>> = {
-  practice: { name: "Practice", value: choice({ calls: "Call signs", words: "Words", list: "My list" }) },
+  practice: { name: "Practice", value: choice({ calls: "Call signs", words: "Words", progression: "Progression", list: "My list" }) },
+  step: { name: "Step" },
+  stepOnly: { name: "Stay on this step" },
   calls: { name: "Call signs", value: choice({ any: "Any", us: "US", dx: "DX" }) },
   callLength: { name: "Characters", value: span },
   portable: { name: "Sometimes add /P or /M" },
   wordList: { name: "Word list", value: choice({ ham: "Ham words", common: "Common words", both: "Both" }) },
   letters: { name: "Letters", value: span },
-  shuffled: { name: "Order", value: (v) => (v ? "Shuffled" : "As listed") },
   length: { name: "Run length", value: choice({ words: "Words", time: "Time", endless: "Endless" }) },
   words: { name: "Words" },
   minutes: { name: "Minutes" },

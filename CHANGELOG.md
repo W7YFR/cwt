@@ -7,6 +7,24 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.56.0 — 2026-12-23
+
+### Added
+
+- Echo has a **Progression** practice, where each word changes one letter from the word before it, such as TON, TOWN, DOWN. **Step** picks where a run starts, and **Stay on this step** keeps the run there.
+- **Edit** on one of your lists, in Settings or in its View dialog, changes the list's name and words. Lists opened from a file can be edited too.
+- **Manage my lists** in the Practice popover opens Settings at **My lists**.
+
+### Changed
+
+- On Echo, the Practice popover only picks a list. **New list** and the upload button are under **My lists** in Settings, where **New list** opens a dialog for the list's name and words.
+- On Echo, each list has its own **Shuffle the word order** check, on by default, in place of the **Order** choice. A list keeps the order it had.
+- On Echo, picking **My list** with no list is undone when the Practice popover or Settings closes.
+
+### Fixed
+
+- On Echo, **Stop** was greyed out while a run was paused. It now ends the paused run and shows its results.
+
 ## v1.55.0 — 2026-12-23
 
 ### Added
