@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./ui/App";
 import { watchLook } from "./ui/look";
-import { openLink } from "./ui/Share";
+import { askColors, openColorsLink, openLink } from "./ui/Share";
 import "./ui/base.css";
 
 const root = document.getElementById("root");
@@ -13,6 +13,8 @@ watchLook();
 
 /* A share link's settings, read before any screen reads its settings. */
 const link = openLink();
+/* A colors link, to ask about once the app draws. */
+askColors(openColorsLink());
 
 createRoot(root).render(
   <StrictMode>

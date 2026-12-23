@@ -40,13 +40,35 @@ import {
   saveFriends,
   saveUser,
   type CalibrationSummary,
+  type ColorToken,
   type CustomDrill,
+  type Palette,
   type Friend,
   type UserInfo,
 } from "@/io/storage";
 import { useUpperField } from "./useUpperField";
-import { Check, ChoiceGroup, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
-import { setLook, type Contrast, type Theme } from "./look";
+import { COLOR_ROWS } from "./colorRows";
+import { colorsFrom } from "./colorMath";
+import { ActionGroup, Check, ChoiceGroup, HelpTip, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
+import {
+  LOOK_EVENT,
+  READABLE,
+  clearColors,
+  contrastRatio,
+  loadPalettes,
+  pageColors,
+  removePalette,
+  sameColors,
+  savePalette,
+  setColor,
+  setColors,
+  themeColors,
+  applyPalette,
+  setCustomColors,
+  setLook,
+  type Contrast,
+  type Theme,
+} from "./look";
 import { oneKeysOn, setOneKeys } from "./oneKeys";
 import { fmtSpeed } from "./format";
 import {
@@ -60,6 +82,8 @@ import { breakLines } from "@/morse";
 import { AppName } from "./Wordmark";
 import { Modal } from "./Modal";
 import { keepShared } from "@/io/shareBefore";
+import { COLORS_NAME_MAX, type SharedColors } from "@/io/share";
+import { ColorsShareDialog } from "./Share";
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -139,6 +163,13 @@ function LookSection(): React.ReactElement {
     const { theme, contrast } = loadPrefs();
     return { theme: theme ?? "system", contrast: contrast ?? "system" };
   });
+  const [custom, setCustom] = useState(() => loadPrefs().customColors === true);
+  // A link's colors, used or undone from the page, turn Custom colors on or off.
+  useEffect(() => {
+    const reread = () => setCustom(loadPrefs().customColors === true);
+    window.addEventListener(LOOK_EVENT, reread);
+    return () => window.removeEventListener(LOOK_EVENT, reread);
+  }, []);
   const change = (patch: Partial<typeof look>) => {
     const next = { ...look, ...patch };
     setLookState(next);
@@ -155,6 +186,7 @@ function LookSection(): React.ReactElement {
             id="theme"
             label="Theme"
             help={THEME_HELP}
+            barred={custom ? NEEDS_THEME_COLORS : null}
             value={look.theme}
             options={[
               { value: "system", label: "System" },
@@ -167,6 +199,7 @@ function LookSection(): React.ReactElement {
             id="contrast"
             label="Contrast"
             help={CONTRAST_HELP}
+            barred={custom ? NEEDS_THEME_COLORS : null}
             value={look.contrast}
             options={[
               { value: "system", label: "System" },
@@ -175,9 +208,305 @@ function LookSection(): React.ReactElement {
             ]}
             onChange={(v) => change({ contrast: v })}
           />
+          <Check
+            id="custom-colors"
+            label="Custom colors"
+            help={CUSTOM_HELP}
+            checked={custom}
+            onChange={(next) => {
+              setCustomColors(next);
+              setCustom(next);
+            }}
+          />
         </div>
       </Section>
+      {custom && <ColorSection />}
     </SettingsForm>
+  );
+}
+
+/** Why Theme and Contrast are barred: your colors are in place of the theme's. */
+const NEEDS_THEME_COLORS = "Needs *Custom colors* off.";
+
+const CUSTOM_HELP =
+  "Pick your own color for each part of the app. A part you leave alone keeps the color of the theme you had. " +
+  "Theme and Contrast can't be changed while this is on. Turn this off to see the theme's colors again. " +
+  "Your colors stay saved.";
+
+const RESET_COLORS_HELP = "Every color goes back to the theme's. Custom colors stays on.";
+
+/** A color picker for each part of the app, with its contrast and a reset to
+ *  the theme's color. Shown while Custom colors is on. */
+function ColorSection(): React.ReactElement {
+  const [picks, setPicks] = useState(() => loadPrefs().colors ?? {});
+  const [shown, setShown] = useState(pageColors);
+  const [theme, setTheme] = useState(themeColors);
+  const [saved, setSaved] = useState(loadPalettes);
+  const [sharing, setSharing] = useState<SharedColors | null>(null);
+  // A theme or contrast change gives the colors not picked new values. A
+  // saved set used, or a link's colors, change the picks.
+  useEffect(() => {
+    const reread = () => {
+      setShown(pageColors());
+      setTheme(themeColors());
+      setPicks(loadPrefs().colors ?? {});
+      setSaved(loadPalettes());
+    };
+    window.addEventListener(LOOK_EVENT, reread);
+    return () => window.removeEventListener(LOOK_EVENT, reread);
+  }, []);
+  const pick = (token: ColorToken, color: string | undefined) => {
+    setColor(token, color);
+    setPicks(loadPrefs().colors ?? {});
+  };
+  const contrastOf = (row: (typeof COLOR_ROWS)[number]): number | null => {
+    if (row.measure === "ground") return contrastRatio(shown["ink-dim"], shown[row.token]);
+    if (row.measure === "text")
+      return Math.min(contrastRatio(shown[row.token], shown.panel), contrastRatio(shown[row.token], shown.bg));
+    return null;
+  };
+  return (
+    <>
+      <Section name="colors" title="Colors">
+        <div className="panelgroups">
+          <SeedGroup picks={picks} saved={saved} you={shown.you} theme={theme} />
+          {COLOR_ROWS.map((row) => {
+            const c = contrastOf(row);
+            const low = c !== null && c < READABLE;
+            return (
+              <ColorGroup
+                key={row.token}
+                token={row.token}
+                name={row.name}
+                help={row.help}
+                color={shown[row.token]}
+                picked={picks[row.token] !== undefined}
+                contrast={c}
+                low={low}
+                onPick={(v) => pick(row.token, v)}
+              />
+            );
+          })}
+          <ActionGroup help={RESET_COLORS_HELP}>
+            <button
+              type="button"
+              data-testid="reset-colors"
+              disabled={Object.keys(picks).length === 0}
+              onClick={() => {
+                clearColors();
+                setPicks({});
+              }}
+            >
+              Reset all colors
+            </button>
+          </ActionGroup>
+        </div>
+      </Section>
+      <MyColors picks={picks} saved={saved} onShare={setSharing} />
+      {sharing && <ColorsShareDialog shared={sharing} onClose={() => setSharing(null)} />}
+    </>
+  );
+}
+
+const SEED_HELP =
+  "Make colors fills in every color below from the one color you pick. It matches the theme on screen, dark or " +
+  "light. Right, Near and Wrong keep their meaning. Every text color reaches a contrast of 4.5. You can then change " +
+  "any color, or save the set in My colors.";
+
+/** One color, and every color made from it. */
+function SeedGroup({ picks, saved, you, theme }: {
+  picks: Partial<Record<ColorToken, string>>;
+  saved: readonly Palette[];
+  you: string;
+  /** The theme's own colors, on screen now. */
+  theme: Record<ColorToken, string>;
+}): React.ReactElement {
+  const [seed, setSeed] = useState(you);
+  const [asking, setAsking] = useState(false);
+  const make = () => {
+    setAsking(false);
+    setColors(colorsFrom(seed, theme));
+  };
+  // Picks that are in no saved set would be lost.
+  const unsaved = Object.keys(picks).length > 0 && !saved.some((p) => sameColors(p.colors, picks));
+  return (
+    <div className="group colorgroup" data-color="seed">
+      <label htmlFor="color-seed">From one color</label>
+      <span className="sliderow">
+        <input type="color" id="color-seed" value={seed} onChange={(e) => setSeed(e.target.value)} />
+        <button type="button" data-testid="make-colors" onClick={() => (unsaved ? setAsking(true) : make())}>
+          Make colors
+        </button>
+      </span>
+      <HelpTip text={SEED_HELP} />
+      {asking && <ReplaceColorsDialog onCancel={() => setAsking(false)} onConfirm={make} />}
+    </div>
+  );
+}
+
+/** Make colors asks first when it would replace picks that are not saved. */
+function ReplaceColorsDialog({ onCancel, onConfirm }: { onCancel(): void; onConfirm(): void }): React.ReactElement {
+  const no = useRef<HTMLButtonElement | null>(null);
+  // On Cancel, so Enter or a stray Space keeps your colors.
+  useEffect(() => no.current?.focus(), []);
+  /* Over the Settings drawer. */
+  return (
+    <Modal onClose={onCancel} labelledBy="replace-colors-title">
+      <div
+        className="sheet overdrawer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onCancel();
+        }}
+      >
+        <div className="dialog" data-testid="replace-colors-dialog">
+          <h2 id="replace-colors-title">Replace your colors</h2>
+          <p className="hint">
+            Make colors replaces every color you picked. The colors you picked now are not saved in My colors. To keep
+            them, cancel and save them first.
+          </p>
+          <div className="confirm">
+            <button ref={no} data-testid="replace-colors-cancel" onClick={onCancel}>
+              Cancel
+            </button>
+            <button className="primary" data-testid="replace-colors-confirm" onClick={onConfirm}>
+              Replace colors
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Sets of colors saved by name: save the picks as one, and use, share or
+ *  remove each. */
+function MyColors({ picks, saved, onShare }: {
+  picks: Partial<Record<ColorToken, string>>;
+  saved: readonly Palette[];
+  onShare(shared: SharedColors): void;
+}): React.ReactElement {
+  const [name, setName] = useState("");
+  const none = Object.keys(picks).length === 0;
+  const trimmed = name.trim();
+  const replaces = saved.some((p) => p.name === trimmed);
+  const save = () => {
+    if (!trimmed || none) return;
+    savePalette(trimmed, picks);
+    setName("");
+  };
+  return (
+    <section className="panelsec mycolors">
+      <h3>My colors</h3>
+      <p className="lede">
+        Save the colors you picked under a name, to switch back to them later. Share sends them to a friend or another
+        browser as a link.
+      </p>
+      <div className="actionrow">
+        <input
+          type="text"
+          data-testid="palette-name"
+          aria-label="A name for the colors you picked"
+          placeholder="A name for these colors"
+          maxLength={COLORS_NAME_MAX}
+          value={name}
+          disabled={none}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+          }}
+        />
+        <button type="button" data-testid="palette-save" disabled={none || !trimmed} onClick={save}>
+          {replaces ? "Replace" : "Save"}
+        </button>
+        <button type="button" data-testid="palette-share-current" disabled={none} onClick={() => onShare({ colors: picks })}>
+          Share colors…
+        </button>
+      </div>
+      {none && <p className="lede">Pick a color above to save or share it.</p>}
+      {saved.length === 0 ? (
+        <p className="lede">No saved colors yet.</p>
+      ) : (
+        <ul className="callist" data-testid="palettes">
+          {saved.map((p) => {
+            const inUse = sameColors(p.colors, picks);
+            return (
+              <li key={p.name} data-testid="palette-row" data-in-use={inUse}>
+                <div className="calmeta">
+                  <code className="drillrowtext">{p.name}</code>
+                  <span className="paletteswatches" aria-hidden="true">
+                    {COLOR_ROWS.filter((r) => p.colors[r.token]).map((r) => (
+                      <span key={r.token} className="swatch" style={{ background: p.colors[r.token] }} />
+                    ))}
+                  </span>
+                  <span className="hint">
+                    {Object.keys(p.colors).length} {Object.keys(p.colors).length === 1 ? "color" : "colors"}
+                    {inUse ? ", in use" : ""}
+                  </span>
+                </div>
+                <div className="drillrowactions">
+                  <button data-testid="palette-use" disabled={inUse} onClick={() => applyPalette(p.name)}>
+                    Use
+                  </button>
+                  <button data-testid="palette-share" onClick={() => onShare({ name: p.name, colors: p.colors })}>
+                    Share…
+                  </button>
+                  <button data-testid="palette-remove" onClick={() => removePalette(p.name)}>
+                    Remove
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** One color's row: its name, the picker, its contrast, and a reset. */
+function ColorGroup({
+  token,
+  name,
+  help,
+  color,
+  picked,
+  contrast,
+  low,
+  onPick,
+}: {
+  token: ColorToken;
+  name: string;
+  help: string;
+  color: string;
+  picked: boolean;
+  contrast: number | null;
+  low: boolean;
+  onPick(color: string | undefined): void;
+}): React.ReactElement {
+  const id = `color-${token}`;
+  return (
+    <div className="group colorgroup" data-color={token}>
+      <label htmlFor={id}>{name}</label>
+      <span className="sliderow">
+        <input type="color" id={id} value={color} onChange={(e) => onPick(e.target.value)} />
+        {contrast !== null && (
+          <span className="contrast" data-low={low}>
+            {/* Rounded down, so a color just under 4.5 never reads 4.5. */}
+            {low ? "Low contrast" : "Contrast"} {(Math.floor(contrast * 10) / 10).toFixed(1)}
+          </span>
+        )}
+        <button
+          type="button"
+          className="colorreset"
+          disabled={!picked}
+          aria-label={`Use the theme's color for ${name}`}
+          onClick={() => onPick(undefined)}
+        >
+          Reset
+        </button>
+      </span>
+      <HelpTip text={help} />
+    </div>
   );
 }
 
