@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.56.0 — 2026-12-23
+
 ### Added
 
 - Echo has a **Progression** practice, where each word changes one letter from the word before it, such as TON, TOWN, DOWN. **Step** picks where a run starts, and **Stay on this step** keeps the run there.
