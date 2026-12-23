@@ -13,6 +13,7 @@ import { modalOpen } from "@/ui/Modal";
 import { ChoiceGroup, Section } from "@/ui/Controls";
 import { ResetSettings } from "@/ui/Settings";
 import { setOneKeys } from "@/ui/oneKeys";
+import { savePrefs } from "@/io/storage";
 
 /** A page in the shell: a choice in a chip and on its own tab. */
 function Page({ locked = false }: { locked?: boolean }) {
@@ -78,11 +79,18 @@ beforeEach(() => localStorage.clear());
 const tabs = () => [...document.querySelectorAll("[data-testid='settings-tab'] [role='tab']")].map((t) => t.getAttribute("data-tab"));
 
 describe("Settings", () => {
+  it("opens a tab saved as Reset, from before it was System, as System", async () => {
+    savePrefs({ settingsOpen: true, settingsTab: "reset" });
+    shell();
+    const selected = document.querySelector("[data-testid='settings-tab'] [aria-selected='true']");
+    expect(selected?.getAttribute("data-tab")).toBe("system");
+  });
+
   it("shows the page's tabs, then the app's, with a line between them", async () => {
     const user = userEvent.setup();
     shell();
     await user.click(screen.getByTestId("panel-toggle"));
-    expect(tabs()).toEqual(["page", "sound", "microphone", "you", "friends", "drills", "reset"]);
+    expect(tabs()).toEqual(["page", "sound", "microphone", "you", "friends", "drills", "system"]);
     const sep = document.querySelector("[data-testid='settings-tab'] .tabsep")!;
     expect(sep.previousElementSibling!.getAttribute("data-tab")).toBe("sound");
     expect(sep.nextElementSibling!.getAttribute("data-tab")).toBe("microphone");
@@ -152,11 +160,11 @@ describe("Settings", () => {
     render(
       <SettingsProvider>
         <Page />
-        <SettingsDrawer app={(tab) => (tab === "reset" ? <ResetSettings /> : null)} />
+        <SettingsDrawer app={(tab) => (tab === "system" ? <ResetSettings /> : null)} />
       </SettingsProvider>,
     );
     await user.click(screen.getByTestId("panel-toggle"));
-    await user.click(document.querySelector("[data-tab='reset']")!);
+    await user.click(document.querySelector("[data-tab='system']")!);
     await user.click(screen.getByTestId("reset-settings"));
     expect(screen.getByTestId("reset-dialog")).toBeTruthy();
     await user.keyboard("{Escape}");
@@ -292,7 +300,7 @@ describe("the drawers to a keyboard and a screen reader", () => {
     expect(tab("sound")).toHaveAttribute("aria-selected", "true");
     expect(panel.getAttribute("aria-labelledby")).toBe(tab("sound").id);
     await user.keyboard("{End}");
-    expect(tab("reset")).toHaveAttribute("aria-selected", "true");
+    expect(tab("system")).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{ArrowRight}");
     expect(tab("page"), "round to the first").toHaveAttribute("aria-selected", "true");
   });

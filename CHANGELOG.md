@@ -9,14 +9,15 @@ nothing to the site. The next release carries them.
 
 ### Added
 
-- **Theme** (System, Dark or Light) and **Contrast** (System, Standard or High), in Settings under **You**. High contrast draws the page in black and white, with stronger colors and thicker borders. System follows your computer.
-- **One-key shortcuts**, in Settings under **You**, turns off the keys that work alone: Space, T, N, P, L, Home and End on the Send page, R on the Send, QSO and Echo pages, and a letter typed anywhere on the Copy page. It is on at first.
+- **Theme** (System, Dark or Light) and **Contrast** (System, Standard or High), in Settings under **System**. High contrast draws the page in black and white, with stronger colors and thicker borders. System follows your computer.
+- **One-key shortcuts**, in Settings under **System**, turns off the keys that work alone: Space, T, N, P, L, Home and End on the Send page, R on the Send, QSO and Echo pages, and a letter typed anywhere on the Copy page. It is on at first.
 - A screen reader reads each graded copy as a count and the words wrong or missed, by their place, never the station's text.
 - A screen reader hears **Link copied**, each QSO's score as it is logged, the Copy page's score as lines lock, the word missed on the Echo page, and each slider's value with its unit.
 - To a screen reader, the QSO logbook and the Echo **Log** are tables, each page has a heading and a main part, and the window's title names the page.
 
 ### Changed
 
+- The **Reset** tab in Settings is **System**. It holds **Theme**, **Contrast** and **One-key shortcuts**, then **Reset settings** and **Clear all data**.
 - Faint text is easier to read in both themes. In the light theme, the blue and the grey of what was sent are darker.
 - Green, amber and red are teal, yellow and a cooler red everywhere in the app, so they stay apart for red-green color blindness.
 - Graded copy shows a dot under a character copied right, a bar under one copied wrong and a ring under one missed.

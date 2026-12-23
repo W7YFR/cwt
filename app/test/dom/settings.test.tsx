@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, UserSettings } from "@/ui/Settings";
+import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, SystemSettings, UserSettings } from "@/ui/Settings";
 import { loadProfiles, saveProfile, selectProfile, activeProfile } from "@/io/profiles";
 import {
   EMPTY_USER,
@@ -148,7 +148,7 @@ describe("the user section", () => {
 
   it("turns the one-key shortcuts off and on again, on by default", async () => {
     const user = userEvent.setup();
-    open();
+    render(<SystemSettings />);
     await settle();
     const box = document.getElementById("one-keys") as HTMLInputElement;
     expect(box.checked).toBe(true);
@@ -160,7 +160,7 @@ describe("the user section", () => {
 
   it("picks the theme and the contrast, each the system's at first", async () => {
     const user = userEvent.setup();
-    open();
+    render(<SystemSettings />);
     await settle();
     const pressed = (id: string) =>
       [...document.querySelectorAll<HTMLButtonElement>(`[data-testid="${id}"] button`)].findIndex((b) => b.getAttribute("aria-pressed") === "true");

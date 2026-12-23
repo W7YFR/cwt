@@ -1,5 +1,5 @@
 /* How the app looks: dark or light, standard or high contrast. Theme and
- * Contrast in Settings, under You, pick them. Each follows the system until
+ * Contrast in Settings, under System, pick them. Each follows the system until
  * one is picked.
  *
  * The stylesheet holds every colour (base.css). A theme picked is a

@@ -87,7 +87,7 @@ function KeyList({ groups }: { groups: readonly KeyGroup[] }): React.ReactElemen
       {!oneKeysOn() && (
         <p className="hint" data-testid="help-keys-off">
           One-key shortcuts are off. A key pressed alone, such as Space or R, does nothing. Enter, Esc and keys with
-          Option, Alt, Cmd or Ctrl still work. Turn them on in Settings, under You.
+          Option, Alt, Cmd or Ctrl still work. Turn them on in Settings, under System.
         </p>
       )}
       {groups.map((g) => (

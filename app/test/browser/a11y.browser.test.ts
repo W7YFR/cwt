@@ -170,7 +170,7 @@ describe("axe", () => {
       escape,
     );
     await click($('[data-testid="panel-toggle"]'));
-    await click($('[data-testid="settings-tab"] [data-tab="reset"]'));
+    await click($('[data-testid="settings-tab"] [data-tab="system"]'));
     await check("Reset settings", () => click($('[data-testid="reset-settings"]')), escape);
     await check("Clear all data", () => click($('[data-testid="clear-data"]')), escape);
     await escape();
@@ -236,7 +236,7 @@ describe("the app's modal", () => {
     expect(cog.getAttribute("aria-expanded")).toBe("true");
     expect(await tabs(20, drawer), "Tab stays in the drawer").not.toContain(false);
 
-    await click($('[data-testid="settings-tab"] [data-tab="reset"]'));
+    await click($('[data-testid="settings-tab"] [data-tab="system"]'));
     const reset = $<HTMLButtonElement>('[data-testid="reset-settings"]')!;
     reset.focus();
     await key("{Enter}");

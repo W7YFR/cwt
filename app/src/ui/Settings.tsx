@@ -107,8 +107,18 @@ export function UserSettings(): React.ReactElement {
   return (
     <div className="configpanel">
       <UserSection user={user} set={changeUser} />
+    </div>
+  );
+}
+
+/** The app itself, on every page: how it looks, its keys, and putting it
+ *  back as it was. */
+export function SystemSettings(): React.ReactElement {
+  return (
+    <div className="configpanel">
       <LookSection />
       <KeySection />
+      <ResetSettings />
     </div>
   );
 }
@@ -239,7 +249,7 @@ export function ResetSettings(): React.ReactElement {
     location.reload();
   };
   return (
-    <div className="configpanel">
+    <>
       <section className="panelsec">
         <h3>Reset settings</h3>
         <p className="lede">
@@ -264,7 +274,7 @@ export function ResetSettings(): React.ReactElement {
         </div>
       </section>
       {asking && <ResetDialog kind={asking} onCancel={cancel} onConfirm={() => void confirm(asking)} />}
-    </div>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 /* The one-key shortcuts: Space, T, N, P, L, Home and End on Send, R on Send,
  * QSO and Echo, and a letter typed anywhere on Copy, which goes into your
- * copy. **One-key shortcuts** in Settings, under You, turns them off. Keys
+ * copy. **One-key shortcuts** in Settings, under System, turns them off. Keys
  * with Option, Alt, Cmd or Ctrl stay, and so do Enter and Esc. */
 
 import { loadPrefs, savePrefs } from "@/io/storage";
