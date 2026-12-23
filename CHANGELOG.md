@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.57.0 — 2026-12-23
+
 ### Added
 
 - **Custom colors**, in Settings under **System**, sets your own color for each part of the app and shows each color's contrast. **Theme** and **Contrast** can't be changed while it is on.
