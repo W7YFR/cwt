@@ -26,11 +26,6 @@ export const PALETTE_KEYS = [
 export type PaletteKey = (typeof PALETTE_KEYS)[number];
 export type Palette = Record<PaletteKey, string>;
 
-/** The chart's grades have colours of their own, apart for red-green colour
- *  blindness: `ok`, `warn` and `bad` read `--chart-ok`, `--chart-warn` and
- *  `--chart-bad`. The rest of the page keeps its green, amber and red. */
-const CSS_NAME: Partial<Record<PaletteKey, string>> = { ok: "chart-ok", warn: "chart-warn", bad: "chart-bad" };
-
 /** Used when there is no document to ask — the pure test tier, and the first
  *  frame before styles resolve. Values mirror the dark theme in style.css. */
 export const FALLBACK_PALETTE: Palette = {
@@ -44,7 +39,7 @@ export const FALLBACK_PALETTE: Palette = {
   tgt: "#8b95a7",
   ok: "#2fc8c0",
   warn: "#e8c547",
-  bad: "#ff5c8a",
+  bad: "#f6565a",
   ghost: "#4b5566",
   rest: "#a371f7",
   mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
@@ -56,7 +51,7 @@ export function readPalette(from?: Element | null): Palette {
   const cs = getComputedStyle(from);
   const out = { ...FALLBACK_PALETTE };
   for (const key of PALETTE_KEYS) {
-    const v = cs.getPropertyValue(`--${CSS_NAME[key] ?? key}`).trim();
+    const v = cs.getPropertyValue(`--${key}`).trim();
     if (v) out[key] = v;
   }
   return out;

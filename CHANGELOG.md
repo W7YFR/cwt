@@ -17,7 +17,7 @@ nothing to the site. The next release carries them.
 ### Changed
 
 - Faint text is easier to read in both themes. In the light theme, the blue and the grey of what was sent are darker.
-- The Send page's chart shows its grades in teal, yellow and pink, which stay apart for red-green color blindness.
+- Green, amber and red are teal, yellow and a cooler red everywhere in the app, so they stay apart for red-green color blindness.
 - Graded copy shows a dot under a character copied right, a bar under one copied wrong and a ring under one missed.
 - On a touch screen, every control is taller.
 - A button or link that Tab reaches has a blue ring.
@@ -46,6 +46,7 @@ nothing to the site. The next release carries them.
 
 - Every drawer, dialog and sheet is drawn in `Modal` (`app/src/ui/Modal.tsx`), a native `<dialog>` opened with `showModal()`. `CLAUDE.md` says so.
 - The browser tests run axe-core on each page, Settings tab, Help tab and dialog, and test the keys of the modal. axe-core 4.10.2 is a dev dependency.
+- Every color in `base.css` is a theme token, the shadows and the dimming behind a dialog too.
 
 ## v1.53.0 — 2026-12-22
 

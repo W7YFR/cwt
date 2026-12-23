@@ -19,22 +19,29 @@
      keep in step. */
   --you-quiet: color-mix(in srgb, var(--you) 55%, var(--line));
   --tgt: #8b95a7;
-  --ok: #3fb950;
-  --warn: #d29922;
-  /* A warning band is tinted with the dark theme's amber in both themes. The
+  /* Good, near and bad: teal, yellow and red, everywhere in the app. Teal and
+     red stay apart for red-green colour blindness, where green and red run
+     together. */
+  --ok: #2fc8c0;
+  --warn: #e8c547;
+  /* A warning band is tinted with the dark theme's yellow in both themes. The
      light theme's --warn is darker, for text on white, and as a tint it reads
      as brown. */
-  --warn-band: #d29922;
-  --bad: #f4564a;
-  /* The Send chart's grades: teal, yellow and pink, which stay apart for
-     red-green colour blindness. The chart only (render/theme.ts). */
-  --chart-ok: #2fc8c0;
-  --chart-warn: #e8c547;
-  --chart-bad: #ff5c8a;
+  --warn-band: #e8c547;
+  --bad: #f6565a;
   --ghost: #4b5566;
   /* Rests are not graded, so they get a hue outside the green/amber/red scale
      entirely — nothing about a rest is good or bad, it just isn't spacing. */
   --rest: #a371f7;
+  /* Shadows under what floats over the page, and the dimming behind a dialog.
+     The same in both themes. */
+  --shadow-soft: rgb(0 0 0 / .18);
+  --shadow: rgb(0 0 0 / .35);
+  --shadow-strong: rgb(0 0 0 / .45);
+  --scrim: rgb(8 10 14 / .66);
+  --scrim-soft: rgb(10 14 22 / .45);
+  /* Text on a control filled with --you. */
+  --on-you: #fff;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Height of a control: a button, a select, a text box, a slider. One number,
      so unlike controls sitting beside each other share a center line. */
@@ -60,12 +67,9 @@
     --ink-faint: #667085;
     --you: #1a5fd0;
     --tgt: #5f6b80;
-    --ok: #1a7f37;
-    --warn: #9a6700;
-    --bad: #cf222e;
-    --chart-ok: #00766f;
-    --chart-warn: #866500;
-    --chart-bad: #c4164f;
+    --ok: #00766f;
+    --warn: #866500;
+    --bad: #cc1f37;
     --ghost: #c2c9d4;
     --rest: #8250df;
   }
@@ -921,7 +925,7 @@ button.play { border-left: 3px solid var(--you); }
 button.play.alt { border-left-color: var(--tgt); }
 /* A switch rather than an action, so its state shows. */
 button.loop[aria-pressed="true"] { border-color: var(--you); color: var(--you); }
-button.on { background: var(--you); border-color: var(--you); color: #fff; }
+button.on { background: var(--you); border-color: var(--you); color: var(--on-you); }
 button.alt.on { background: var(--tgt); border-color: var(--tgt); }
 /* Fixed width, not min-width: the text changes every frame while playing, and
    anything elastic here shoves the rest of the control bar sideways. Tabular
@@ -983,7 +987,7 @@ canvas.resizing { cursor: ew-resize; }
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.45;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .35);
+  box-shadow: 0 6px 20px var(--shadow);
   max-width: 280px;
 }
 
@@ -1045,9 +1049,9 @@ canvas.resizing { cursor: ew-resize; }
   margin-left: 8px;
 }
 .sw:first-child { margin-left: 0; }
-.sw.ok { background: var(--chart-ok); }
-.sw.warn { background: var(--chart-warn); }
-.sw.bad { background: var(--chart-bad); }
+.sw.ok { background: var(--ok); }
+.sw.warn { background: var(--warn); }
+.sw.bad { background: var(--bad); }
 .sw.ghost { background: transparent; border: 1px dashed var(--ghost); }
 .sw.rest { background: var(--rest); }
 
@@ -1391,7 +1395,7 @@ dialog.modal::backdrop { background: none; }
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(8, 10, 14, .66);
+  background: var(--scrim);
 }
 .dialog {
   width: min(560px, 100%);
@@ -1404,7 +1408,7 @@ dialog.modal::backdrop { background: none; }
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+  box-shadow: 0 18px 48px var(--shadow-strong);
 }
 .dialog h2 { margin: 0; font-size: 18px; }
 /* A dialog opened from Settings: over the drawer. */
@@ -1541,7 +1545,7 @@ dialog.modal::backdrop { background: none; }
   top: calc(100% + 6px);
   z-index: 30;
   width: min(560px, calc(100vw - 32px));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 .drilllist {
   position: relative;
@@ -2490,7 +2494,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   background: var(--panel);
   color: var(--ink);
   font: 12px/1.45 var(--mono);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 12px var(--shadow);
 }
 .micdebug .bar {
   display: flex;
@@ -2519,7 +2523,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   background: var(--panel);
   color: var(--ink);
   font: 12px/1 var(--mono);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 12px var(--shadow);
 }
 
 /* The debug panel, behind `__cwt.debug(true)` or `?debug`: the microphone
@@ -3359,7 +3363,7 @@ header .modeswitch button { white-space: nowrap; }
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 6px 18px rgb(0 0 0 / .35);
+  box-shadow: 0 6px 18px var(--shadow);
   color: var(--ink);
   font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   white-space: pre-line;
@@ -3403,7 +3407,7 @@ header .modeswitch button { white-space: nowrap; }
 .drawerscrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--bg) 40%, rgba(10, 14, 22, .45));
+  background: color-mix(in srgb, var(--bg) 40%, var(--scrim-soft));
 }
 .drawer {
   position: absolute;
@@ -3415,7 +3419,7 @@ header .modeswitch button { white-space: nowrap; }
   flex-direction: column;
   background: var(--panel);
   border-left: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, .18);
+  box-shadow: -12px 0 32px var(--shadow-soft);
   outline: none;
 }
 .drawerhead {
@@ -3553,7 +3557,7 @@ header .modeswitch button { white-space: nowrap; }
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 /* As wide as the setting needs, up to a limit, so a row of choices or a
    checkbox's words stay on one line. No inner panel: the popover is one. */
@@ -3623,7 +3627,7 @@ header .modeswitch button { white-space: nowrap; }
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--panel);
     border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 18px rgba(0, 0, 0, .18);
+    box-shadow: 0 -6px 18px var(--shadow-soft);
   }
   .toolactions > .recordbar { flex-wrap: nowrap; }
   .toolactions button { white-space: nowrap; }
