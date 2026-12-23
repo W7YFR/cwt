@@ -132,6 +132,8 @@ describe("axe", () => {
       await click($('[data-testid="panel-toggle"]'));
       for (const tab of [...document.querySelectorAll<HTMLButtonElement>('[data-testid="settings-tab"] [role="tab"]')]) {
         await click(tab);
+        // A tab can look something up once it shows, as the rag chew's models.
+        await wait(300);
         expect(await violations(top()!), `Settings, ${tab.textContent}`).toEqual([]);
         const bare = [...top()!.querySelectorAll<HTMLInputElement>('input[type="range"]:not([aria-valuetext])')].map((r) => r.id);
         expect(bare, `Settings, ${tab.textContent}: a slider says its value with its unit`).toEqual([]);

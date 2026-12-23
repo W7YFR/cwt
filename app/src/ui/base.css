@@ -3360,19 +3360,24 @@ header .modeswitch button { white-space: nowrap; }
   transform: translateY(-1px);
 }
 .group:not(.formpanel .group):has(> .helptip) { row-gap: 4px; }
+/* A 24px target, the least a finger or a shaky hand needs, drawn as a 15px
+   ring. The margin gives back the extra, so the ring takes the room it
+   always has. */
 .helptip .helpdot {
-  width: 15px;
-  height: 15px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: -4.5px;
   padding: 0;
-  border: 1px solid var(--ink-faint);
+  border: 0;
   border-radius: 50%;
-  background: none;
+  background: radial-gradient(circle, transparent 6.5px, currentColor 6.5px 7.5px, transparent 7.5px);
   color: var(--ink-faint);
-  font: 600 10px/13px system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 600 10px/24px system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: center;
   cursor: help;
 }
-.helptip .helpdot:hover, .helptip .helpdot:focus-visible { border-color: var(--you); color: var(--you); }
+.helptip .helpdot:hover, .helptip .helpdot:focus-visible { color: var(--you); }
 .tip {
   position: fixed;
   z-index: 1000;

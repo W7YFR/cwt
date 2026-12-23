@@ -25,6 +25,7 @@ nothing to the site. The next release carries them.
 - Graded copy shows a dot under a character copied right, a bar under one copied wrong and a ring under one missed.
 - On a touch screen, every control is taller.
 - A button or link that Tab reaches has a blue ring.
+- Each **?** is easier to tap, with no change to its size on screen.
 - Help that showed only on hover is behind a **?**: Sort, Show, Zoom, Fit, Loop, Times, **Grade my copy** and each key in the key settings. A tip stays open while the pointer is on it, and Esc closes it.
 - In a short or narrow window, the QSO and Echo guides show whole and the page scrolls.
 - On a narrow phone, **Times** goes under the message on the Send page.

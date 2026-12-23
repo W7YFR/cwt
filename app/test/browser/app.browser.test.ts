@@ -1206,7 +1206,7 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
 
     // And nothing after it but its question mark, then the margin every
     // other row keeps.
-    const help = container.querySelector<HTMLElement>(".msgrow .group:has(#times) .helpdot")!.getBoundingClientRect();
+    const help = container.querySelector<HTMLElement>(".msgrow .group:has(#times) .helptip")!.getBoundingClientRect();
     expect(help.left, "its ? after it").toBeGreaterThanOrEqual(times.right);
     expect(help.right).toBeCloseTo(row.right, 0);
   });
