@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.54.0 — 2026-12-23
+
 ### Added
 
 - **Theme** (System, Dark or Light) and **Contrast** (System, Standard or High), in Settings under **System**. High contrast draws the page in black and white, with stronger colors. System follows your computer.
