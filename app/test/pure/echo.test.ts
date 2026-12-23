@@ -180,6 +180,12 @@ describe("a run kept over a reload", () => {
     expect(savedRunOf("junk")).toBeNull();
   });
 
+  it("keeps a word under way only as the last word of a paused run", () => {
+    const under = { ...done, outcome: null };
+    expect(savedRunOf({ rounds: [done, under], open })).toEqual({ rounds: [done, under], open });
+    expect(savedRunOf({ rounds: [under, done], open })).toEqual({ rounds: [done], open });
+  });
+
   it("goes on through a list in order from where it was", () => {
     const listed = drawFrom(["A", "B", "C"], false, seeded(1), 2);
     expect([listed.next(), listed.next()]).toEqual(["C", "A"]);

@@ -499,7 +499,7 @@ export function EchoScreen({
 
   /* ---- the run --------------------------------------------------------------- */
   const run = useRef<Run | null>(null);
-  /** The run a reload left: its words so far, and the run, to go on with. */
+  /** The run a pause or reload left: its words so far, and the run, to go on with. */
   const [saved] = useState(() => savedRunOf(recallEchoRun()));
   const [paused, setPaused] = useState<OpenRun | null>(saved?.open ?? null);
   const [rounds, setRoundsRaw] = useState<Round[]>(() => saved?.rounds ?? []);
@@ -683,7 +683,7 @@ export function EchoScreen({
     const rand = Math.random;
     const list = kept.lists.find((l) => l.id === settings.listId);
     const resume = spec.resume;
-    /** Words already done, when the run goes on after a reload. */
+    /** Words already drawn, when the run goes on after a pause or reload. */
     const from = resume ? roundsRef.current.length : 0;
     const draw: Draw = spec.words
       ? drawFrom(spec.words, false, rand, from)
@@ -737,7 +737,10 @@ export function EchoScreen({
     setRunSpeed(r.speed);
     setSummary(null);
     setLast(null);
-    nextWord();
+    // A paused word goes on: the page sends it again.
+    const open = resume ? roundsRef.current[roundsRef.current.length - 1] : undefined;
+    if (open && !open.outcome) sendWord(open.word);
+    else nextWord();
   };
 
   const finish = () => {
@@ -771,6 +774,31 @@ export function EchoScreen({
     if (rec.recorder) void rec.discard();
   };
 
+  /** The run so far, to go on with. */
+  const openOf = (r: Run): OpenRun => ({
+    key: r.key,
+    words: r.words,
+    elapsedMs: Date.now() - r.started,
+    start: r.start,
+    speed: r.speed,
+    streak: r.streak,
+    toneHz: r.toneHz,
+    fistSeed: r.fistSeed,
+    sendKey: r.sendKey,
+  });
+
+  /* Pause keeps the run to go on with. The word under way stays, with its
+     tries, and Continue sends it again. */
+  const pause = () => {
+    const r = run.current;
+    if (!r) return;
+    quiet();
+    run.current = null;
+    setPaused(openOf(r));
+    setPhase("idle");
+    if (rec.recorder) void rec.discard();
+  };
+
   /* The microphone is open: the run begins. Closed, the run ends. */
   useEffect(() => {
     if (recorder && pendingRun.current) {
@@ -789,20 +817,10 @@ export function EchoScreen({
   const saveRun = useRef(() => {});
   saveRun.current = () => {
     const r = run.current;
-    const done = roundsRef.current.filter((x) => x.outcome);
-    const open: OpenRun | null = r
-      ? {
-          key: r.key,
-          words: r.words,
-          elapsedMs: Date.now() - r.started,
-          start: r.start,
-          speed: r.speed,
-          streak: r.streak,
-          toneHz: r.toneHz,
-          fistSeed: r.fistSeed,
-          sendKey: r.sendKey,
-        }
-      : paused;
+    // A paused run keeps its word under way. A word under way as the page goes
+    // is not kept.
+    const done = r ? roundsRef.current.filter((x) => x.outcome) : roundsRef.current;
+    const open: OpenRun | null = r ? openOf(r) : paused;
     rememberEchoRun(done.length || open ? { rounds: done, open } : null);
   };
   useEffect(() => saveRun.current(), [rounds, paused, phase]);
@@ -1456,6 +1474,8 @@ export function EchoScreen({
                 </button>
               ) : !recorder ? (
                 <>
+                  {/* The sound bar stays while paused, so Continue takes Pause's place. */}
+                  {paused && <LevelMeter level={0} />}
                   <button
                     className="primary"
                     data-testid={paused ? "echo-continue" : "echo-start"}
@@ -1464,7 +1484,7 @@ export function EchoScreen({
                   >
                     <RecDot /> {starting ? "Starting…" : paused ? "Continue" : "Start"}
                   </button>
-                  {/* New Run drops the run a reload left, and starts one afresh. */}
+                  {/* New Run drops the run a pause or reload left, and starts one afresh. */}
                   {paused && !starting && (
                     <button data-testid="echo-new-run-toolbar" disabled={rec.probing || rec.blocked || rec.busy || noList} onClick={() => start()}>
                       New Run
@@ -1472,7 +1492,12 @@ export function EchoScreen({
                   )}
                 </>
               ) : (
-                <LevelMeter level={rec.level} />
+                <>
+                  <LevelMeter level={rec.level} />
+                  <button data-testid="echo-pause" disabled={!running} onClick={pause}>
+                    Pause
+                  </button>
+                </>
               )}
               <button data-testid="echo-skip" disabled={!running || phase === "shown" || !current || !!current.outcome} onClick={skip}>
                 Skip

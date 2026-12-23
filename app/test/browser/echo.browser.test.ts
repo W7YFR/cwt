@@ -167,6 +167,37 @@ describe("a run cut short", () => {
     await until("the second word to show", () => rows().filter((r) => r.dataset.outcome === "right").length === 2);
     expect($('[data-testid="echo-streak"] b')?.textContent, "the streak goes on").toBe("2");
   }, RUN_MS);
+
+  it("keeps the run on Pause, with the word under way, and sends that word again on Continue", async () => {
+    setUp(3);
+    mount();
+    await start();
+    await sendBack(WORD);
+    await until("the next word", () => phase() === "sending");
+    await click($('[data-testid="echo-pause"]'));
+    await until("the Continue button", () => !!$('[data-testid="echo-continue"]'));
+    expect(rows().map((r) => r.dataset.outcome), "newest first").toEqual(["open", "right"]);
+    expect($('[data-testid="echo-done"]'), "no results while paused").toBeNull();
+    await start("echo-continue");
+    await sendBack(WORD);
+    await until("the second word to show", () => rows().filter((r) => r.dataset.outcome === "right").length === 2);
+    expect(rows().length, "no new word for the paused one").toBe(2);
+    expect($('[data-testid="echo-streak"] b')?.textContent, "the streak goes on").toBe("2");
+  }, RUN_MS);
+
+  it("keeps the first word on Pause, before any try", async () => {
+    setUp(3);
+    mount();
+    await start();
+    await until("the first word", () => phase() === "sending");
+    await click($('[data-testid="echo-pause"]'));
+    await until("the Continue button", () => !!$('[data-testid="echo-continue"]'));
+    expect(rows().map((r) => r.dataset.outcome)).toEqual(["open"]);
+    await start("echo-continue");
+    await sendBack(WORD);
+    await until("the word to show", () => rows().some((r) => r.dataset.outcome === "right"));
+    expect(rows().at(-1)?.dataset.outcome, "the first word is the one sent back").toBe("right");
+  }, RUN_MS);
 });
 
 describe("the keys and a screen reader", () => {
