@@ -63,8 +63,9 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 /* High contrast, picked in Settings or asked for by the system: black or
-   white grounds, all text in full black or white, borders in it at 2px. The
-   hues keep their meaning. */
+   white grounds, and all text and borders in full black or white. The hues
+   keep their meaning. Borders keep their width, so the layout does not move
+   between the two. */
 :root[data-contrast="high"] {
   --bg: light-dark(#ffffff, #000000);
   --panel: light-dark(#ffffff, #000000);
@@ -83,7 +84,6 @@
   --ghost: light-dark(#555555, #b4b4b4);
   --rest: light-dark(#5b2bb5, #c9a8ff);
   --on-you: light-dark(#ffffff, #000000);
-  --border-w: 2px;
 }
 
 /* On a touch screen, every control is a finger's height. */

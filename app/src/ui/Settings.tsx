@@ -130,7 +130,7 @@ const ONE_KEYS_HELP =
 
 const THEME_HELP = "Dark or light. System follows your computer's setting.";
 const CONTRAST_HELP =
-  "High contrast draws the page in black and white, with stronger colors and thicker borders. " +
+  "High contrast draws the page in black and white, with stronger colors. " +
   "System uses high contrast when your computer asks for more contrast.";
 
 /** How the app looks, on every page: dark or light, and its contrast. */
