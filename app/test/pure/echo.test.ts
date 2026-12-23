@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { afterRight, afterWrong, check, pointsFor, savedRunOf, settingsOf, totalsOf, DEFAULT_SETTINGS, type Round } from "@/echo/echo";
-import { drawFrom, dxCall, listWords, randomEchoCall, wordsIn } from "@/echo/words";
+import { drawFrom, dxCall, listWords, progressionFrom, randomEchoCall, STEPS, stepWords, wordsIn } from "@/echo/words";
 import { seeded } from "@/audio/qsb";
 import { overEnded } from "@/timing/live";
 import { targetTiming } from "@/timing/model";
@@ -144,6 +144,12 @@ describe("the settings as stored", () => {
     expect(settingsOf({ letters: "2-8", callLength: "3-4" })).toMatchObject({ letters: "2-8", callLength: "3-4" });
     expect(settingsOf({ letters: "1-9", callLength: "5-3" })).toMatchObject({ letters: DEFAULT_SETTINGS.letters, callLength: DEFAULT_SETTINGS.callLength });
     expect(settingsOf({ callLength: "any" }).callLength).toBe("3-6");
+    expect(settingsOf({ practice: "progression", step: 4 })).toMatchObject({ practice: "progression", step: 4 });
+    expect(settingsOf({ step: 0 }).step).toBe(1);
+    expect(settingsOf({ step: STEPS.length + 1 }).step).toBe(1);
+    expect(settingsOf({ step: 2.5 }).step).toBe(1);
+    expect(settingsOf({ stepOnly: true }).stepOnly).toBe(true);
+    expect(settingsOf({ stepOnly: "yes" }).stepOnly).toBe(false);
   });
 
   it("replay a missed word by default, and every word for the old right-word box", () => {
@@ -171,6 +177,8 @@ describe("a run kept over a reload", () => {
   it("keeps the words done and the run to go on with", () => {
     expect(savedRunOf({ rounds: [done], open })).toEqual({ rounds: [done], open });
     expect(savedRunOf({ rounds: [done], open: null })).toEqual({ rounds: [done], open: null });
+    const step = { ...open, key: "progression", step: 3, stepOnly: true };
+    expect(savedRunOf({ rounds: [done], open: step })).toEqual({ rounds: [done], open: step });
   });
 
   it("drops a word under way or one that does not check, and an empty run", () => {
@@ -215,5 +223,44 @@ describe("how soon a turn ends", () => {
   it("waits the whole over's time while the word could still come right", () => {
     expect(overEnded("HA", 2.3, timing, undefined, lenient)).toBe(false);
     expect(overEnded("HA", 3.1, timing, undefined, lenient)).toBe(true);
+  });
+});
+
+/** One letter changed, added or taken away. */
+function oneApart(a: string, b: string): boolean {
+  if (a.length === b.length) return [...a].filter((c, i) => c !== b[i]).length === 1;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (long.length - short.length !== 1) return false;
+  return [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+
+describe("progression", () => {
+  it("moves one letter at a time within each ladder", () => {
+    for (const step of STEPS) {
+      for (const ladder of step.ladders) {
+        const words = ladder.split(" ");
+        for (let i = 1; i < words.length; i++) expect(oneApart(words[i - 1]!, words[i]!), `${words[i - 1]} → ${words[i]}`).toBe(true);
+      }
+    }
+  });
+
+  it("uses only the letters each step has learned, and each step's new letters", () => {
+    let known = "";
+    for (const step of STEPS) {
+      known += step.adds;
+      const words = stepWords(step);
+      for (const w of words) expect([...w].every((c) => known.includes(c)), w).toBe(true);
+      for (const c of step.adds) expect(words.some((w) => w.includes(c)), c).toBe(true);
+    }
+  });
+
+  it("starts at the step chosen and wraps to step 1", () => {
+    const all = STEPS.flatMap(stepWords);
+    expect(progressionFrom(1)).toEqual(all);
+    const third = progressionFrom(3);
+    expect(third[0]).toBe(stepWords(STEPS[2]!)[0]);
+    expect(third).toHaveLength(all.length);
+    expect(third.slice(-stepWords(STEPS[1]!).length)).toEqual(stepWords(STEPS[1]!));
+    expect(progressionFrom(3, true)).toEqual(stepWords(STEPS[2]!));
   });
 });

@@ -132,3 +132,48 @@ export function drawFrom(words: readonly string[], shuffled: boolean, rand: Rand
     },
   };
 }
+
+/** One step of Progression: the letters it adds, and its ladders. In a
+ *  ladder, each word is one letter away from the word before it: one letter
+ *  changed, added or taken away. A step uses only its own letters and the
+ *  letters of the steps before it. */
+export interface Step {
+  readonly adds: string;
+  readonly ladders: readonly string[];
+}
+
+/** Progression's steps, in order. The first steps use the letters heard
+ *  most. The words grow longer from step to step. */
+export const STEPS: readonly Step[] = [
+  { adds: "ETAN", ladders: ["NET NEAT EAT AT ANT AN TAN TEN TENT"] },
+  { adds: "OS", ladders: ["TO TOO TOE TONE ONE ON TON SON SO NO NOT NOTE NOSE"] },
+  { adds: "IR", ladders: ["IN IT SIT SIN TIN TIE TIRE TORE SORE SNORE STORE STARE STAR STIR"] },
+  { adds: "HD", ladders: ["HE HEN THEN THE SHE SHED SHOD SHOE HOE DOE DO DOT HOT HAT HEAT HEART HEARD HEAD READ ROAD"] },
+  { adds: "LU", ladders: ["LOT LOST LOSS LESS LEST LEAST", "LEAN LEAD LOAD LOUD", "SUN RUN RUT RUST DUST DUET DUE SUE"] },
+  { adds: "CM", ladders: ["ME MEN MAN MAT CAT CAN CANE CONE CORE CORD CARD CART CHART CHAT CHAR CHAIR CHAIN CHIN COIN CORN"] },
+  { adds: "WG", ladders: ["TO TOW TOWN DOWN GOWN OWN SOWN SOW SNOW SLOW LOW LOG LONG SONG SING RING WING WINGS"] },
+  { adds: "FY", ladders: ["FAT FIT FIST FAST FACT FACE FATE FARE FAR FAIR FAIL FALL FELL", "SAY DAY DRY FRY FLY SLY SHY WHY"] },
+  {
+    adds: "PB",
+    ladders: ["PAN PANT PLANT PLAN PLAY PRAY TRAY TRAP TRIP TIP TOP STOP", "BEAT BEAN BEAD BREAD BRED BLED BLEND BEND BOND"],
+  },
+  {
+    adds: "KV",
+    ladders: ["KIT KNIT KNOT KNOW KNEW", "VAN VAT VET VEST VAST", "LIKE LAKE TAKE MAKE WAKE WAVE SAVE GAVE CAVE COVE DOVE LOVE LIVE"],
+  },
+  { adds: "JXQZ", ladders: ["SIX FIX FOX BOX BOY JOY JOG JOB JOT JET", "TONE ZONE BONE DONE DOZE DAZE GAZE MAZE", "QUITE QUIT QUIZ"] },
+];
+
+/** The words of a step, in order. */
+export function stepWords(step: Step): string[] {
+  return step.ladders.flatMap((l) => l.split(" "));
+}
+
+/** The words of Progression from step `from` (from 1) to the last step, in
+ *  order. A run that gets past the last step starts again at step 1. With
+ *  `only`, the words of step `from` alone. */
+export function progressionFrom(from: number, only = false): string[] {
+  const at = Math.min(Math.max(1, Math.round(from)), STEPS.length) - 1;
+  if (only) return stepWords(STEPS[at]!);
+  return [...STEPS.slice(at), ...STEPS.slice(0, at)].flatMap(stepWords);
+}

@@ -27,6 +27,7 @@ import {
   lettersOf,
   MINUTES,
   pointsFor,
+  PRACTICE_KEYS,
   settingsOf,
   totalsOf,
   WORD_COUNTS,
@@ -38,7 +39,7 @@ import {
   type Round,
   type Totals,
 } from "@/echo/echo";
-import { drawFrom, listWords, randomEchoCall, wordsIn, type Draw } from "@/echo/words";
+import { drawFrom, listWords, progressionFrom, randomEchoCall, STEPS, wordsIn, type Draw } from "@/echo/words";
 import { appWpm, sendAdapterSpeed } from "@/capture/adapter";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { loadPrefs, loadSpeed, recallEcho, recallEchoRun, rememberEcho, rememberEchoRun, savePrefs, saveSpeed } from "@/io/storage";
@@ -116,6 +117,11 @@ type Phase = "idle" | "sending" | "listening" | "answer" | "shown";
 const PRACTICES = [
   { value: "calls", label: "Call signs", note: "Each word is a call sign." },
   { value: "words", label: "Words", note: "Each word is a word from a list." },
+  {
+    value: "progression",
+    label: "Progression",
+    note: "Each word changes one letter from the word before it. New letters come in step by step.",
+  },
   { value: "list", label: "My list", note: "Each word comes from a list of your own." },
 ];
 const CALL_KINDS = [
@@ -186,6 +192,16 @@ const ADAPTER_FOLLOWS_HELP =
   "The keyer takes the character speed only.";
 const NO_ADAPTER = "Connect a Vail adapter in Settings, under Input.";
 const LETTERS_HELP = "How many letters each word has.";
+const STEP_HELP =
+  "Step 1 uses only E, T, A and N. Each step after it adds new letters, and its words get longer. " +
+  "A run starts at this step and goes on into the next steps.";
+const STEP_ONLY_HELP = "The run sends only this step's words, again from the top when they run out. It never moves on to the next step.";
+/** Progression's steps, as the Step menu shows them. */
+const STEP_OPTIONS = STEPS.map((s, i) => {
+  const letters = [...s.adds];
+  const named = letters.length === 1 ? letters[0]! : `${letters.slice(0, -1).join(", ")} and ${letters[letters.length - 1]!}`;
+  return { value: String(i + 1), label: i === 0 ? `1 · ${named}` : `${i + 1} · adds ${named}` };
+});
 const LIST_HELP = "The list My list sends. Open a .txt file with a space or a new line between words, or type the words in.";
 const RUN_HELP = "When the run ends.";
 const VIEW_HELP = "How the page shows a run.";
@@ -251,7 +267,7 @@ function recalled(): Kept {
   const bests: Bests = {};
   const b = raw?.bests;
   if (b && typeof b === "object") {
-    for (const key of ["calls", "words", "list"] as const) {
+    for (const key of PRACTICE_KEYS) {
       const v = (b as Record<string, unknown>)[key] as { streak?: unknown; score?: unknown } | undefined;
       if (v && typeof v.streak === "number" && typeof v.score === "number") bests[key] = { streak: v.streak, score: v.score };
     }
@@ -268,6 +284,9 @@ interface Run {
   /** The words it holds, for a run of the missed words. */
   only: number | null;
   words: string[] | null;
+  /** The step a Progression run started at. */
+  step: number;
+  stepOnly: boolean;
   started: number;
   start: Speed;
   speed: Speed;
@@ -685,6 +704,8 @@ export function EchoScreen({
     const resume = spec.resume;
     /** Words already drawn, when the run goes on after a pause or reload. */
     const from = resume ? roundsRef.current.length : 0;
+    const step = resume?.step ?? settings.step;
+    const stepOnly = resume ? (resume.stepOnly ?? false) : settings.stepOnly;
     const draw: Draw = spec.words
       ? drawFrom(spec.words, false, rand, from)
       : spec.key === "calls"
@@ -694,7 +715,9 @@ export function EchoScreen({
           }
         : spec.key === "words"
           ? drawFrom(wordsIn(settings.wordList, lettersOf(settings.letters)), true, rand)
-          : drawFrom(list?.words ?? [], settings.shuffled, rand, from);
+          : spec.key === "progression"
+            ? drawFrom(progressionFrom(step, stepOnly), false, rand, from)
+            : drawFrom(list?.words ?? [], settings.shuffled, rand, from);
     const keys = keyStyle.keys;
     const sendKey: KeyKind = keys
       ? keys[Math.floor(rand() * keys.length)]!
@@ -709,6 +732,8 @@ export function EchoScreen({
           draw,
           only: resume.words ? resume.words.length : null,
           words: resume.words,
+          step,
+          stepOnly,
           started: Date.now() - resume.elapsedMs,
           start: resume.start,
           speed: resume.speed,
@@ -722,6 +747,8 @@ export function EchoScreen({
           draw,
           only: spec.words ? spec.words.length : null,
           words: spec.words,
+          step,
+          stepOnly,
           started: Date.now(),
           start: speed,
           speed,
@@ -778,6 +805,8 @@ export function EchoScreen({
   const openOf = (r: Run): OpenRun => ({
     key: r.key,
     words: r.words,
+    step: r.step,
+    stepOnly: r.stepOnly,
     elapsedMs: Date.now() - r.started,
     start: r.start,
     speed: r.speed,
@@ -913,7 +942,15 @@ export function EchoScreen({
   const lengthLabel =
     settings.length === "words" ? `×${settings.words}` : settings.length === "time" ? `${settings.minutes} min` : "∞";
   const practiceLabel =
-    settings.practice === "calls" ? "Calls" : settings.practice === "words" ? "Words" : list ? listName(list.name) : "My list";
+    settings.practice === "calls"
+      ? "Calls"
+      : settings.practice === "words"
+        ? "Words"
+        : settings.practice === "progression"
+          ? `Step ${settings.step}`
+          : list
+            ? listName(list.name)
+            : "My list";
   /* Your sending on this turn. Until the decoder starts the turn, it still
      holds the last one, which must not show. */
   const fresh = phase === "listening" && copy.turn > answered.current;
@@ -1050,6 +1087,25 @@ export function EchoScreen({
               show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
               spoken={(n) => `${n} ${n === 1 ? "letter" : "letters"}`}
               onChange={(a, b) => set({ letters: `${a}-${b}` })}
+            />
+          </>
+        )}
+        {settings.practice === "progression" && (
+          <>
+            <SelectGroup
+              id="echo-step"
+              label="Step"
+              help={STEP_HELP}
+              value={String(settings.step)}
+              options={STEP_OPTIONS}
+              onChange={(v) => set({ step: Number(v) })}
+            />
+            <Check
+              id="echo-step-only"
+              label="Stay on this step"
+              help={STEP_ONLY_HELP}
+              checked={settings.stepOnly}
+              onChange={(stepOnly) => set({ stepOnly })}
             />
           </>
         )}
@@ -1624,7 +1680,7 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
     ...(t.byTry.skipped ? [["Skipped", t.byTry.skipped, "b3"] as [string, number, string]] : []),
   ];
   const most = Math.max(1, ...rows.map((r) => r[1]));
-  const kind = summary.key === "calls" ? "Call signs" : summary.key === "words" ? "Words" : "My list";
+  const kind = PRACTICES.find((p) => p.value === summary.key)?.label ?? "My list";
   // Focus here as the run ends: Stop or Skip, which had it, goes disabled,
   // and a screen reader reads the results from here on.
   const title = useRef<HTMLHeadingElement>(null);
