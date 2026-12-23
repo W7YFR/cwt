@@ -283,7 +283,7 @@ function isRound(v: unknown): v is Round {
     typeof r.word === "string" &&
     Array.isArray(r.tries) &&
     r.tries.every((t) => typeof t === "string") &&
-    (r.outcome === "right" || r.outcome === "missed" || r.outcome === "skipped") &&
+    (r.outcome === "right" || r.outcome === "missed" || r.outcome === "skipped" || r.outcome === null) &&
     typeof r.points === "number" &&
     isSpeed(r.speed)
   );
@@ -309,8 +309,9 @@ function isOpenRun(v: unknown): v is OpenRun {
 export function savedRunOf(raw: unknown): SavedRun | null {
   const r = raw as Partial<SavedRun> | null;
   if (!r || !Array.isArray(r.rounds)) return null;
-  const rounds = r.rounds.filter(isRound);
   const open = isOpenRun(r.open) ? r.open : null;
+  // A word under way is kept only as the last word of a paused run.
+  const rounds = r.rounds.filter(isRound).filter((x, i, all) => x.outcome !== null || (open !== null && i === all.length - 1));
   return rounds.length || open ? { rounds, open } : null;
 }
 

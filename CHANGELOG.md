@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Added
+
+- **Pause** on the Echo page stops a run and keeps it. **Continue** sends the paused word again.
+
 ## v1.54.0 — 2026-12-23
 
 ### Added
