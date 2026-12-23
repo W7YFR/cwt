@@ -9,13 +9,13 @@ nothing to the site. The next release carries them.
 
 ### Added
 
-- **Custom colors**, in Settings under **System**, lets you pick your own color for each part of the app. Each color shows its contrast, with a warning under 4.5. **Theme** and **Contrast** can't be changed while it is on.
-- **My colors** saves the colors you picked under a name, so you can switch between saved sets. **Share colors…** makes a link to a set. A colors link asks before it changes anything, and a bar at the top of the page lets you go back to your own colors.
-- **From one color** with **Make colors** fills in every custom color to match one color you pick, for the theme on screen. Right, Near and Wrong keep their meaning, and every text color reaches a contrast of 4.5.
+- **Custom colors**, in Settings under **System**, sets your own color for each part of the app and shows each color's contrast. **Theme** and **Contrast** can't be changed while it is on.
+- **My colors** saves your colors under a name to switch between, and **Share…** sends them as a link. A colors link asks first, and a bar at the top of the page takes you back to your own colors.
+- **Make colors** fills in every custom color from one color you pick. Every text color reaches a contrast of 4.5.
 
 ### Removed
 
-- The ⋯ button no longer shows a **More** tooltip.
+- The ⋯ buttons no longer show a tooltip.
 
 ## v1.56.0 — 2026-12-23
 
