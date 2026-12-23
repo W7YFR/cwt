@@ -47,7 +47,7 @@ import { OPEN_FILE_CLOSED } from "./copy";
 import { useMicAccess } from "./useMicAccess";
 import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
-import { SharedBanner, ShareConfirm, ShareDialogs } from "./Share";
+import { ColorsBanner, ColorsLinkSheet, SharedBanner, ShareConfirm, ShareDialogs } from "./Share";
 import type { Decoded } from "@/io/share";
 
 /** How long the boot may take before it says anything.
@@ -504,6 +504,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
         </p>
       )}
       <SharedBanner />
+      <ColorsBanner />
 
       {unset && (
         <p className="banner warn" role="status" data-testid="unset-notes">
@@ -710,6 +711,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
 
       <ShareDialogs />
       {incoming && <ShareConfirm link={incoming} onClose={() => setIncoming(null)} />}
+      {!incoming && <ColorsLinkSheet />}
 
       <Footer />
       <DebugPanel />

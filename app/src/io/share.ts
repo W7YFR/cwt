@@ -9,7 +9,7 @@
  * Pure: nothing here reads or writes storage. See docs/share-links.md.
  */
 
-import { checkPref, type Prefs } from "./storage";
+import { COLOR_TOKENS, checkPref, type ColorToken, type Prefs } from "./storage";
 import { TIMES_MAX, TIMES_MIN } from "@/timing";
 import { WAIT_MAX_SEC, WAIT_MIN_SEC } from "@/qso/caller";
 import { DEFAULT_SETTINGS as ECHO_DEFAULTS, settingsOf as echoSettingsOf, type EchoSettings } from "@/echo/echo";
@@ -45,6 +45,9 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   oneKeys: null,
   theme: null,
   contrast: null,
+  customColors: null,
+  colors: null,
+  palettes: null,
   settingsOpen: null,
   settingsTab: null,
   keyerWpm: null,
@@ -367,3 +370,74 @@ export function linkFor(shared: Shared, base: string): string {
 
 /** Chat apps, SMS and email can cut a link longer than this. */
 export const LINK_WARN = 2000;
+
+/* ---- colors ------------------------------------------------------------ */
+
+/* A colors link carries a set of custom colors, and nothing else: they are
+   the same on every page. `?colors=<data>`, the data base64url of JSON: `v`,
+   `n` the set's name if it has one, and `c` each token picked to its color
+   with no #. A token not in `c` takes the theme's color. */
+
+/** A set of custom colors, as a link carries it. */
+export interface SharedColors {
+  name?: string;
+  colors: Partial<Record<ColorToken, string>>;
+}
+
+export interface DecodedColors {
+  shared: SharedColors;
+  /** How many colors in the link were not understood, and were left out. */
+  skipped: number;
+  /** The link is from a newer app. */
+  newer: boolean;
+}
+
+/** The longest name a colors link carries, in characters. */
+export const COLORS_NAME_MAX = 60;
+
+/** `shared` as a link's query holds it, after `?colors=`. */
+export function encodeColors(shared: SharedColors): string {
+  const c: Record<string, string> = {};
+  for (const t of COLOR_TOKENS) {
+    const v = shared.colors[t];
+    if (v) c[t] = v.slice(1).toLowerCase();
+  }
+  const name = shared.name?.trim().slice(0, COLORS_NAME_MAX);
+  return toBase64Url(JSON.stringify({ v: SHARE_VERSION, ...(name ? { n: name } : {}), c }));
+}
+
+/** The colors in `data`, the text after `?colors=`. Null when it is not a
+ *  colors link, or it has no color that can be read. */
+export function decodeColors(data: string): DecodedColors | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fromBase64Url(data));
+  } catch {
+    return null;
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.v !== "number" || !Number.isInteger(r.v) || r.v < 1) return null;
+  if (typeof r.c !== "object" || r.c === null || Array.isArray(r.c)) return null;
+  const colors: Partial<Record<ColorToken, string>> = {};
+  let skipped = 0;
+  for (const [token, value] of Object.entries(r.c as Record<string, unknown>)) {
+    if ((COLOR_TOKENS as readonly string[]).includes(token) && typeof value === "string" && /^[0-9a-f]{6}$/i.test(value)) {
+      colors[token as ColorToken] = `#${value.toLowerCase()}`;
+    } else skipped++;
+  }
+  if (Object.keys(colors).length === 0) return null;
+  const name = typeof r.n === "string" ? r.n.trim().slice(0, COLORS_NAME_MAX) : "";
+  return { shared: { ...(name ? { name } : {}), colors }, skipped, newer: r.v > SHARE_VERSION };
+}
+
+/** A colors link's data, from the address's query string, or null. */
+export function colorsInQuery(search: string): string | null {
+  const data = new URLSearchParams(search).get("colors");
+  return data && /^[A-Za-z0-9_-]+$/.test(data) ? data : null;
+}
+
+/** The link to `shared` from the app at `base`. */
+export function colorsLinkFor(shared: SharedColors, base: string): string {
+  return `${base}?colors=${encodeColors(shared)}`;
+}

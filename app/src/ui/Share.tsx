@@ -10,7 +10,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  LINK_WARN, PAGE_FIELDS, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf, type Decoded, type Shared, type SharePage,
+  LINK_WARN, PAGE_FIELDS, colorsInQuery, colorsLinkFor, decodeColors, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf,
+  type Decoded, type DecodedColors, type Shared, type SharedColors, type SharePage,
 } from "@/io/share";
 import { backToMine, keepShared, loadBefore, takeShared } from "@/io/shareBefore";
 import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso, type Prefs } from "@/io/storage";
@@ -19,6 +20,10 @@ import { settingsOf as echoSettingsOf } from "@/echo/echo";
 import { shareRows } from "./shareRows";
 import { MenuHeading } from "./Toolbar";
 import { Modal } from "./Modal";
+import { COLOR_ROWS } from "./colorRows";
+import {
+  LOOK_EVENT, backToMyColors, freeName, keepColors, loadColorsBefore, loadPalettes, sameColors, savePalette, takeColors,
+} from "./look";
 
 /** The page's reload, as an object so a test can stub it. */
 export const reloader = { reload: (): void => window.location.reload() };
@@ -136,19 +141,21 @@ function Rows({ shared }: { shared: Shared }): React.ReactElement {
 
 /** A sheet with the app's dialog in it, in the app's modal, closed by a
  *  click outside or Esc. `closer`: a × at the title's right closes it too. */
-function Sheet({ title, id, testId, onClose, closer = false, children, ...data }: {
+function Sheet({ title, id, testId, onClose, closer = false, overdrawer = false, children, ...data }: {
   title: string;
   id: string;
   testId: string;
   onClose(): void;
   closer?: boolean;
+  /** Opened over the Settings drawer. */
+  overdrawer?: boolean;
   children: React.ReactNode;
   "data-page"?: string;
 }): React.ReactElement {
   return (
     <Modal onClose={onClose} labelledBy={id}>
       <div
-        className="sheet"
+        className={overdrawer ? "sheet overdrawer" : "sheet"}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -274,14 +281,15 @@ export function ShareDialogs(): React.ReactElement | null {
 const PAGE_NAMES: Record<SharePage, string> = { practice: "Send", copy: "Copy", qso: "QSO", echo: "Echo" };
 
 function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): React.ReactElement {
-  const link = linkFor(shared, window.location.origin + window.location.pathname);
-  const [copied, setCopied] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => box.current?.select(), []);
-  const canShare = typeof navigator.share === "function";
   const onList = shared.page === "echo" && echoSettingsOf(loadPrefs().echo).practice === "list";
   return (
-    <Sheet title="Share settings" id="share-title" testId="share-dialog" closer onClose={onClose}>
+    <LinkDialog
+      title="Share settings"
+      testId="share-dialog"
+      link={linkFor(shared, window.location.origin + window.location.pathname)}
+      tooLong="A shorter script makes a shorter link."
+      onClose={onClose}
+    >
       <p className="hint">
         Send this link to a friend. It opens the app with the {PAGE_NAMES[shared.page]} page&rsquo;s settings as you have
         them now. Your name, call, friends and microphone stay out of the link.
@@ -291,11 +299,34 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
           Your word lists stay out of the link too. So the link sets Practice to Call signs.
         </p>
       )}
+    </LinkDialog>
+  );
+}
+
+/** A link to send, in a box, with Copy and the system's Share…. `children`
+ *  say what the link is. */
+function LinkDialog({ title, testId, link, tooLong, overdrawer = false, onClose, children }: {
+  title: string;
+  testId: string;
+  link: string;
+  /** What makes the link shorter, after the warning for a long one. */
+  tooLong?: string;
+  overdrawer?: boolean;
+  onClose(): void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const [copied, setCopied] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => box.current?.select(), []);
+  const canShare = typeof navigator.share === "function";
+  return (
+    <Sheet title={title} id={`${testId}-title`} testId={testId} closer overdrawer={overdrawer} onClose={onClose}>
+      {children}
       <textarea ref={box} readOnly rows={3} value={link} data-testid="share-link" aria-label="Link" onFocus={(e) => e.target.select()} />
       {link.length > LINK_WARN && (
         <p className="hint warn" data-testid="share-long">
           The link is {link.length.toLocaleString()} characters long. Some chat and email apps cut a link longer than{" "}
-          {LINK_WARN.toLocaleString()} characters. A shorter script makes a shorter link.
+          {LINK_WARN.toLocaleString()} characters.{tooLong ? ` ${tooLong}` : ""}
         </p>
       )}
       <div className="confirm">
@@ -325,5 +356,172 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
         {copied ? "Link copied." : ""}
       </span>
     </Sheet>
+  );
+}
+
+/* ---- colors -------------------------------------------------------------- */
+
+/** The link to a set of colors, over Settings, where Share opens it. */
+export function ColorsShareDialog({ shared, onClose }: { shared: SharedColors; onClose(): void }): React.ReactElement {
+  return (
+    <LinkDialog
+      title="Share colors"
+      testId="colors-share-dialog"
+      link={colorsLinkFor(shared, window.location.origin + window.location.pathname)}
+      overdrawer
+      onClose={onClose}
+    >
+      <p className="hint">
+        Send this link to a friend, or open it in another browser. It offers the colors
+        {shared.name ? <> saved as <b>{shared.name}</b></> : " you have picked"}. The link carries no other settings.
+      </p>
+    </LinkDialog>
+  );
+}
+
+/** The colors in the address, read once at start. They come off the
+ *  address, so a reload does not ask again. Null when there is nothing to
+ *  ask: no link, or the colors in use already. */
+export function openColorsLink(): DecodedColors | null {
+  const data = colorsInQuery(window.location.search);
+  if (data === null) return null;
+  const query = new URLSearchParams(window.location.search);
+  query.delete("colors");
+  const rest = query.toString();
+  history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+  const decoded = decodeColors(data);
+  if (!decoded) return null;
+  const prefs = loadPrefs();
+  return prefs.customColors && sameColors(prefs.colors ?? {}, decoded.shared.colors) ? null : decoded;
+}
+
+/** The colors of `shared`, one row each: the name, a swatch and the color. */
+function ColorRows({ shared }: { shared: SharedColors }): React.ReactElement {
+  return (
+    <dl className="sharerows colorrows" data-testid="colors-rows">
+      {COLOR_ROWS.filter((r) => shared.colors[r.token]).map((r) => (
+        <div key={r.token}>
+          <dt>{r.name}</dt>
+          <dd>
+            <span className="swatch" aria-hidden="true" style={{ background: shared.colors[r.token] }} />
+            {shared.colors[r.token]}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The sheet a colors link opens: the colors, and whether to save or use
+ *  them. */
+export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(): void }): React.ReactElement {
+  const yes = useRef<HTMLButtonElement>(null);
+  useEffect(() => yes.current?.focus(), []);
+  const { shared } = link;
+  const [saved, setSaved] = useState<string | null>(() => loadPalettes().find((p) => sameColors(p.colors, shared.colors))?.name ?? null);
+  const all = COLOR_ROWS.every((r) => shared.colors[r.token]);
+  return (
+    <Sheet title="Shared colors" id="colors-confirm-title" testId="colors-confirm" onClose={onClose}>
+      <p className="hint">
+        Someone sent you a link with {shared.name ? <>the colors <b>{shared.name}</b></> : "these colors"}:
+      </p>
+      <ColorRows shared={shared} />
+      {!all && <p className="hint">Every other color stays the theme&rsquo;s.</p>}
+      {(link.skipped > 0 || link.newer) && (
+        <p className="hint" data-testid="colors-skipped">
+          {link.newer
+            ? "The link is from a newer version of the app. Some of its colors are left out."
+            : link.skipped === 1
+              ? "1 color in the link can't be read, so it is left out."
+              : `${link.skipped} colors in the link can't be read, so they are left out.`}
+        </p>
+      )}
+      <p className="hint">
+        Save these colors keeps them in My colors, on the System tab of Settings. Your own colors are kept when you
+        use these. A bar at the top of the page lets you go back to them.
+      </p>
+      <div className="confirm stack">
+        <button type="button" data-testid="colors-keep" onClick={onClose}>
+          Keep mine
+        </button>
+        <button
+          type="button"
+          data-testid="colors-save"
+          disabled={saved !== null}
+          onClick={() => {
+            const name = freeName(shared.name ?? "Colors from a link");
+            savePalette(name, shared.colors);
+            setSaved(name);
+          }}
+        >
+          {saved ? "Saved" : "Save these colors"}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          ref={yes}
+          data-testid="colors-use"
+          onClick={() => {
+            takeColors(shared.colors);
+            onClose();
+          }}
+        >
+          Use these colors
+        </button>
+      </div>
+      <span className="visually-hidden" role="status">
+        {saved ? `Saved as ${saved}.` : ""}
+      </span>
+    </Sheet>
+  );
+}
+
+/** The colors link opened at start, if any. Set once, by `main.tsx`. */
+let colorsLink: DecodedColors | null = null;
+export function askColors(link: DecodedColors | null): void {
+  colorsLink = link;
+}
+
+/** The sheet for a colors link opened at start. The app draws this once. */
+export function ColorsLinkSheet(): React.ReactElement | null {
+  const [link, setLink] = useState(() => colorsLink);
+  if (!link) return null;
+  return (
+    <ColorsConfirm
+      link={link}
+      onClose={() => {
+        colorsLink = null;
+        setLink(null);
+      }}
+    />
+  );
+}
+
+/** While a link's colors are in use over yours: keep them, or go back. */
+export function ColorsBanner(): React.ReactElement | null {
+  const [before, setBefore] = useState(loadColorsBefore);
+  useEffect(() => {
+    const reread = () => setBefore(loadColorsBefore());
+    window.addEventListener(LOOK_EVENT, reread);
+    return () => window.removeEventListener(LOOK_EVENT, reread);
+  }, []);
+  if (!before) return null;
+  return (
+    <p className="banner info" role="status" data-testid="colors-banner">
+      <span>You are using colors from a link.</span>{" "}
+      <button
+        className="link"
+        data-testid="colors-keep-these"
+        onClick={() => {
+          document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
+          keepColors();
+        }}
+      >
+        Keep these colors
+      </button>{" "}
+      <button className="link" data-testid="colors-back" onClick={backToMyColors}>
+        Back to my colors
+      </button>
+    </p>
   );
 }

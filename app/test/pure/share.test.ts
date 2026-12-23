@@ -8,6 +8,10 @@ import {
   SHARE_VERSION,
   SHARED_PREFS,
   applyShared,
+  colorsInQuery,
+  colorsLinkFor,
+  decodeColors,
+  encodeColors,
   decodeShared,
   encodeShared,
   hasShared,
@@ -250,5 +254,33 @@ describe("the sheet's rows", () => {
     const stops = (prefs: Prefs) => shareRows(sharedOf(prefs, "copy")).filter((r) => r.name === "Stop after");
     expect(stops({ copyWait: true })).toEqual(stops({ copyStopAfter: "line" }));
     expect(stops({})).toEqual([]);
+  });
+});
+
+describe("colors links", () => {
+  const ocean = { bg: "#0d1b2a", you: "#7bdff2" } as const;
+
+  it("carries a set of colors and its name there and back", () => {
+    const data = encodeColors({ name: "Ocean", colors: ocean });
+    expect(colorsInQuery(`?colors=${data}`)).toBe(data);
+    expect(decodeColors(data)).toEqual({ shared: { name: "Ocean", colors: ocean }, skipped: 0, newer: false });
+    expect(colorsLinkFor({ colors: ocean }, "https://x/")).toMatch(/^https:\/\/x\/\?colors=[A-Za-z0-9_-]+$/);
+  });
+
+  it("leaves out a color it cannot read, and reads nothing from a link with none", () => {
+    const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const d = decodeColors(enc({ v: 1, c: { bg: "0d1b2a", nope: "ffffff", you: "blue" } }));
+    expect(d?.shared.colors).toEqual({ bg: "#0d1b2a" });
+    expect(d?.skipped).toBe(2);
+    expect(decodeColors(enc({ v: 1, c: { you: "blue" } }))).toBeNull();
+    expect(decodeColors(enc({ v: 1, p: "copy" }))).toBeNull();
+    expect(decodeColors("not base64 json")).toBeNull();
+    expect(decodeColors(enc({ v: 2, c: { bg: "000000" } }))?.newer).toBe(true);
+  });
+
+  it("is not a settings link, and a settings link is not a colors link", () => {
+    const data = encodeColors({ colors: ocean });
+    expect(decodeShared(data)).toBeNull();
+    expect(decodeColors(encodeShared({ page: "copy", prefs: {} }))).toBeNull();
   });
 });

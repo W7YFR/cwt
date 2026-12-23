@@ -440,6 +440,15 @@ export interface Prefs {
   /** Standard or high contrast, whatever the system says. Absent: the
    *  system's, high when it asks for more contrast. */
   contrast?: "standard" | "high";
+  /** The colors picked in Settings are on the page, over the theme's. Absent:
+   *  off. Turning it off keeps the picks. */
+  customColors?: boolean;
+  /** A color picked for a token, as `#rrggbb`. One set, for dark and light. A
+   *  token not here takes the theme's color. */
+  colors?: Partial<Record<ColorToken, string>>;
+  /** Sets of colors the user saved by name, to switch between. Names are
+   *  unique. */
+  palettes?: Palette[];
   /** Settings was open, so a reload opens it again, at the same tab. */
   settingsOpen?: boolean;
   settingsTab?: string;
@@ -679,12 +688,38 @@ export interface VailPrefs {
   toneChosen?: boolean;
 }
 
+/** The colors a person can pick, as the stylesheet's token names (`--bg`). */
+export const COLOR_TOKENS = [
+  "bg",
+  "panel",
+  "panel-2",
+  "line",
+  "ink",
+  "ink-dim",
+  "ink-faint",
+  "you",
+  "tgt",
+  "ok",
+  "warn",
+  "bad",
+  "rest",
+  "ghost",
+] as const;
+export type ColorToken = (typeof COLOR_TOKENS)[number];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A set of colors saved by name. */
+export interface Palette {
+  name: string;
+  colors: Partial<Record<ColorToken, string>>;
+}
+
 /** The fields of `Prefs` that are the user's own, not settings: who they are,
  *  their friends and drills, what they gave a page to send or copy, the
  *  recording a reload comes back to, and the calibration in use. Also the
  *  rag chew's model: it names gigabytes on disk, and the default could make
- *  Enable offer to download another. And the one-key shortcuts, the theme and
- *  the contrast: they are how this person can use the app at all. Reset
+ *  Enable offer to download another. And the one-key shortcuts, the theme, the
+ *  contrast, the colors and the saved colors: they are how this person can use the app at all. Reset
  *  settings keeps these and drops every other field. A new field is a setting
  *  until it is added here. */
 export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
@@ -705,6 +740,9 @@ export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
   "oneKeys",
   "theme",
   "contrast",
+  "customColors",
+  "colors",
+  "palettes",
 ];
 
 /** A drill the user wrote. The text is stored as `normalizeDrill` leaves it,
@@ -889,6 +927,11 @@ const isVail: Check = (v) => {
   );
 };
 
+/** Each key a color token, each value `#rrggbb`. */
+const isColors: Check = (v) =>
+  typeof v === "object" && v !== null && !Array.isArray(v) &&
+  Object.entries(v).every(([k, c]) => (COLOR_TOKENS as readonly string[]).includes(k) && isStr(c) && HEX.test(c as string));
+
 const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   deviceId: isStr,
   profileId: isStr,
@@ -899,6 +942,14 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   oneKeys: isBool,
   theme: oneOf("dark", "light"),
   contrast: oneOf("standard", "high"),
+  customColors: isBool,
+  colors: (v) => isColors(v),
+  palettes: (v) =>
+    Array.isArray(v) &&
+    v.every((p: unknown) => {
+      const r = p as Record<string, unknown> | null;
+      return typeof r === "object" && r !== null && isStr(r.name) && (r.name as string).trim() !== "" && isColors(r.colors);
+    }),
   settingsOpen: isBool,
   settingsTab: isStr,
   keyerWpm: isNum,

@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SettingsForm, useTip } from "./Controls";
+import { SettingsForm } from "./Controls";
 import { IconDownload, IconPlay, IconTrash, IconUpload } from "./Icons";
 import { useSettings, type SettingsTab } from "./SettingsDrawer";
 import { useSoundPanel } from "./soundPanel";
@@ -265,8 +265,8 @@ export function MoreMenu({
   const root = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const close = useRef(() => setOpen(false)).current;
-  const tip = useTip<HTMLButtonElement>(label);
-  usePopover(open, close, root, tip.anchor);
+  const button = useRef<HTMLButtonElement>(null);
+  usePopover(open, close, root, button);
   useInView(open && !up, pop);
   /* Above the button, placed against the window: a menu inside a scrolling
      log would be cut off by it. Clear of the window's edges, and below the
@@ -290,20 +290,18 @@ export function MoreMenu({
   }, [open, up, close]);
   return (
     <div className="quick more" ref={root}>
+      {/* No tooltip: ⋯ is plain enough, and its name is for a screen reader. */}
       <button
-        ref={tip.anchor}
+        ref={button}
         type="button"
         className="iconbtn"
         data-testid={testId}
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        {...tip.on}
       >
         ⋯
       </button>
-      {/* Not over its own menu. */}
-      {!open && tip.box}
       {open && (
         <div
           className={up ? "quickpop menu up" : "quickpop menu"}
@@ -312,7 +310,7 @@ export function MoreMenu({
             if (!(e.target as HTMLElement).closest("button")) return;
             setOpen(false);
             // Back on ⋯, so a dialog the item opens gives focus back there.
-            tip.anchor.current?.focus();
+            button.current?.focus();
           }}
         >
           {children}

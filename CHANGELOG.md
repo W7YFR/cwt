@@ -7,6 +7,18 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.57.0 — 2026-12-23
+
+### Added
+
+- **Custom colors**, in Settings under **System**, sets your own color for each part of the app and shows each color's contrast. **Theme** and **Contrast** can't be changed while it is on.
+- **My colors** saves your colors under a name to switch between, and **Share…** sends them as a link. A colors link asks first, and a bar at the top of the page takes you back to your own colors.
+- **Make colors** fills in every custom color from one color you pick. Every text color reaches a contrast of 4.5.
+
+### Removed
+
+- The ⋯ buttons no longer show a tooltip.
+
 ## v1.56.0 — 2026-12-23
 
 ### Added

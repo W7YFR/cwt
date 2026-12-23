@@ -834,6 +834,39 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
 .sliderow { display: flex; gap: 8px; align-items: center; min-height: var(--control-h); }
 .sliderow input[type=range] { flex: 1 1 auto; min-width: 0; }
 .sliderow button { flex: 0 0 auto; padding: 3px 8px; font-size: 11px; }
+/* A custom color: the swatch, its contrast, then Reset at the end of the row. */
+.colorgroup input[type=color] {
+  width: 48px;
+  height: var(--control-h);
+  padding: 2px;
+  border: var(--border-w) solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  cursor: pointer;
+}
+.colorgroup input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+/* An outline on the swatch, so a color the same as the box around it still shows. */
+.colorgroup input[type=color]::-webkit-color-swatch { border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 4px; }
+.colorgroup input[type=color]::-moz-color-swatch { border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 4px; }
+.colorgroup .contrast { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.colorgroup .contrast[data-low="true"] { color: var(--bad); font-weight: 600; }
+.colorgroup .colorreset { margin-left: auto; }
+/* A color shown as a small square: in a saved set's row, and in the sheet a
+   colors link opens. */
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  vertical-align: middle;
+  flex: none;
+}
+.paletteswatches { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+.colorrows dd { display: flex; align-items: center; gap: 8px; }
+/* My colors: a name and Save, then Share, on one line. */
+.mycolors .actionrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mycolors .actionrow input[type=text] { flex: 1 1 200px; min-width: 0; }
 /* Every box that takes typing, including the number ones — which this selector
    used to miss, so they came out in the platform's own chrome and font in the
    middle of rows of these. */
