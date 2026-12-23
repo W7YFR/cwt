@@ -33,6 +33,7 @@ import {
   FRIEND_WPM,
   loadCustomDrills,
   loadFriends,
+  loadPrefs,
   loadUser,
   resetSettings,
   saveCustomDrills,
@@ -44,7 +45,8 @@ import {
   type UserInfo,
 } from "@/io/storage";
 import { useUpperField } from "./useUpperField";
-import { Check, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
+import { Check, ChoiceGroup, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
+import { setLook, type Contrast, type Theme } from "./look";
 import { oneKeysOn, setOneKeys } from "./oneKeys";
 import { fmtSpeed } from "./format";
 import {
@@ -105,6 +107,7 @@ export function UserSettings(): React.ReactElement {
   return (
     <div className="configpanel">
       <UserSection user={user} set={changeUser} />
+      <LookSection />
       <KeySection />
     </div>
   );
@@ -114,6 +117,59 @@ const ONE_KEYS_HELP =
   "Single keys work as shortcuts. On the Send page, Space plays and R records. R also records on the QSO and Echo " +
   "pages. On the Copy page, a letter you type goes into your copy. Turn this off if you use speech input, which can " +
   "type a spoken word as letters. Keys with Option, Alt, Cmd or Ctrl still work, and so do Enter and Esc.";
+
+const THEME_HELP = "Dark or light. System follows your computer's setting.";
+const CONTRAST_HELP =
+  "High contrast draws the page in black and white, with stronger colors and thicker borders. " +
+  "System uses high contrast when your computer asks for more contrast.";
+
+/** How the app looks, on every page: dark or light, and its contrast. */
+function LookSection(): React.ReactElement {
+  const [look, setLookState] = useState(() => {
+    const { theme, contrast } = loadPrefs();
+    return { theme: theme ?? "system", contrast: contrast ?? "system" };
+  });
+  const change = (patch: Partial<typeof look>) => {
+    const next = { ...look, ...patch };
+    setLookState(next);
+    setLook({
+      theme: next.theme === "system" ? undefined : (next.theme as Theme),
+      contrast: next.contrast === "system" ? undefined : (next.contrast as Contrast),
+    });
+  };
+  return (
+    <SettingsForm>
+      <Section name="look" title="Look">
+        <div className="panelgroups">
+          <ChoiceGroup
+            id="theme"
+            label="Theme"
+            help={THEME_HELP}
+            value={look.theme}
+            options={[
+              { value: "system", label: "System" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+            ]}
+            onChange={(v) => change({ theme: v })}
+          />
+          <ChoiceGroup
+            id="contrast"
+            label="Contrast"
+            help={CONTRAST_HELP}
+            value={look.contrast}
+            options={[
+              { value: "system", label: "System" },
+              { value: "standard", label: "Standard" },
+              { value: "high", label: "High" },
+            ]}
+            onChange={(v) => change({ contrast: v })}
+          />
+        </div>
+      </Section>
+    </SettingsForm>
+  );
+}
 
 /** How you use the keyboard, on every page. */
 function KeySection(): React.ReactElement {

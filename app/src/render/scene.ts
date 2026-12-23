@@ -1020,13 +1020,12 @@ function drawMarks(
         ? "none"
         : blockGrade(scene, b);
       ctx.fillStyle = isTarget
-        ? C.tgt
+        ? C["tgt-block"]
         : grade === "warn"
           ? C.warn
           : grade === "bad"
             ? C.bad
             : C.you;
-      ctx.globalAlpha = isTarget ? 0.55 : 1;
       roundRect(ctx, x, y, Math.max(w, 2), MARK_H, 3);
       ctx.fill();
       ctx.globalAlpha = 1;

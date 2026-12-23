@@ -15,6 +15,7 @@ export const PALETTE_KEYS = [
   "panel-2",
   "you",
   "tgt",
+  "tgt-block",
   "ok",
   "warn",
   "bad",
@@ -37,6 +38,7 @@ export const FALLBACK_PALETTE: Palette = {
   "panel-2": "#222937",
   you: "#6aa9ff",
   tgt: "#8b95a7",
+  "tgt-block": "#555e6e",
   ok: "#2fc8c0",
   warn: "#e8c547",
   bad: "#f6565a",
@@ -45,14 +47,28 @@ export const FALLBACK_PALETTE: Palette = {
   mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
 };
 
-/** Read the live palette off an element's computed style. */
+/** Read the live palette off an element's computed style. A colour token
+ *  holds its light and dark values, as `light-dark()`, which a canvas cannot
+ *  read. So each is resolved through a probe's `color`, as the page draws it
+ *  now. */
 export function readPalette(from?: Element | null): Palette {
   if (typeof getComputedStyle !== "function" || !from) return FALLBACK_PALETTE;
   const cs = getComputedStyle(from);
   const out = { ...FALLBACK_PALETTE };
+  const probe = document.createElement("span");
+  probe.hidden = true;
+  from.appendChild(probe);
   for (const key of PALETTE_KEYS) {
     const v = cs.getPropertyValue(`--${key}`).trim();
-    if (v) out[key] = v;
+    if (!v) continue;
+    if (key === "mono") {
+      out[key] = v;
+      continue;
+    }
+    probe.style.color = "";
+    probe.style.color = `var(--${key})`;
+    out[key] = getComputedStyle(probe).color || v;
   }
+  probe.remove();
   return out;
 }

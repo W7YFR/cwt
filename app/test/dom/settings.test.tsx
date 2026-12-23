@@ -158,6 +158,25 @@ describe("the user section", () => {
     expect(loadPrefs().oneKeys).toBe(true);
   });
 
+  it("picks the theme and the contrast, each the system's at first", async () => {
+    const user = userEvent.setup();
+    open();
+    await settle();
+    const pressed = (id: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>(`[data-testid="${id}"] button`)].findIndex((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed("theme"), "System").toBe(0);
+    expect(pressed("contrast"), "System").toBe(0);
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="contrast"] button')[2]!);
+    expect(loadPrefs().contrast).toBe("high");
+    expect(document.documentElement.dataset.contrast).toBe("high");
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="theme"] button')[2]!);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="contrast"] button')[0]!);
+    expect(loadPrefs()).not.toHaveProperty("contrast");
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.contrast;
+  });
+
   it("saves each field as it is typed, and reads it back", async () => {
     const user = userEvent.setup();
     const { unmount } = open();
@@ -555,6 +574,8 @@ describe("Reset", () => {
       landingSeen: 3,
       qsoRagChewModel: "gemma-4-E2B-it-q4f16_1-MLC",
       oneKeys: false,
+      theme: "light",
+      contrast: "high",
       deviceId: "usb-mic",
       charWpm: 30,
       farnsworthWpm: 18,

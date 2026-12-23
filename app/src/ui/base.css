@@ -1,38 +1,44 @@
 /* Dark-first, because this is a signal-analysis view and the blocks read best
-   against a dark ground; light mode swaps the ground and keeps the grade hues. */
+   against a dark ground; light mode swaps the ground and keeps the grade hues.
+   Each colour is written once, its light value then its dark one: the page's
+   `color-scheme` picks between them. That follows the system, or the theme
+   picked in Settings (`data-theme`, see look.ts). */
 :root {
-  --bg: #12151a;
-  --panel: #1a1f27;
-  --panel-2: #222937;
-  --line: #2e3644;
-  --ink: #e6eaf0;
-  --ink-dim: #97a3b6;
-  --ink-faint: #808ba3;
-  --you: #6aa9ff;
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #12151a);
+  --panel: light-dark(#ffffff, #1a1f27);
+  --panel-2: light-dark(#eef1f5, #222937);
+  --line: light-dark(#d5dae2, #2e3644);
+  --ink: light-dark(#1a1f27, #e6eaf0);
+  --ink-dim: light-dark(#5a6577, #97a3b6);
+  --ink-faint: light-dark(#667085, #808ba3);
+  --you: light-dark(#1a5fd0, #6aa9ff);
   /* The same blue, stood back from. A hovered control takes the full --you,
      so an emphasis drawn in it is a control that looks permanently hovered and
      answers a pointer with nothing — the eye is told "this one" and then told
      it again, which is the same as not being told. Mixed toward the resting
      border rather than faded toward the panel: it stays the accent, at less of
      it, and hovering still has somewhere to go. Derived rather than written
-     out, so the light theme's blue carries through with no second value to
-     keep in step. */
+     out, so each theme's blue carries through with no second value to keep in
+     step. */
   --you-quiet: color-mix(in srgb, var(--you) 55%, var(--line));
-  --tgt: #8b95a7;
+  --tgt: light-dark(#5f6b80, #8b95a7);
+  /* The chart's target blocks: the target grey, part way into the panel. */
+  --tgt-block: color-mix(in srgb, var(--tgt) 55%, var(--panel));
   /* Good, near and bad: teal, yellow and red, everywhere in the app. Teal and
      red stay apart for red-green colour blindness, where green and red run
      together. */
-  --ok: #2fc8c0;
-  --warn: #e8c547;
+  --ok: light-dark(#00766f, #2fc8c0);
+  --warn: light-dark(#866500, #e8c547);
   /* A warning band is tinted with the dark theme's yellow in both themes. The
      light theme's --warn is darker, for text on white, and as a tint it reads
      as brown. */
   --warn-band: #e8c547;
-  --bad: #f6565a;
-  --ghost: #4b5566;
+  --bad: light-dark(#cc1f37, #f6565a);
+  --ghost: light-dark(#c2c9d4, #4b5566);
   /* Rests are not graded, so they get a hue outside the green/amber/red scale
      entirely — nothing about a rest is good or bad, it just isn't spacing. */
-  --rest: #a371f7;
+  --rest: light-dark(#8250df, #a371f7);
   /* Shadows under what floats over the page, and the dimming behind a dialog.
      The same in both themes. */
   --shadow-soft: rgb(0 0 0 / .18);
@@ -42,6 +48,8 @@
   --scrim-soft: rgb(10 14 22 / .45);
   /* Text on a control filled with --you. */
   --on-you: #fff;
+  /* The width of a border drawn in --line. */
+  --border-w: 1px;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Height of a control: a button, a select, a text box, a slider. One number,
      so unlike controls sitting beside each other share a center line. */
@@ -50,29 +58,37 @@
      place of it or above it. */
   --band-h: 60px;
 }
+/* A theme picked in Settings, in place of the system's. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* High contrast, picked in Settings or asked for by the system: black or
+   white grounds, all text in full black or white, borders in it at 2px. The
+   hues keep their meaning. */
+:root[data-contrast="high"] {
+  --bg: light-dark(#ffffff, #000000);
+  --panel: light-dark(#ffffff, #000000);
+  --panel-2: light-dark(#ebebeb, #161616);
+  --line: light-dark(#000000, #ffffff);
+  --ink: light-dark(#000000, #ffffff);
+  --ink-dim: light-dark(#000000, #ffffff);
+  --ink-faint: light-dark(#000000, #ffffff);
+  --you: light-dark(#0057e7, #4da3ff);
+  --tgt: light-dark(#000000, #ffffff);
+  --tgt-block: var(--tgt);
+  --ok: light-dark(#005550, #3ee0d6);
+  --warn: light-dark(#5c4500, #ffd84d);
+  --warn-band: #ffd84d;
+  --bad: light-dark(#a3001b, #ff8587);
+  --ghost: light-dark(#555555, #b4b4b4);
+  --rest: light-dark(#5b2bb5, #c9a8ff);
+  --on-you: light-dark(#ffffff, #000000);
+  --border-w: 2px;
+}
 
 /* On a touch screen, every control is a finger's height. */
 @media (pointer: coarse) {
   :root { --control-h: 44px; }
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f6f7f9;
-    --panel: #ffffff;
-    --panel-2: #eef1f5;
-    --line: #d5dae2;
-    --ink: #1a1f27;
-    --ink-dim: #5a6577;
-    --ink-faint: #667085;
-    --you: #1a5fd0;
-    --tgt: #5f6b80;
-    --ok: #00766f;
-    --warn: #866500;
-    --bad: #cc1f37;
-    --ghost: #c2c9d4;
-    --rest: #8250df;
-  }
 }
 
 /* Faint text reads at 4.5 on the page and in a panel, and short of it on a
@@ -140,7 +156,7 @@ header {
      border and no rounding on the edge that meets the window. In from the
      sides by the page's margin, so it lines up with the chart. */
   margin: 0 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-top: 0;
   border-radius: 0 0 12px 12px;
   background: var(--panel);
@@ -376,7 +392,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   padding: 11px 20px;
   /* A panel, like the bands above it. */
   margin: 12px 20px 0;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -621,7 +637,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   padding: 12px 20px;
   /* A panel, like the header above it and the scores below. */
   margin: 12px 20px 0;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -824,7 +840,7 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
 input[type=text], input[type=number], select {
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 8px;
   font-family: var(--mono);
@@ -889,9 +905,12 @@ select {
   background-position: right 11px center;
   background-size: 10px 6px;
 }
+/* The light arrow: with the system light and no theme picked, or Light
+   picked. An image takes no colour from the page, so it is drawn twice. */
 @media (prefers-color-scheme: light) {
-  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  :root:not([data-theme="dark"]) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 }
+:root[data-theme="light"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* A column of two bands like every other group; the row is inside it. */
 .transport { min-width: 0; }
@@ -905,7 +924,7 @@ select {
 button {
   background: var(--panel-2);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   height: var(--control-h);
   padding: 0 12px;
@@ -954,7 +973,7 @@ button.alt.on { background: var(--tgt); border-color: var(--tgt); }
    the view can follow the playhead instead of letting it slide off-screen. */
 .plot {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -981,7 +1000,7 @@ canvas.resizing { cursor: ew-resize; }
   z-index: 10;
   pointer-events: none;
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 9px;
   font-family: var(--mono);
@@ -1025,7 +1044,7 @@ canvas.resizing { cursor: ew-resize; }
   line-height: 1;
   color: var(--ink-dim);
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 4px;
   padding: 2px 5px;
 }
@@ -1038,7 +1057,7 @@ canvas.resizing { cursor: ew-resize; }
   flex-wrap: wrap;
   align-items: center;
   padding: 10px 20px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
 }
 .downloads button { padding: 5px 10px; font-size: 12px; }
 .sw {
@@ -1074,7 +1093,7 @@ canvas.resizing { cursor: ew-resize; }
 }
 .card {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
   overflow-x: auto;
@@ -1094,7 +1113,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td {
   text-align: right;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1317,7 +1336,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   box-sizing: border-box;
   padding: 28px 32px;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   text-align: left;
 }
@@ -1333,7 +1352,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   flex-direction: column;
   gap: 10px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 .panelsec > .uplabel,
 .panelsec > h3 {
@@ -1358,7 +1377,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   justify-content: space-between;
   gap: 10px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 @media (max-width: 480px) {
   .panel { padding: 22px 18px; }
@@ -1405,7 +1424,7 @@ dialog.modal::backdrop { background: none; }
   flex-direction: column;
   gap: 10px;
   padding: 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
   box-shadow: 0 18px 48px var(--shadow-strong);
@@ -1433,7 +1452,7 @@ dialog.modal::backdrop { background: none; }
 .dialog > .permodel .note { font-size: 12px; color: var(--ink-dim); margin-top: -4px; }
 .dialog > .caution p { margin: 0; font-size: 13px; line-height: 1.55; }
 .dialog > .caution p + p { margin-top: 8px; }
-.dialog > .caution { padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: 8px; background: var(--panel-2); }
+.dialog > .caution { padding: 8px 12px; border: var(--border-w) solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: 8px; background: var(--panel-2); }
 .dialog > label.check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink); }
 .dialog > .hint { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
 .dialog > label {
@@ -1449,7 +1468,7 @@ dialog.modal::backdrop { background: none; }
   resize: vertical;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 8px;
   font-family: var(--mono);
@@ -1553,7 +1572,7 @@ dialog.modal::backdrop { background: none; }
   max-height: min(320px, 50vh);
   overflow-y: auto;
   padding-bottom: 4px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--bg);
 }
@@ -1667,7 +1686,7 @@ dialog.modal::backdrop { background: none; }
    end to reach is not a way out. */
 .soundpath, .qsohelp { overflow: hidden; }
 .soundpath .prose, .qsohelp .prose { flex: 1; min-height: 0; overflow-y: auto; }
-.soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: var(--border-w) solid var(--line); }
 /* Focus goes here on open so Escape has somewhere to land, and a ring around
    the whole sheet reads as an error rather than as a place to type. */
 .soundpath:focus, .qsohelp:focus { outline: none; }
@@ -1830,7 +1849,7 @@ dialog.modal::backdrop { background: none; }
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
 }
 /* Inside the wizard it is a notice in a column, not a band across a page. */
 .calibrate .banner { min-height: 0; display: block; }
@@ -1846,7 +1865,7 @@ dialog.modal::backdrop { background: none; }
    no header under it, it closes the panel the way the header does. */
 .app > .banner {
   margin: 0 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-top: 0;
 }
 .app > .banner:not(:has(~ header)) { border-radius: 0 0 12px 12px; }
@@ -1979,7 +1998,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--bg);
 }
@@ -2016,7 +2035,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 @media (max-width: 480px) {
   .calibrate .calsetup { grid-template-columns: 1fr; }
 }
-.calibrate .banner { border: 1px solid var(--line); border-radius: 8px; max-width: 52ch; }
+.calibrate .banner { border: var(--border-w) solid var(--line); border-radius: 8px; max-width: 52ch; }
 
 .calibrate .prompt {
   font-size: clamp(22px, 4vw, 34px);
@@ -2078,7 +2097,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   align-items: center;
   gap: 6px;
   padding: 14px 18px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   max-width: 46ch;
@@ -2259,7 +2278,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   justify-content: space-between;
   gap: 14px;
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
 }
@@ -2288,7 +2307,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   resize: vertical;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 8px;
   font-family: var(--mono);
@@ -2302,7 +2321,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   font-size: 13px;
@@ -2353,7 +2372,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   align-items: center;
   gap: 8px;
   padding: 14px 18px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   max-width: 46ch;
@@ -2489,7 +2508,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   max-height: 45vh;
   overflow: auto;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
@@ -2518,7 +2537,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   bottom: 8px;
   z-index: 60;
   padding: 6px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
@@ -2543,11 +2562,11 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   display: grid;
   gap: 12px;
 }
-.debugpanel section { border-top: 1px solid var(--line); padding-top: 12px; }
+.debugpanel section { border-top: var(--border-w) solid var(--line); padding-top: 12px; }
 .debugpanel .debugbar { display: flex; gap: 6px; }
 .debugpanel label.check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .debugevent { padding: 4px 0; overflow-wrap: anywhere; }
-.debugevent + .debugevent { border-top: 1px dashed var(--line); }
+.debugevent + .debugevent { border-top: var(--border-w) dashed var(--line); }
 .debugtools { display: flex; flex-wrap: wrap; gap: 6px; }
 .debugtools > div { flex-basis: 100%; }
 .debugsave:has(.debugtools:empty) { display: none; }
@@ -2621,7 +2640,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   min-height: 0;
   overflow-y: auto;
   padding-left: 24px;
-  border-left: 1px solid var(--line);
+  border-left: var(--border-w) solid var(--line);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -2816,14 +2835,14 @@ header .modeswitch button { white-space: nowrap; }
    with the text. */
 /* Set off from the lines by a dashed rule from the text on, so it reads
    as the QSO's summary. A solid rule is where one QSO ends. */
-.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: 8px; margin-top: 6px; padding-top: 12px; border-top: var(--border-w) dashed var(--line); }
 /* Where one QSO ends and the next begins. */
-.qsolog .qsodivider { height: 0; margin: 6px 0; border-top: 1px solid var(--line); }
+.qsolog .qsodivider { height: 0; margin: 6px 0; border-top: var(--border-w) solid var(--line); }
 /* A QSO in the log: its lines across the whole width. Under them, its
    report's two halves side by side, lined up with the text. */
 .qsolog > li.qsogroup { display: flex; flex-direction: column; gap: 12px; }
 .qsolog .qsoreport { display: flex; flex-wrap: wrap; gap: 12px 24px; min-width: 0; margin-top: 4px; }
-.qsolog .qsoreport table + table { padding-left: 24px; border-left: 1px solid var(--line); }
+.qsolog .qsoreport table + table { padding-left: 24px; border-left: var(--border-w) solid var(--line); }
 .qsolines {
   min-width: 0;
   list-style: none;
@@ -2864,7 +2883,7 @@ header .modeswitch button { white-space: nowrap; }
   column-gap: 16px;
   align-items: start;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   font: 16px var(--mono);
 }
 .qsolog .bookhead .bookline { padding: 0 0 8px; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
@@ -2893,7 +2912,7 @@ header .modeswitch button { white-space: nowrap; }
   text-transform: uppercase;
   color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 10px;
 }
@@ -2922,7 +2941,7 @@ header .modeswitch button { white-space: nowrap; }
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 32px;
   padding: 10px 0 14px calc(2.5rem + 16px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   background: color-mix(in srgb, var(--panel-2) 40%, transparent);
 }
 .qsolog .bookbody .qsoreport { padding: 0 16px 0 0; border-left: 0; }
@@ -3166,7 +3185,7 @@ header .modeswitch button { white-space: nowrap; }
    so it is seen. Its row has no ? to hold the help column open, so it keeps
    that column's width, the ? and the gap, clear on its own. */
 .viewpanel.formpanel .group > .progressbox { grid-column: 2; margin-right: calc(15px + 14px); }
-.progressbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.progressbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: var(--border-w) solid var(--line); border-radius: 8px; background: var(--panel-2); }
 .progressbox .progresshead { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .progressbox .progresshead span { color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .progressbox .progressfoot { display: flex; justify-content: flex-end; }
@@ -3231,7 +3250,7 @@ header .modeswitch button { white-space: nowrap; }
    separate groups of settings; see `.subgroup`. */
 .viewpanel.formpanel .panelrow > .panelgroups {
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   padding: 0 14px;
   gap: 0;
@@ -3242,7 +3261,7 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .subgroup > .group { padding: 5px 0; }
 /* A line across the panel between two parts of one section: the microphone
    and the Vail adapter, under Input. */
-.viewpanel.formpanel .panelgroups > .paneldivider { border-top: 1px solid var(--line); margin: 6px 0; }
+.viewpanel.formpanel .panelgroups > .paneldivider { border-top: var(--border-w) solid var(--line); margin: 6px 0; }
 /* A line between groups of settings that belong together, and none between
    the settings inside one. */
 /* A group of settings that belong together, on a faintly shaded block
@@ -3360,7 +3379,7 @@ header .modeswitch button { white-space: nowrap; }
   width: max-content;
   max-width: min(300px, calc(100vw - 24px));
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   box-shadow: 0 6px 18px var(--shadow);
@@ -3418,7 +3437,7 @@ header .modeswitch button { white-space: nowrap; }
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-left: 1px solid var(--line);
+  border-left: var(--border-w) solid var(--line);
   box-shadow: -12px 0 32px var(--shadow-soft);
   outline: none;
 }
@@ -3438,7 +3457,7 @@ header .modeswitch button { white-space: nowrap; }
   display: flex;
   gap: 2px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
   flex: none;
@@ -3494,7 +3513,7 @@ header .modeswitch button { white-space: nowrap; }
 /* The microphone in use, in the header corner: a button, so it reads like
    the calibration chip but opens Settings at Input. */
 .micchip {
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 999px;
   background: var(--panel);
   height: auto;
@@ -3520,7 +3539,7 @@ header .modeswitch button { white-space: nowrap; }
   gap: 8px 10px;
   padding-top: 10px;
   margin-top: 2px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 .toolactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; flex: 1 1 auto; min-width: 0; }
 .toolactions > .recordbar { flex: 0 1 auto; }
@@ -3554,7 +3573,7 @@ header .modeswitch button { white-space: nowrap; }
   min-width: 300px;
   max-width: min(640px, calc(100vw - 32px));
   padding: 12px 16px 12px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   box-shadow: 0 12px 32px var(--shadow);
@@ -3626,7 +3645,7 @@ header .modeswitch button { white-space: nowrap; }
     flex-wrap: wrap;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--panel);
-    border-top: 1px solid var(--line);
+    border-top: var(--border-w) solid var(--line);
     box-shadow: 0 -6px 18px var(--shadow-soft);
   }
   .toolactions > .recordbar { flex-wrap: nowrap; }
@@ -3768,7 +3787,7 @@ header .modeswitch button { white-space: nowrap; }
   gap: 14px;
   min-height: 320px;
   padding: 24px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--bg);
 }

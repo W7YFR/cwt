@@ -12,7 +12,8 @@ import axe from "axe-core";
 import { App } from "@/ui/App";
 import { ShareConfirm } from "@/ui/Share";
 import { decodeShared, encodeShared } from "@/io/share";
-import { loadPrefs } from "@/io/storage";
+import { loadPrefs, savePrefs } from "@/io/storage";
+import { applyLook } from "@/ui/look";
 import "@/ui/base.css";
 
 let container: HTMLDivElement;
@@ -89,9 +90,29 @@ afterEach(async () => {
   container.remove();
   await new Promise((r) => setTimeout(r, 30));
   localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.contrast;
 });
 
 describe("axe", () => {
+  // Each look a person can pick, on each page, contrast included.
+  for (const look of [
+    { theme: "dark", contrast: "standard" },
+    { theme: "light", contrast: "standard" },
+    { theme: "dark", contrast: "high" },
+    { theme: "light", contrast: "high" },
+  ] as const) {
+    it(`finds nothing serious on any page, ${look.theme} with ${look.contrast} contrast`, async () => {
+      savePrefs({ ...loadPrefs(), ...look });
+      applyLook();
+      await mount();
+      for (const name of ["Send", "Copy", "QSO", "Echo"]) {
+        await toPage(name);
+        expect(await violations(), name).toEqual([]);
+      }
+    });
+  }
+
   it("finds nothing serious on the landing screen or in Need help?", async () => {
     await mount();
     expect(await violations()).toEqual([]);
