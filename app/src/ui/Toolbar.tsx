@@ -157,6 +157,7 @@ export function QuickChip({
   locked = false,
   widest,
   width,
+  onOpen,
   children,
 }: {
   id: string;
@@ -174,9 +175,14 @@ export function QuickChip({
   /** A fixed width for the popover, for one whose settings change shape with
    *  its value, as Mode's do. Otherwise it keeps the width it opened at. */
   width?: number;
+  /** Told each time the popover opens or closes. */
+  onOpen?(open: boolean): void;
   children: React.ReactNode;
 }): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const told = useRef(onOpen);
+  told.current = onOpen;
+  useEffect(() => told.current?.(open), [open]);
   const root = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -189,6 +195,10 @@ export function QuickChip({
   useEffect(() => {
     if (locked) setOpen(false);
   }, [locked]);
+  // Settings opening, as a link inside goes there, takes the popover's place.
+  useEffect(() => {
+    if (settings.open) setOpen(false);
+  }, [settings.open]);
   return (
     <div className="quick" ref={root}>
       <button

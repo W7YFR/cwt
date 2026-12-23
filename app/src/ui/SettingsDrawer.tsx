@@ -45,8 +45,9 @@ interface PageTab {
 interface Host {
   open: boolean;
   tab: SettingsTab;
-  /** Open the drawer at a tab, or at the one last open. */
-  show(tab?: SettingsTab): void;
+  /** Open the drawer at a tab, or at the one last open. With `at`, scroll
+   *  to the part of the tab marked `data-settings-at` with that name. */
+  show(tab?: SettingsTab, at?: string): void;
   close(): void;
   toggle(): void;
   setTab(tab: SettingsTab): void;
@@ -102,10 +103,29 @@ export function SettingsProvider({ children }: { children: React.ReactNode }): R
   const [pageTabs, setPageTabsRaw] = useState<readonly PageTab[]>([]);
   const [locked, setLocked] = useState(false);
   const setPageTabs = useCallback((tabs: readonly PageTab[] | null) => setPageTabsRaw(tabs ?? []), []);
-  const show = useCallback((at?: SettingsTab) => {
-    if (at) setTabRaw(at);
+  const [scrollTo, setScrollTo] = useState<{ at: string } | null>(null);
+  const show = useCallback((tabAt?: SettingsTab, at?: string) => {
+    if (tabAt) setTabRaw(tabAt);
     setOpen(true);
+    if (at) setScrollTo({ at });
   }, []);
+  // The tab draws a frame or two after the drawer opens, so look for the part
+  // a few frames running.
+  useEffect(() => {
+    if (!scrollTo) return;
+    let frame = 0;
+    let tries = 0;
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(`[data-settings-at="${scrollTo.at}"]`);
+      if (el) {
+        el.scrollIntoView({ block: "start" });
+        setScrollTo(null);
+      } else if (++tries < 30) frame = requestAnimationFrame(look);
+      else setScrollTo(null);
+    };
+    frame = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(frame);
+  }, [scrollTo]);
   const close = useCallback(() => setOpen(false), []);
   const toggle = useCallback(() => setOpen((o) => !o), []);
   const host = useMemo<Host>(

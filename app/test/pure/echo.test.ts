@@ -2,7 +2,7 @@
  * the speed moves, and where the words come from. */
 
 import { describe, expect, it } from "vitest";
-import { afterRight, afterWrong, check, pointsFor, savedRunOf, settingsOf, totalsOf, DEFAULT_SETTINGS, type Round } from "@/echo/echo";
+import { afterRight, afterWrong, check, listsOf, pointsFor, savedRunOf, settingsOf, totalsOf, DEFAULT_SETTINGS, type Round } from "@/echo/echo";
 import { drawFrom, dxCall, listWords, progressionFrom, randomEchoCall, STEPS, stepWords, wordsIn } from "@/echo/words";
 import { seeded } from "@/audio/qsb";
 import { overEnded } from "@/timing/live";
@@ -226,20 +226,34 @@ describe("how soon a turn ends", () => {
   });
 });
 
-/** One letter changed, added or taken away. */
-function oneApart(a: string, b: string): boolean {
+/** `b` is `a` with one letter changed, or one letter added. Never one taken
+ *  away. */
+function oneOn(a: string, b: string): boolean {
   if (a.length === b.length) return [...a].filter((c, i) => c !== b[i]).length === 1;
-  const [short, long] = a.length < b.length ? [a, b] : [b, a];
-  if (long.length - short.length !== 1) return false;
-  return [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+  if (b.length !== a.length + 1) return false;
+  return [...b].some((_, i) => b.slice(0, i) + b.slice(i + 1) === a);
 }
 
+describe("lists as stored", () => {
+  const list = { id: "a", name: "Calls", words: ["W1AW"], at: 0, file: false };
+
+  it("gives a list from before its own order the order the page used then", () => {
+    expect(listsOf([list], false)[0]!.shuffled).toBe(false);
+    expect(listsOf([list], true)[0]!.shuffled).toBe(true);
+  });
+
+  it("keeps a list's own order, and drops a list that does not check", () => {
+    expect(listsOf([{ ...list, shuffled: false }, { id: 7 }], true)).toEqual([{ ...list, shuffled: false }]);
+    expect(listsOf("junk", true)).toEqual([]);
+  });
+});
+
 describe("progression", () => {
-  it("moves one letter at a time within each ladder", () => {
+  it("changes or adds one letter at a time within each ladder, and never takes one away", () => {
     for (const step of STEPS) {
       for (const ladder of step.ladders) {
         const words = ladder.split(" ");
-        for (let i = 1; i < words.length; i++) expect(oneApart(words[i - 1]!, words[i]!), `${words[i - 1]} → ${words[i]}`).toBe(true);
+        for (let i = 1; i < words.length; i++) expect(oneOn(words[i - 1]!, words[i]!), `${words[i - 1]} → ${words[i]}`).toBe(true);
       }
     }
   });
@@ -252,6 +266,11 @@ describe("progression", () => {
       for (const w of words) expect([...w].every((c) => known.includes(c)), w).toBe(true);
       for (const c of step.adds) expect(words.some((w) => w.includes(c)), c).toBe(true);
     }
+  });
+
+  it("sends no word twice", () => {
+    const all = STEPS.flatMap(stepWords);
+    expect(all.filter((w, i) => all.indexOf(w) !== i)).toEqual([]);
   });
 
   it("starts at the step chosen and wraps to step 1", () => {

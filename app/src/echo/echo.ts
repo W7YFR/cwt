@@ -42,7 +42,6 @@ export interface EchoSettings {
   stepOnly: boolean;
   /** The list My list sends, by id. */
   listId: string | null;
-  shuffled: boolean;
   length: RunLength;
   words: number;
   minutes: number;
@@ -68,7 +67,6 @@ export const DEFAULT_SETTINGS: EchoSettings = {
   step: 1,
   stepOnly: false,
   listId: null,
-  shuffled: true,
   length: "words",
   words: 25,
   minutes: 5,
@@ -125,7 +123,6 @@ export function settingsOf(raw: unknown): EchoSettings {
     step: typeof r.step === "number" && Number.isInteger(r.step) && r.step >= 1 && r.step <= STEPS.length ? r.step : d.step,
     stepOnly: typeof r.stepOnly === "boolean" ? r.stepOnly : d.stepOnly,
     listId: typeof r.listId === "string" ? r.listId : null,
-    shuffled: typeof r.shuffled === "boolean" ? r.shuffled : d.shuffled,
     length: oneOf(r.length, ["words", "time", "endless"] as const, d.length),
     words: oneOf(r.words, WORD_COUNTS, d.words),
     minutes: oneOf(r.minutes, MINUTES, d.minutes),
@@ -339,6 +336,17 @@ export interface EchoList {
   at: number;
   /** Opened from a file, not typed in. */
   file: boolean;
+  /** The words come in a random order, not as listed. */
+  shuffled: boolean;
+}
+
+/** The lists as stored, checked. A list from before each list had its own
+ *  order takes `shuffled`, the order the page used for every list then. */
+export function listsOf(raw: unknown, shuffled: boolean): EchoList[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((v) => (v && typeof v === "object" && typeof (v as Partial<EchoList>).shuffled !== "boolean" ? { ...v, shuffled } : v) as unknown)
+    .filter(isList);
 }
 
 export function isList(v: unknown): v is EchoList {
@@ -350,6 +358,7 @@ export function isList(v: unknown): v is EchoList {
     Array.isArray(l.words) &&
     l.words.every((w) => typeof w === "string") &&
     typeof l.at === "number" &&
-    typeof l.file === "boolean"
+    typeof l.file === "boolean" &&
+    typeof l.shuffled === "boolean"
   );
 }

@@ -125,7 +125,6 @@ const ECHO_ROWS: Readonly<Record<Exclude<keyof EchoSettings, "listId" | "adapter
   portable: { name: "Sometimes add /P or /M" },
   wordList: { name: "Word list", value: choice({ ham: "Ham words", common: "Common words", both: "Both" }) },
   letters: { name: "Letters", value: span },
-  shuffled: { name: "Order", value: (v) => (v ? "Shuffled" : "As listed") },
   length: { name: "Run length", value: choice({ words: "Words", time: "Time", endless: "Endless" }) },
   words: { name: "Words" },
   minutes: { name: "Minutes" },
