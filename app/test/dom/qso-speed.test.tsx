@@ -17,6 +17,7 @@ import {
   until,
   settingsTab,
   useQsoRig,
+  wait,
   yourTurn,
 } from "../qso-rig";
 
@@ -85,7 +86,10 @@ describe("the key on the station's lines", () => {
     expect(tip(), "hidden at first").toBeUndefined();
     fireEvent.mouseEnter(mark!);
     expect(tip(), "shown on hover").toBeDefined();
+    // It waits a moment, so the pointer can cross onto it.
     fireEvent.mouseLeave(mark!);
+    expect(tip(), "kept while the pointer crosses").toBeDefined();
+    await wait(200);
     expect(tip(), "gone after").toBeUndefined();
     expect($('.qsolog li.them [data-testid="qso-line-wpm"]')!.textContent).toBe(`${WPM} wpm`);
   });

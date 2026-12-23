@@ -62,7 +62,7 @@ import { sentSpeed, type Fist } from "@/timing/fist";
 import { targetTiming } from "@/timing/model";
 import { IconChevron, IconEdit, IconPlay, IconStop } from "./Icons";
 import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
-import { drawerOpen } from "./Drawer";
+import { modalOpen } from "./Modal";
 import { DownloadItem, MenuHeading, MoreMenu, PlayItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
 import { ShareItem } from "./Share";
 import { ALT, altOf, MOD } from "./modKey";
@@ -101,6 +101,7 @@ import {
   KeyStyleGroup,
   KeyMark,
   ModelMark,
+  WRITING,
   keyName,
   paddleLabel,
   STRAIGHT_SPEED_HELP,
@@ -1978,7 +1979,7 @@ export function QsoScreen({
   const partKeys = useRef({ letter: () => {}, fromWord: (_el: EventTarget | null) => {} });
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (drawerOpen()) return;
+      if (modalOpen()) return;
       // Option+Shift+R: R, from anywhere, a box or a slot too.
       if (ev.altKey && ev.shiftKey && !ev.metaKey && !ev.ctrlKey && ev.code === "KeyR") {
         ev.preventDefault();
@@ -2174,7 +2175,7 @@ export function QsoScreen({
         {tunable && (
           <>
             <MenuHeading>Pitch</MenuHeading>
-            <button type="button" role="menuitem" data-testid="qso-station-pitch" onClick={() => setPitchDialog(true)}>
+            <button type="button" data-testid="qso-station-pitch" onClick={() => setPitchDialog(true)}>
               Set {them.call}'s pitch…
             </button>
           </>
@@ -2511,7 +2512,7 @@ export function QsoScreen({
       setNote("");
     };
     return labels.map((label, k) => (
-      <span key={label} className="bookcell">
+      <span key={label} className="bookcell" role={cell}>
         <input
           id={`qso-item-${n}-${k}`}
           className="bookbox"
@@ -2744,6 +2745,9 @@ export function QsoScreen({
       : lines.length > 0
         ? "Press Start for a new QSO."
         : "Press Start, then call CQ."
+    : writing
+      ? // The robot in the log says so too, but only to the eye.
+        WRITING.reply
     : phase === "listening"
       ? qso.current.stage === "cq"
         ? "Call CQ to make a contact."
@@ -2758,6 +2762,16 @@ export function QsoScreen({
             ? "Type each item as you hear it."
             : "Listen to the station.";
 
+
+  /* The score of the QSO last logged, for a screen reader. Its row shows it,
+     and a row is not read out as it comes. */
+  const logged = theirText === "exchange" ? closed.at(-1) : undefined;
+  const loggedRows = logged === undefined ? [] : (reportRows(logged) ?? []).filter((r) => r.from === "them" && r.sent !== "");
+  const loggedSay =
+    logged === undefined || loggedRows.length === 0
+      ? ""
+      : `QSO ${qsoGroups(lines).findIndex((g) => g.qso === logged) + 1} logged: ` +
+        `${loggedRows.filter((r) => r.ok === true).length} of ${loggedRows.length} right.`;
 
   /* A run under way: its format, the QSOs made, and in an MST the serial
      number you send next. */
@@ -2849,14 +2863,28 @@ export function QsoScreen({
      the station copied of yours. */
   const book = theirText === "exchange";
   const bookLabels = (n: number) => itemLabels(ends[n] ?? qso.current);
+  /** The logbook as a table to a screen reader, so each item is read with its
+   *  heading. Only when every QSO in it is a row: a script's QSO shows its
+   *  lines instead. Each row's line is the row, its lines and report below it
+   *  a row of one cell. */
+  const bookTable = book && qsoGroups(lines).every((group) => !isScript(ends[group.qso] ?? qso.current));
+  const cell = bookTable ? "cell" : undefined;
   /** The logbook's headings: #, then the items. Again wherever the items
    *  change, as from a plain CQ to a POTA run. */
   const bookHead = (labels: readonly string[], key: string): React.ReactElement => (
-    <li key={`head ${key}`} className="bookhead" aria-hidden="true" style={{ "--items": labels.length } as React.CSSProperties}>
-      <span className="bookline">
-        <span className="bookn">#</span>
+    <li
+      key={`head ${key}`}
+      className="bookhead"
+      role={bookTable ? "none" : undefined}
+      aria-hidden={bookTable ? undefined : "true"}
+      style={{ "--items": labels.length } as React.CSSProperties}
+    >
+      <span className="bookline" role={bookTable ? "row" : undefined}>
+        <span className="bookn" role={bookTable ? "columnheader" : undefined}>
+          #
+        </span>
         {labels.map((l) => (
-          <span key={l} className="bookcell">
+          <span key={l} className="bookcell" role={bookTable ? "columnheader" : undefined}>
             {l}
           </span>
         ))}
@@ -2877,11 +2905,13 @@ export function QsoScreen({
       return (
         <Fragment key={group.at[0]}>
           {head}
-          <li className="bookrow now" data-testid="qso-items" style={style}>
-            <span className="bookline">
-              <span className="bookn">{g + 1}</span>
+          <li className="bookrow now" data-testid="qso-items" style={style} role={bookTable ? "none" : undefined}>
+            <span className="bookline" role={bookTable ? "row" : undefined}>
+              <span className="bookn" role={cell}>
+                {g + 1}
+              </span>
               {itemBoxes(n)}
-              <span className="bookend">
+              <span className="bookend" role={cell}>
                 {status && (
                   <span className="bookstatus" data-state={state}>
                     {status}
@@ -2908,33 +2938,36 @@ export function QsoScreen({
     return (
       <Fragment key={group.at[0]}>
         {head}
-        <li className={isOpen ? "bookrow done open" : "bookrow done"} data-testid="qso-book-row" style={style}>
+        <li className={isOpen ? "bookrow done open" : "bookrow done"} data-testid="qso-book-row" style={style} role={bookTable ? "none" : undefined}>
           <span
             className="bookline"
+            role={bookTable ? "row" : undefined}
             onClick={(e) => {
               // The row opens on a click, but not one on its buttons.
-              if ((e.target as Element).closest("button, [role=menu], [role=menuitem]")) return;
+              if ((e.target as Element).closest("button, .menu")) return;
               toggle();
             }}
           >
-            <span className="bookn">{g + 1}</span>
+            <span className="bookn" role={cell}>
+              {g + 1}
+            </span>
             {labels.map((label, k) => {
               const r = rows[k];
               if (!r || r.sent === "") {
                 return (
-                  <span key={label} className="bookcell" data-ok="null">
+                  <span key={label} className="bookcell" role={cell} data-ok="null">
                     —
                   </span>
                 );
               }
               return (
-                <span key={label} className={r.ok === false ? "bookcell bad" : "bookcell"} data-ok={String(r.ok)}>
+                <span key={label} className={r.ok === false ? "bookcell bad" : "bookcell"} role={cell} data-ok={String(r.ok)}>
                   {r.copied === null ? "—" : r.copied || <span className="missed">(missed)</span>}
                   {r.ok === false && <span className="booksent">sent {r.sent}</span>}
                 </span>
               );
             })}
-            <span className="bookend">
+            <span className="bookend" role={cell}>
               {counted.length > 0 && (
                 <span className={right === counted.length ? "bookscore all" : "bookscore"} data-testid="qso-book-score">
                   {right} of {counted.length}
@@ -2958,8 +2991,8 @@ export function QsoScreen({
           </span>
           {/* Its lines and the rest of its report, open or closed by the
               height of a grid row, so the change can move. */}
-          <div className="bookmore" inert={!isOpen}>
-            <div className="bookinner">
+          <div className="bookmore" inert={!isOpen} role={bookTable ? "row" : undefined}>
+            <div className="bookinner" role={cell} aria-colspan={bookTable ? labels.length + 2 : undefined}>
               <div className="bookbody">
                 <ol className="qsolines">{group.at.map(lineItem)}</ol>
                 {qsoReport(n)}
@@ -3372,12 +3405,17 @@ export function QsoScreen({
       />
 
       <main className="panel qso" data-testid="qso">
+        {/* The page's heading, for a screen reader: the page switch shows the name. */}
+        <h2 className="visually-hidden">QSO</h2>
         <div className="qsotop">
           <div className="copyhead" role="status" aria-live="polite">
             <span className="uplabel" data-testid="qso-state" data-state={state}>
               {STATE_WORDS[state]}
             </span>
             <span className="copysay qsostatus">{status}</span>
+            <span className="visually-hidden" data-testid="qso-logged">
+              {loggedSay}
+            </span>
             {run && tally && (
               <span className="hint qsotally" data-testid="qso-tally" data-format={run.format} data-made={run.made}>
                 {tally}
@@ -3429,7 +3467,13 @@ export function QsoScreen({
               atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < END_SLACK_PX;
             }}
           >
-            <ol className="qsolog" data-testid="qso-log" onMouseUp={onLogMouseUp}>
+            <ol
+              className="qsolog"
+              data-testid="qso-log"
+              role={bookTable ? "table" : undefined}
+              aria-label={bookTable ? "Logbook" : undefined}
+              onMouseUp={onLogMouseUp}
+            >
               {/* Each QSO: its lines, and its report beside them once it is
                   over. A line divides one QSO from the next. */}
               {book && bookHead(bookLabels(qsoGroups(lines)[0]?.qso ?? qsoNo.current), "first")}

@@ -15,7 +15,7 @@ import { isDevBuild } from "@/build-info";
 import { ACCEPTED } from "@/capture/file";
 import type { Profile } from "@/io/profiles";
 import { DevicePicker } from "./Record";
-import { drawerOpen } from "./Drawer";
+import { modalOpen } from "./Modal";
 import { SoundPathHelp } from "./SoundPath";
 import { useRecorder, type RecorderHandle } from "./useRecorder";
 import { Wordmark } from "./Wordmark";
@@ -153,7 +153,7 @@ export function Landing(props: LandingProps): React.ReactElement {
   useEffect(() => {
     if (help) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== "Enter" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || drawerOpen()) return;
+      if (e.key !== "Enter" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || modalOpen()) return;
       const at = document.activeElement;
       if (at && at !== document.body) return;
       e.preventDefault();
@@ -164,7 +164,7 @@ export function Landing(props: LandingProps): React.ReactElement {
   }, [help, onPractice]);
 
   return (
-    <div className="landing">
+    <main className="landing">
       <CallsignLink />
       <Wordmark art={visitWordmark()} />
 
@@ -206,6 +206,7 @@ export function Landing(props: LandingProps): React.ReactElement {
         ref={fileInput}
         className="visually-hidden"
         tabIndex={-1}
+        aria-hidden="true"
         type="file"
         accept={ACCEPTED}
         onChange={(e) => {
@@ -222,7 +223,7 @@ export function Landing(props: LandingProps): React.ReactElement {
       </p>
 
       {help && <SoundPathHelp onClose={() => setHelp(false)} />}
-    </div>
+    </main>
   );
 }
 

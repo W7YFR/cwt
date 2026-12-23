@@ -7,19 +7,22 @@ import { gradeCopy, type Column, type Mark } from "@/qso/show";
  *  where each one is in its audio. */
 export type SentAttrs = (k: number) => Record<string, string | number>;
 
-/** Marked characters: a dot under each one `dot` picks, blue if right, red
- *  if not. Spaces, gaps and the characters it does not pick have none.
- *  `attrs` takes each character's place in the line, from `first`, or with
- *  `at`, the place of the character sent that each mark lines up with. */
+/** Marked characters: a mark under each one `dot` picks, a blue dot if
+ *  right, a red bar if wrong, and a red ring if `missed` says it was missed.
+ *  Spaces, gaps and the characters it does not pick have none. `attrs` takes
+ *  each character's place in the line, from `first`, or with `at`, the place
+ *  of the character sent that each mark lines up with. */
 export function Marked({
   marks,
   dot,
+  missed,
   attrs,
   first = 0,
   at,
 }: {
   marks: readonly Mark[];
   dot(ok: boolean): boolean;
+  missed?: (i: number) => boolean;
   attrs?: SentAttrs | undefined;
   first?: number;
   at?: readonly (number | null)[] | undefined;
@@ -35,7 +38,7 @@ export function Marked({
       {marks.map((m, i) => (
         <span
           key={i}
-          className={m.ok === null || !dot(m.ok) ? undefined : m.ok ? "cright" : "cwrong"}
+          className={m.ok === null || !dot(m.ok) ? undefined : m.ok ? "cright" : missed?.(i) ? "cwrong cmissed" : "cwrong"}
           {...attrsOf(m, i)}
         >
           {m.text}
@@ -46,8 +49,8 @@ export function Marked({
 }
 
 /** Your copy, with a blue dot under each character you got right and a red
- *  one under each you got wrong. A character you left out is a blank with a
- *  red dot, so a copy short of the line does not look whole. The sent
+ *  bar under each you got wrong. A character you left out is a blank with a
+ *  red ring, so a copy short of the line does not look whole. The sent
  *  characters are not shown, so nothing says what you missed. */
 export function RightOnly({
   sent,
@@ -83,13 +86,14 @@ export function RightOnly({
   });
   return (
     <span className="text rightonly" data-testid={testId}>
-      <Marked marks={marks} dot={() => true} attrs={attrs} at={at} />
+      <Marked marks={marks} dot={() => true} missed={(i) => marks[i]!.text === " " && marks[i]!.ok === false} attrs={attrs} at={at} />
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }
 
-/** Your copy exactly as you typed it, a dot under each character: blue if
- *  right, red if not. Nothing is added for what you missed, so it lines up
+/** Your copy exactly as you typed it, a mark under each character: a blue
+ *  dot if right, a red bar if not. Nothing is added for what you missed, so it lines up
  *  with the same copy in a box. */
 export function YourMarks({
   sent,
@@ -113,6 +117,7 @@ export function YourMarks({
   return (
     <span className="text yourmarks" data-testid={testId}>
       <Marked marks={grade.yours} dot={() => true} attrs={attrs} at={grade.yourSent} />
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }
@@ -144,8 +149,9 @@ export function YourCopy({
   );
 }
 
-/** What was sent, a red dot under each character your copy missed. A row of
- *  its own, under your copy as it already shows. */
+/** What was sent, a red mark under each character your copy did not get: a
+ *  bar where you typed another, a ring where you typed none. A row of its
+ *  own, under your copy as it already shows. */
 export function SentMarks({
   sent,
   typed,
@@ -155,9 +161,11 @@ export function SentMarks({
   typed: string;
   attrs?: SentAttrs | undefined;
 }): React.ReactElement {
+  const grade = gradeCopy(sent, typed);
+  const gone = sentMissed(grade.columns);
   return (
     <span className="text sentmarks" data-testid="copy-answer">
-      <Marked marks={gradeCopy(sent, typed).sent} dot={(ok) => !ok} attrs={attrs} />
+      <Marked marks={grade.sent} dot={(ok) => !ok} missed={(i) => gone[i] ?? false} attrs={attrs} />
     </span>
   );
 }
@@ -181,6 +189,15 @@ function count(marks: readonly Mark[]): number {
   return marks.filter((m) => m.ok !== null).length;
 }
 
+/** For each character sent, in order, whether your copy has nothing over it:
+ *  missed, not copied wrong. */
+function sentMissed(columns: readonly Column[]): boolean[] {
+  return columns.flatMap((col) => {
+    const none = !col.yours.some((m) => m.ok !== null);
+    return col.sent.map(() => none);
+  });
+}
+
 /** For each column, the place of the character sent that it lines up with,
  *  counted from 0. A column with nothing sent takes the place before it, or
  *  the first. A space between words has none. */
@@ -195,9 +212,78 @@ function columnPlaces(columns: readonly Column[]): (number | null)[] {
   });
 }
 
+/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${end}`;
+}
+
+/** Runs of word numbers, such as 2nd word, 4th to 6th words, or from the
+ *  7th word when the run goes to the last word. */
+function wordRuns(at: readonly number[], words: number): string {
+  const runs: [number, number][] = [];
+  for (const n of at) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === n - 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs
+    .map(([a, b]) =>
+      b === words && b > a ? `from the ${ordinal(a)} word` : a === b ? `${ordinal(a)} word` : `${ordinal(a)} to ${ordinal(b)} words`,
+    )
+    .join(", ");
+}
+
+/** A graded copy in words, for a screen reader: how many characters are
+ *  right, and which words are wrong or missed, by their place. It never says
+ *  what was sent, so it gives nothing away while the line is still a test. */
+export function gradeWords(sent: string, typed: string): string {
+  const grade = gradeCopy(sent, typed);
+  const words = wordsOf(grade.columns).filter((w) => w.some((col) => count(col.sent) > 0));
+  return wordsSaid(
+    grade.right,
+    grade.total,
+    words.map((word) => {
+      const yours = word.flatMap((col) => col.yours).filter((m) => m.ok !== null);
+      const sentMarks = word.flatMap((col) => col.sent).filter((m) => m.ok !== null);
+      if (yours.every((m) => m.ok) && sentMarks.every((m) => m.ok)) return "right";
+      return yours.some((m) => m.ok) ? "wrong" : "missed";
+    }),
+  );
+}
+
+/** How each word sent was copied. */
+export type WordGrade = "right" | "wrong" | "missed";
+
+/** The count, then the words wrong and the words missed, by their place. */
+export function wordsSaid(right: number, total: number, words: readonly WordGrade[]): string {
+  const at = (g: WordGrade) => words.flatMap((w, i) => (w === g ? [i + 1] : []));
+  const wrong = at("wrong");
+  const missed = at("missed");
+  return [
+    `${right} of ${total} characters right.`,
+    wrong.length ? `Wrong: ${wordRuns(wrong, words.length)}.` : "",
+    missed.length ? `Missed: ${wordRuns(missed, words.length)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** A graded copy in words, read by a screen reader and not seen: `text`, or
+ *  `gradeWords` of `sent` and `typed`. */
+export function GradeWords({ sent = "", typed = "", text }: { sent?: string; typed?: string; text?: string }): React.ReactElement {
+  return (
+    <span className="visually-hidden" data-testid="grade-words">
+      {text ?? gradeWords(sent, typed)}
+    </span>
+  );
+}
+
 /** Your copy, graded: what you typed over what was sent, lined up character
- *  by character. Blue under each character you got right, red under each you
- *  got wrong and under each you missed. Then the count. */
+ *  by character. A blue dot under each character you got right, a red bar
+ *  under each you got wrong, and a red ring under each you missed. Then the
+ *  count. */
 export function Graded({
   sent,
   typed,
@@ -216,7 +302,7 @@ export function Graded({
     return (
       <span className="text graded">
         <span className="sentcopy" data-testid="qso-aligned">
-          <Marked marks={grade.sent} dot={(ok) => !ok} attrs={attrs} />
+          <Marked marks={grade.sent} dot={(ok) => !ok} missed={() => true} attrs={attrs} />
         </span>
         {showCount && (
           <span className="copied">
@@ -248,7 +334,13 @@ export function Graded({
                     />
                   </span>
                   <span className="sentcopy">
-                    <Marked marks={col.sent} dot={(ok) => !ok} attrs={attrs} first={first} />
+                    <Marked
+                      marks={col.sent}
+                      dot={(ok) => !ok}
+                      missed={() => !col.yours.some((m) => m.ok !== null)}
+                      attrs={attrs}
+                      first={first}
+                    />
                   </span>
                 </span>
               );
@@ -256,11 +348,13 @@ export function Graded({
           </span>
         ))}
       </span>
+      {/* The count is in the line a screen reader reads. */}
       {showCount && (
-        <span className="copied">
+        <span className="copied" aria-hidden="true">
           {grade.right} of {grade.total} copied
         </span>
       )}
+      <GradeWords sent={sent} typed={typed} />
     </span>
   );
 }

@@ -137,13 +137,14 @@ const button = (id: string) => $<HTMLButtonElement>(`[data-testid="${id}"]`)!;
 /** Open Settings, if it is not, at one of its tabs: "page", "copy" (Typing),
  *  "sound" or "speed". */
 async function settingsTab(tab: string): Promise<void> {
-  if (button("panel-toggle").getAttribute("aria-pressed") !== "true") await click(button("panel-toggle"));
+  if (button("panel-toggle").getAttribute("aria-expanded") !== "true") await click(button("panel-toggle"));
   await click($(`[data-testid="settings-tab"] [data-tab="${tab}"]`));
 }
 
 /** Close Settings: what changed in its Audio tab plays from then on. */
 async function closeSettings(): Promise<void> {
-  if (button("panel-toggle").getAttribute("aria-pressed") === "true") await click(button("panel-toggle"));
+  // By its ×: the page behind an open drawer, ⚙ too, is out of reach.
+  if (button("panel-toggle").getAttribute("aria-expanded") === "true") await click($('[data-testid="settings"] .drawerclose'));
 }
 /** Where the page is, as its heading's `data-state` says. */
 const state = () => $('[data-testid="copy-state"]')?.dataset.state ?? "";
@@ -1341,6 +1342,7 @@ describe("copying at the end", () => {
       QSO.map((o) => `${keyed(o.text)}/${keyed(o.text)}`),
     );
     expect($('[data-testid="copy-score"]')).not.toBeNull();
+    expect($('[data-testid="copy-score"]')!.closest('[aria-live="polite"]'), "read out as it changes").not.toBeNull();
     const a = saved().attempts[0]!;
     expect(a.whole?.typed).toBe(all);
     expect(a.lines.map((l) => l.typed)).toEqual(QSO.map((o) => o.text));
@@ -1659,7 +1661,7 @@ describe("downloads", () => {
 });
 
 describe("a prosign graded", () => {
-  it("shows a dot for each letter once locked, yellow for a spelling that keys the same", async () => {
+  it("shows a mark for each letter once locked, yellow for a spelling that keys the same", async () => {
     mount({ copyInput: "slots", copyLockedShows: "grade", copySpeed: "mine", copyCharWpm: 40, copyFarnsworthWpm: 40 });
     await until("the page to settle", () => state() === "none");
     await click(button("copy-text-open"));
@@ -1679,8 +1681,9 @@ describe("a prosign graded", () => {
     const dots = [...lines()[0]!.querySelectorAll('[data-testid="copy-slot-dots"]')].map((d) =>
       [...d.children].map((i) => i.className),
     );
+    // K for <KN>: its N is missed, a ring, not a letter copied wrong.
     expect(dots).toEqual([
-      ["cright", "cwrong"],
+      ["cright", "cmissed"],
       ["cnear", "cnear"],
     ]);
   });

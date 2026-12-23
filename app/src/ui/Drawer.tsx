@@ -1,9 +1,9 @@
 /* A panel over the right side of the page, the whole page on a phone: what
  * Settings and Help are drawn in. It slides in, and out again on Esc, on its
- * close button, or on a click beside it. */
+ * close button, or on a click beside it. It is modal, in the app's `Modal`. */
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Modal } from "./Modal";
 
 /** How long the drawer takes to slide out; see `.drawerwrap`. */
 const CLOSE_MS = 90;
@@ -27,14 +27,13 @@ export function Drawer({
   title: string;
   id: string;
   testId: string;
-  /** The row of tabs under the title. */
+  /** The row of tabs under the title, of `DrawerTab`s. */
   tabs?: React.ReactNode;
   /** Which tab is on show, for the body's `data-tab`. */
   bodyTab?: string;
   children: React.ReactNode;
 }): React.ReactElement | null {
   const drawer = useRef<HTMLDivElement | null>(null);
-  const opener = useRef<Element | null>(null);
   /* In the page while open, and for as long as it takes to slide out. */
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
@@ -46,66 +45,46 @@ export function Drawer({
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  const close = useRef(onClose);
-  close.current = onClose;
+  // Focus on the drawer once it is on the page, so a screen reader reads its
+  // name. Tab then goes to its close button and its tabs.
+  const shown = open && mounted;
   useEffect(() => {
-    if (!open) return;
-    opener.current = document.activeElement;
-    drawer.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // A dialog over the drawer, as the rag chew's terms, takes its own
-      // Escape: it closes, and the drawer stays.
-      if (e.target instanceof Element && e.target.closest("[data-own-escape]")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      close.current();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      (opener.current as HTMLElement | null)?.focus?.();
-    };
-  }, [open]);
+    if (shown) drawer.current?.focus();
+  }, [shown]);
 
   if (!mounted) return null;
-  /* On the body, so nothing on the page can confine it. */
-  return createPortal(
-    <div className="drawerwrap" data-state={open ? "open" : "closing"}>
-      <div className="drawerscrim" onClick={onClose} />
-      <div
-        className="drawer"
-        id={id}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        ref={drawer}
-        data-testid={testId}
-      >
-        <div className="drawerhead">
-          <h2>{title}</h2>
-          <button className="iconbtn drawerclose" aria-label={`Close ${title.toLowerCase()}`} title="Close · Esc" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        {tabs}
-        <div className="drawerbody" data-tab={bodyTab}>
-          {children}
+  return (
+    <Modal onClose={onClose} label={title} leaving={!open}>
+      <div className="drawerwrap" data-state={open ? "open" : "closing"}>
+        <div className="drawerscrim" onClick={onClose} />
+        <div className="drawer" id={id} tabIndex={-1} ref={drawer} data-testid={testId}>
+          <div className="drawerhead">
+            <h2>{title}</h2>
+            <button className="iconbtn drawerclose" aria-label={`Close ${title.toLowerCase()}`} title="Close · Esc" onClick={onClose}>
+              ×
+            </button>
+          </div>
+          {tabs}
+          <div
+            className="drawerbody"
+            id={tabs ? panelId(id) : undefined}
+            role={tabs ? "tabpanel" : undefined}
+            aria-labelledby={tabs && bodyTab ? tabId(id, bodyTab) : undefined}
+            data-tab={bodyTab}
+          >
+            {children}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
-/** Whether a drawer is open. A page's own keys do nothing then: Enter in
- *  a Settings field never restarts the page's session below it. */
-export function drawerOpen(): boolean {
-  return document.querySelector('.drawerwrap[data-state="open"]') !== null;
-}
+const tabId = (drawer: string, tab: string) => `${drawer}-tab-${tab}`;
+const panelId = (drawer: string) => `${drawer}-panel`;
 
-/** A row of tabs for a drawer. */
+/** A row of tabs for a drawer. The arrows, Home and End move along it, and
+ *  each tab shows as focus reaches it. One Tab stop, the tab on show. */
 export function DrawerTabs({
   label,
   testId,
@@ -115,9 +94,53 @@ export function DrawerTabs({
   testId: string;
   children: React.ReactNode;
 }): React.ReactElement {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const at = tabs.indexOf(e.target as HTMLButtonElement);
+    if (at < 0) return;
+    const to =
+      e.key === "ArrowRight" ? (at + 1) % tabs.length
+      : e.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length
+      : e.key === "Home" ? 0
+      : e.key === "End" ? tabs.length - 1
+      : null;
+    if (to === null) return;
+    e.preventDefault();
+    tabs[to]!.focus();
+    tabs[to]!.click();
+  };
   return (
-    <div className="drawertabs" role="tablist" aria-label={label} data-testid={testId}>
+    <div className="drawertabs" role="tablist" aria-label={label} data-testid={testId} onKeyDown={onKeyDown}>
       {children}
     </div>
+  );
+}
+
+/** One tab of a drawer `drawer`, by its id. */
+export function DrawerTab({
+  drawer,
+  tab,
+  selected,
+  onSelect,
+  children,
+}: {
+  drawer: string;
+  tab: string;
+  selected: boolean;
+  onSelect(): void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <button
+      role="tab"
+      id={tabId(drawer, tab)}
+      data-tab={tab}
+      aria-selected={selected}
+      aria-controls={panelId(drawer)}
+      tabIndex={selected ? 0 : -1}
+      onClick={onSelect}
+    >
+      {children}
+    </button>
   );
 }

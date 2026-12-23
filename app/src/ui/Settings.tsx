@@ -6,7 +6,6 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { IconDownload, IconHelp } from "./Icons";
 import {
   SLOT_LABELS,
@@ -34,6 +33,7 @@ import {
   FRIEND_WPM,
   loadCustomDrills,
   loadFriends,
+  loadPrefs,
   loadUser,
   resetSettings,
   saveCustomDrills,
@@ -45,7 +45,9 @@ import {
   type UserInfo,
 } from "@/io/storage";
 import { useUpperField } from "./useUpperField";
-import { KeyChecks, keysLabel, SpeedSliders } from "./Controls";
+import { Check, ChoiceGroup, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
+import { setLook, type Contrast, type Theme } from "./look";
+import { oneKeysOn, setOneKeys } from "./oneKeys";
 import { fmtSpeed } from "./format";
 import {
   SLOT_NAMES,
@@ -56,6 +58,7 @@ import {
 } from "./SlotMenu";
 import { breakLines } from "@/morse";
 import { AppName } from "./Wordmark";
+import { Modal } from "./Modal";
 import { keepShared } from "@/io/shareBefore";
 
 function saveBlob(blob: Blob, filename: string): void {
@@ -108,6 +111,99 @@ export function UserSettings(): React.ReactElement {
   );
 }
 
+/** The app itself, on every page: how it looks, its keys, and putting it
+ *  back as it was. */
+export function SystemSettings(): React.ReactElement {
+  return (
+    <div className="configpanel">
+      <LookSection />
+      <KeySection />
+      <ResetSettings />
+    </div>
+  );
+}
+
+const ONE_KEYS_HELP =
+  "Single keys work as shortcuts. On the Send page, Space plays and R records. R also records on the QSO and Echo " +
+  "pages. On the Copy page, a letter you type goes into your copy. Turn this off if you use speech input, which can " +
+  "type a spoken word as letters. Keys with Option, Alt, Cmd or Ctrl still work, and so do Enter and Esc.";
+
+const THEME_HELP = "Dark or light. System follows your computer's setting.";
+const CONTRAST_HELP =
+  "High contrast draws the page in black and white, with stronger colors. " +
+  "System uses high contrast when your computer asks for more contrast.";
+
+/** How the app looks, on every page: dark or light, and its contrast. */
+function LookSection(): React.ReactElement {
+  const [look, setLookState] = useState(() => {
+    const { theme, contrast } = loadPrefs();
+    return { theme: theme ?? "system", contrast: contrast ?? "system" };
+  });
+  const change = (patch: Partial<typeof look>) => {
+    const next = { ...look, ...patch };
+    setLookState(next);
+    setLook({
+      theme: next.theme === "system" ? undefined : (next.theme as Theme),
+      contrast: next.contrast === "system" ? undefined : (next.contrast as Contrast),
+    });
+  };
+  return (
+    <SettingsForm>
+      <Section name="look" title="Look">
+        <div className="panelgroups">
+          <ChoiceGroup
+            id="theme"
+            label="Theme"
+            help={THEME_HELP}
+            value={look.theme}
+            options={[
+              { value: "system", label: "System" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+            ]}
+            onChange={(v) => change({ theme: v })}
+          />
+          <ChoiceGroup
+            id="contrast"
+            label="Contrast"
+            help={CONTRAST_HELP}
+            value={look.contrast}
+            options={[
+              { value: "system", label: "System" },
+              { value: "standard", label: "Standard" },
+              { value: "high", label: "High" },
+            ]}
+            onChange={(v) => change({ contrast: v })}
+          />
+        </div>
+      </Section>
+    </SettingsForm>
+  );
+}
+
+/** How you use the keyboard, on every page. */
+function KeySection(): React.ReactElement {
+  const [on, setOn] = useState(oneKeysOn);
+  return (
+    <SettingsForm>
+      <Section name="keys" title="Keys">
+        <div className="panelgroups">
+          <Check
+            id="one-keys"
+            label="One-key shortcuts"
+            help={ONE_KEYS_HELP}
+            checked={on}
+            onChange={(next) => {
+              setOneKeys(next);
+              setOn(next);
+            }}
+          />
+        </div>
+      </Section>
+    </SettingsForm>
+  );
+}
+
 /** Stations you know. Each calls now and then on the Copy and QSO pages. */
 export function FriendSettings(): React.ReactElement {
   return (
@@ -153,7 +249,7 @@ export function ResetSettings(): React.ReactElement {
     location.reload();
   };
   return (
-    <div className="configpanel">
+    <>
       <section className="panelsec">
         <h3>Reset settings</h3>
         <p className="lede">
@@ -178,7 +274,7 @@ export function ResetSettings(): React.ReactElement {
         </div>
       </section>
       {asking && <ResetDialog kind={asking} onCancel={cancel} onConfirm={() => void confirm(asking)} />}
-    </div>
+    </>
   );
 }
 
@@ -199,67 +295,57 @@ function ResetDialog({
     no.current?.focus();
   }, []);
   const title = kind === "settings" ? "Reset settings" : "Clear all data";
-  /* On the body, over the Settings drawer. */
-  return createPortal(
-    <div
-      className="sheet overdrawer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !working) onCancel();
-      }}
-    >
+  /* Over the Settings drawer. */
+  return (
+    <Modal onClose={() => { if (!working) onCancel(); }} labelledBy="reset-title">
       <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reset-title"
-        data-testid="reset-dialog"
-        data-kind={kind}
-        data-own-escape=""
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && !working) onCancel();
+        className="sheet overdrawer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget && !working) onCancel();
         }}
       >
-        <h2 id="reset-title">{title}</h2>
-        {kind === "settings" ? (
-          <>
-            <p className="hint">
-              Every setting on every page goes back to its default. This includes the input, sound, band and speed
-              settings. Input goes back to the default microphone. A Vail adapter stays disconnected until you connect
-              it again.
-            </p>
-            <p className="hint">
-              Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
-              then reloads.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="hint">
-              This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
-              friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
-            </p>
-            <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
-          </>
-        )}
-        <div className="confirm">
-          <button ref={no} data-testid="reset-cancel" disabled={working} onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            className="primary"
-            data-testid="reset-confirm"
-            disabled={working}
-            onClick={() => {
-              setWorking(true);
-              onConfirm();
-            }}
-          >
-            {title}
-          </button>
+        <div className="dialog" data-testid="reset-dialog" data-kind={kind}>
+          <h2 id="reset-title">{title}</h2>
+          {kind === "settings" ? (
+            <>
+              <p className="hint">
+                Every setting on every page goes back to its default. This includes the input, sound, band and speed
+                settings. Input goes back to the default microphone. A Vail adapter stays disconnected until you connect
+                it again.
+              </p>
+              <p className="hint">
+                Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
+                then reloads.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="hint">
+                This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
+                friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
+              </p>
+              <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
+            </>
+          )}
+          <div className="confirm">
+            <button ref={no} data-testid="reset-cancel" disabled={working} onClick={onCancel}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              data-testid="reset-confirm"
+              disabled={working}
+              onClick={() => {
+                setWorking(true);
+                onConfirm();
+              }}
+            >
+              {title}
+            </button>
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 

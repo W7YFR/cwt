@@ -21,6 +21,7 @@ import { CHAR_TO_MORSE, SYMBOL_RE } from "@/morse";
 import { passCount } from "@/timing";
 import { fmtElapsed } from "./format";
 import { LevelMeter } from "./Record";
+import { Modal } from "./Modal";
 import { useLiveProgress, type LiveSource } from "./useLiveProgress";
 
 /** The type never goes below this, however many passes are asked for: past it
@@ -192,75 +193,71 @@ export function ZenMode({
   }, [elapsed]);
 
   return (
-    <div className="sheet zensheet">
-      <div
-        className="zen"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Recording"
-        data-testid="zen"
-        tabIndex={-1}
-        ref={box}
-      >
-        {/* No key handler of its own. Enter, R and Escape are bound on the
-            document by the recorder, so they answer here exactly as they do
-            behind this sheet — which is the point: your hand is on a paddle,
-            not on this dialog. */}
-        {/* Sized to fit — see the effect above. */}
-        <div
-          className="zenmessage"
-          data-testid="zen-message"
-          ref={text}
-        >
-          {message ? (
-            parts.map((pass, at) => (
-              <p className="zenpass" key={at}>
-                {live
-                  ? pass.map((p, i) =>
-                      p.at < 0 ? (
-                        p.text
-                      ) : (
-                        <span key={i} className={shade(p.at, reached, grade ? graded : null)}>
-                          {p.text}
-                        </span>
-                      ),
-                    )
-                  : message}
-              </p>
-            ))
-          ) : (
-            <p className="zennothing">No message set for this session</p>
-          )}
-        </div>
-
-        <div className="zenfoot">
-          {/* No waiting/sending states on this one: there is no count-in in
-              Zen mode, so the light is only ever recording. */}
-          <span className="reclight" data-testid="zen-clock">
-            <span className="dot" />
-            <span ref={clock}>{fmtElapsed(0)}</span>
-          </span>
-          <LevelMeter level={level} />
-
-          {/* Every control the record bar behind this sheet was offering,
-              because this covers it. Cancel included: Escape throws a take
-              away and a key with no button is a way out only for somebody who
-              already knows it is there. */}
-          <div className="zenbuttons">
-            <button className="primary" data-testid="zen-stop" disabled={busy} onClick={onFinish}>
-              Stop and review
-            </button>
-            <button data-testid="zen-restart" onClick={onRestart}>
-              Restart
-            </button>
-            <button data-testid="zen-cancel" onClick={onDiscard}>
-              Cancel
-            </button>
+    // Esc is the recorder's, on the document, as Enter and R are: it throws
+    // the take away, and this sheet goes with it.
+    <Modal onClose={() => {}} label="Recording" pageKeys>
+      <div className="sheet zensheet">
+        <div className="zen" data-testid="zen" tabIndex={-1} ref={box}>
+          {/* No key handler of its own. Enter, R and Escape are bound on the
+              document by the recorder, so they answer here exactly as they do
+              behind this sheet — which is the point: your hand is on a paddle,
+              not on this dialog. */}
+          {/* Sized to fit — see the effect above. */}
+          <div
+            className="zenmessage"
+            data-testid="zen-message"
+            ref={text}
+          >
+            {message ? (
+              parts.map((pass, at) => (
+                <p className="zenpass" key={at}>
+                  {live
+                    ? pass.map((p, i) =>
+                        p.at < 0 ? (
+                          p.text
+                        ) : (
+                          <span key={i} className={shade(p.at, reached, grade ? graded : null)}>
+                            {p.text}
+                          </span>
+                        ),
+                      )
+                    : message}
+                </p>
+              ))
+            ) : (
+              <p className="zennothing">No message set for this session</p>
+            )}
           </div>
 
-          <span className="hint">enter to finish · r to restart · esc to cancel</span>
+          <div className="zenfoot">
+            {/* No waiting/sending states on this one: there is no count-in in
+                Zen mode, so the light is only ever recording. */}
+            <span className="reclight" data-testid="zen-clock">
+              <span className="dot" />
+              <span ref={clock}>{fmtElapsed(0)}</span>
+            </span>
+            <LevelMeter level={level} />
+
+            {/* Every control the record bar behind this sheet was offering,
+                because this covers it. Cancel included: Escape throws a take
+                away and a key with no button is a way out only for somebody who
+                already knows it is there. */}
+            <div className="zenbuttons">
+              <button className="primary" data-testid="zen-stop" disabled={busy} onClick={onFinish}>
+                Stop and review
+              </button>
+              <button data-testid="zen-restart" onClick={onRestart}>
+                Restart
+              </button>
+              <button data-testid="zen-cancel" onClick={onDiscard}>
+                Cancel
+              </button>
+            </div>
+
+            <span className="hint">enter to finish · r to restart · esc to cancel</span>
+          </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

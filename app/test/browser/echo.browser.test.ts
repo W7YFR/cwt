@@ -169,6 +169,35 @@ describe("a run cut short", () => {
   }, RUN_MS);
 });
 
+describe("the keys and a screen reader", () => {
+  it("leaves Enter to a focused Skip: the word is skipped, and the run goes on", async () => {
+    setUp(2);
+    mount();
+    await start();
+    await until("your turn", () => phase() === "listening");
+    const skip = $<HTMLButtonElement>('[data-testid="echo-skip"]')!;
+    skip.focus();
+    await act(async () => userEvent.keyboard("{Enter}"));
+    await until("the word to show", () => newest()?.dataset.outcome === "skipped");
+    expect($<HTMLButtonElement>('[data-testid="echo-stop"]')!.disabled, "the run goes on").toBe(false);
+    const log = $('[data-testid="echo-log"]')!;
+    expect(log.getAttribute("role"), "the log is a table to a screen reader").toBe("table");
+    expect(log.querySelectorAll('[role="row"]').length).toBe(rows().length + 1);
+  }, RUN_MS);
+
+  it("says the word missed in the status line, and moves focus to the results as the run ends", async () => {
+    setUp(1);
+    mount();
+    await start();
+    await sendBack("TEXT");
+    await until("the word to show", () => phase() === "shown");
+    expect($('[data-testid="echo"] [role="status"]')!.textContent, "the word, read out").toContain(WORD);
+    await click($('[data-testid="echo-stop"]'));
+    await until("the results", () => !!$('[data-testid="echo-done"]'));
+    expect(document.activeElement, "focus on the results").toBe($('[data-testid="echo-done"] h2'));
+  }, RUN_MS);
+});
+
 describe("the end of a run", () => {
   it("shows the results on the page, with the missed words to run again", async () => {
     setUp(1);

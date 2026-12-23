@@ -5,11 +5,12 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import {
   Controls,
+  HelpTip,
   KeyStyleGroup,
   MicrophoneSection,
   SendSettings,
@@ -189,6 +190,14 @@ function about(el: Element | null): string {
   return el.getAttribute("title") ?? "";
 }
 
+
+/** The help behind the ? of the setting `el` is in: the tip the ? names. */
+function helpOf(el: HTMLElement): string {
+  const dot = el.closest(".group")?.querySelector(".helpdot");
+  const id = dot?.getAttribute("aria-describedby");
+  return (id && document.getElementById(id)?.textContent) || "";
+}
+
 describe("controls", () => {
   it("shows every reading padded to a constant width", () => {
     // The whole reason for the padding: the groups are sized by their content
@@ -244,7 +253,7 @@ describe("controls", () => {
     const keyed = render(<Harness />);
     const offered = document.getElementById("times") as HTMLInputElement;
     expect(offered, "offered for a take you key").toBeEnabled();
-    const keyedTitle = offered.closest("label")!.getAttribute("title");
+    const keyedTitle = helpOf(offered);
     keyed.unmount();
 
     render(<Harness fromFile />);
@@ -254,7 +263,7 @@ describe("controls", () => {
     /* And it says why. A control barred for a reason has to be able to give
        the reason — the two states are different sentences, not the same one
        with the box greyed. */
-    const barred = times.closest("label")!.getAttribute("title");
+    const barred = helpOf(times);
     expect(barred, "the barred field explains itself").toBeTruthy();
     expect(barred, "and not with the copy for a take you key").not.toBe(
       keyedTitle,
@@ -415,7 +424,7 @@ describe("controls", () => {
     /* One row has exactly one arrangement: a session with one attempt, or a
        session drawing only its last. Sort stays in place, barred. */
     const sort = () => screen.getByLabelText(/^sort$/i) as HTMLSelectElement;
-    const why = () => sort().closest(".group")!.getAttribute("title") ?? "";
+    const why = () => helpOf(sort());
 
     const one = renderView({ runs: 1 });
     expect(sort()).toBeDisabled();
@@ -865,5 +874,32 @@ describe("Paddle: what the stations send with", () => {
     expect(keys()).toBe("straight");
     expect(box("straight").disabled).toBe(true);
     expect(loadPrefs()).toMatchObject({ keyStyle: "only", styleKeys: ["straight"] });
+  });
+});
+
+describe("a ? tip", () => {
+  it("stays open while the pointer is on it, and closes on Esc alone", () => {
+    vi.useFakeTimers();
+    try {
+      render(<HelpTip text="What this setting does." />);
+      const dot = document.querySelector<HTMLElement>(".helpdot")!;
+      const tip = () => document.getElementById(dot.getAttribute("aria-describedby")!)!;
+      fireEvent.mouseEnter(dot);
+      expect(tip().hidden).toBe(false);
+      // Off the ? and onto the tip, across the gap between them.
+      fireEvent.mouseLeave(dot);
+      fireEvent.mouseEnter(tip());
+      act(() => void vi.advanceTimersByTime(500));
+      expect(tip().hidden, "kept while hovered").toBe(false);
+      // Esc closes the tip, and goes no further.
+      const outer = vi.fn();
+      window.addEventListener("keydown", outer);
+      fireEvent.keyDown(window, { key: "Escape" });
+      window.removeEventListener("keydown", outer);
+      expect(tip().hidden).toBe(true);
+      expect(outer).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

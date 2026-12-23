@@ -7,6 +7,52 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.54.0 — 2026-12-23
+
+### Added
+
+- **Theme** (System, Dark or Light) and **Contrast** (System, Standard or High), in Settings under **System**. High contrast draws the page in black and white, with stronger colors. System follows your computer.
+- **One-key shortcuts**, in Settings under **System**, turns off the keys that work alone: Space, T, N, P, L, Home and End on the Send page, R on the Send, QSO and Echo pages, and a letter typed anywhere on the Copy page. It is on at first.
+- A screen reader reads each graded copy as a count and the words wrong or missed, by their place, never the station's text.
+- A screen reader hears **Link copied**, each QSO's score as it is logged, the Copy page's score as lines lock, the word missed on the Echo page, and each slider's value with its unit.
+- To a screen reader, the QSO logbook and the Echo **Log** are tables, each page has a heading and a main part, and the window's title names the page.
+
+### Changed
+
+- The **Reset** tab in Settings is **System**. It holds **Theme**, **Contrast** and **One-key shortcuts**, then **Reset settings** and **Clear all data**.
+- Faint text is easier to read in both themes. In the light theme, the blue and the grey of what was sent are darker.
+- Green, amber and red are teal, yellow and a cooler red everywhere in the app, so they stay apart for red-green color blindness.
+- Graded copy shows a dot under a character copied right, a bar under one copied wrong and a ring under one missed.
+- On a touch screen, every control is taller.
+- A button or link that Tab reaches has a blue ring.
+- Each **?** is easier to tap, with no change to its size on screen.
+- Help that showed only on hover is behind a **?**: Sort, Show, Zoom, Fit, Loop, Times, **Grade my copy** and each key in the key settings. A tip stays open while the pointer is on it, and Esc closes it.
+- In a short or narrow window, the QSO and Echo guides show whole and the page scrolls.
+- On a narrow phone, **Times** goes under the message on the Send page.
+- The Echo page's choice buttons are wider, and an empty try ring is easier to see. Its settings section is **What you practice**.
+- The Vail adapter's device name shows under **Connected**.
+- The keys in Help say when one-key shortcuts are off.
+- The Echo page's guide says to start sending when the ring says **Your turn**.
+- On the QSO page, the status line says when the model writes the station's reply.
+- On the Echo page, the status line names a missed word, and focus moves to the results when a run ends.
+
+### Fixed
+
+- Settings, Help and every dialog take focus when they open, and Tab stays inside them. Esc closes them, and focus goes back to the button that opened them.
+- The arrow keys move between the tabs in Settings and Help.
+- While recording, Enter on a focused button presses that button. Before, it ended the take, and on the Echo page it ended the run.
+- Enter on **Cancel** in **New session**, **Script** and a station's pitch dialog cancels, and Enter on **Preview** plays the preview. Before, Enter saved.
+- Esc in a quick setting or ⋯ puts focus back on its button, and Tab out of one closes it. **Keep these settings** leaves focus on the page.
+- On a phone, a control Tab reaches no longer hides under the buttons at the foot of the screen.
+- On a narrow screen, the buttons at the foot of the screen run edge to edge, and **Clear** is no longer cut off.
+- In Windows High Contrast, the page you are on, the choice that is set, the grade dots, the tries and the level show again.
+
+### Development
+
+- Every drawer, dialog and sheet is drawn in `Modal` (`app/src/ui/Modal.tsx`), a native `<dialog>` opened with `showModal()`. `CLAUDE.md` says so.
+- The browser tests run axe-core on each page, Settings tab, Help tab and dialog, and test the keys of the modal. axe-core 4.10.2 is a dev dependency.
+- Every color in `base.css` is a theme token, the shadows and the dimming behind a dialog too.
+
 ## v1.53.0 — 2026-12-22
 
 ### Added

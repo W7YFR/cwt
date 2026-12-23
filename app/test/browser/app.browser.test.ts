@@ -403,7 +403,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelect
  *  so pressing it while open closes it. */
 async function settingsTab(tab: string): Promise<void> {
   const cog = $<HTMLElement>("[data-testid='panel-toggle']")!;
-  if (cog.getAttribute("aria-pressed") !== "true") await act(async () => cog.click());
+  if (cog.getAttribute("aria-expanded") !== "true") await act(async () => cog.click());
   await act(async () => $<HTMLElement>(`[data-testid='settings-tab'] [data-tab='${tab}']`)!.click());
 }
 
@@ -435,7 +435,7 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     expect(chart(), "the page did not move").toBe(before);
 
     await act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      $<HTMLElement>("[data-testid='settings'] .drawerclose")!.click();
       await new Promise((res) => setTimeout(res, 300));
     });
     expect($("[data-testid='settings']"), "gone once it has slid out").toBeNull();
@@ -919,9 +919,10 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
       container.querySelector<HTMLButtonElement>("[data-testid='sound-path-open']")!.click();
     });
 
-    const sheet = container.querySelector<HTMLElement>("[data-testid='sound-path']")!;
+    // In the app's modal, on the body.
+    const sheet = document.querySelector<HTMLElement>("[data-testid='sound-path']")!;
     const prose = sheet.querySelector<HTMLElement>(".prose")!;
-    const close = container.querySelector<HTMLElement>("[data-testid='sound-path-close']")!;
+    const close = document.querySelector<HTMLElement>("[data-testid='sound-path-close']")!;
     const title = sheet.querySelector<HTMLElement>("h2")!;
 
     // The reading scrolls, and it is the only thing that does.
@@ -1203,8 +1204,11 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     expect(times.top).toBeLessThan(box.bottom);
     expect(times.bottom).toBeGreaterThan(box.top);
 
-    // And nothing after it but the margin every other row keeps.
-    expect(times.right).toBeCloseTo(row.right, 0);
+    // And nothing after it but its question mark, then the margin every
+    // other row keeps.
+    const help = container.querySelector<HTMLElement>(".msgrow .group:has(#times) .helptip")!.getBoundingClientRect();
+    expect(help.left, "its ? after it").toBeGreaterThanOrEqual(times.right);
+    expect(help.right).toBeCloseTo(row.right, 0);
   });
 
   it("lets the pointer reach the reason a barred field is barred", async () => {
@@ -1228,7 +1232,9 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
        where the tooltip is. */
     expect(times.disabled, "an opened recording bars it").toBe(true);
     expect(at(), "the label takes the pointer").toBe(label);
-    expect(label.getAttribute("title"), "and carries the reason").toBeTruthy();
+    // The reason is behind the ? beside it, which a keyboard reaches too.
+    const dot = times.closest(".group")!.querySelector<HTMLElement>(".helpdot")!;
+    expect(document.getElementById(dot.getAttribute("aria-describedby")!)?.textContent, "and carries the reason").toBeTruthy();
 
     // Offered, the box itself is what you point at — it is a control again.
     times.disabled = false;
@@ -1348,11 +1354,12 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     await served();
     await mount();
 
-    /** The middle of a group's control band — its last child, which is the
-     *  control itself, or the label when the label IS the control. */
+    /** The middle of a group's control band — its last child but the ?,
+     *  which is the control itself, or the label when the label IS the
+     *  control. */
     const controlMid = (group: HTMLElement) => {
       const el = (group.querySelector<HTMLElement>(":scope > label.check, :scope > label.field") ??
-        group.lastElementChild) as HTMLElement;
+        [...group.children].filter((c) => !c.matches(".helptip")).at(-1)) as HTMLElement;
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2;
     };

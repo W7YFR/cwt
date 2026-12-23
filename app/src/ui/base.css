@@ -1,35 +1,55 @@
 /* Dark-first, because this is a signal-analysis view and the blocks read best
-   against a dark ground; light mode swaps the ground and keeps the grade hues. */
+   against a dark ground; light mode swaps the ground and keeps the grade hues.
+   Each colour is written once, its light value then its dark one: the page's
+   `color-scheme` picks between them. That follows the system, or the theme
+   picked in Settings (`data-theme`, see look.ts). */
 :root {
-  --bg: #12151a;
-  --panel: #1a1f27;
-  --panel-2: #222937;
-  --line: #2e3644;
-  --ink: #e6eaf0;
-  --ink-dim: #97a3b6;
-  --ink-faint: #66708a;
-  --you: #6aa9ff;
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #12151a);
+  --panel: light-dark(#ffffff, #1a1f27);
+  --panel-2: light-dark(#eef1f5, #222937);
+  --line: light-dark(#d5dae2, #2e3644);
+  --ink: light-dark(#1a1f27, #e6eaf0);
+  --ink-dim: light-dark(#5a6577, #97a3b6);
+  --ink-faint: light-dark(#667085, #808ba3);
+  --you: light-dark(#1a5fd0, #6aa9ff);
   /* The same blue, stood back from. A hovered control takes the full --you,
      so an emphasis drawn in it is a control that looks permanently hovered and
      answers a pointer with nothing — the eye is told "this one" and then told
      it again, which is the same as not being told. Mixed toward the resting
      border rather than faded toward the panel: it stays the accent, at less of
      it, and hovering still has somewhere to go. Derived rather than written
-     out, so the light theme's blue carries through with no second value to
-     keep in step. */
+     out, so each theme's blue carries through with no second value to keep in
+     step. */
   --you-quiet: color-mix(in srgb, var(--you) 55%, var(--line));
-  --tgt: #8b95a7;
-  --ok: #3fb950;
-  --warn: #d29922;
-  /* A warning band is tinted with the dark theme's amber in both themes. The
+  --tgt: light-dark(#5f6b80, #8b95a7);
+  /* The chart's target blocks: the target grey, part way into the panel. */
+  --tgt-block: color-mix(in srgb, var(--tgt) 55%, var(--panel));
+  /* Good, near and bad: teal, yellow and red, everywhere in the app. Teal and
+     red stay apart for red-green colour blindness, where green and red run
+     together. */
+  --ok: light-dark(#00766f, #2fc8c0);
+  --warn: light-dark(#866500, #e8c547);
+  /* A warning band is tinted with the dark theme's yellow in both themes. The
      light theme's --warn is darker, for text on white, and as a tint it reads
      as brown. */
-  --warn-band: #d29922;
-  --bad: #f4564a;
-  --ghost: #4b5566;
+  --warn-band: #e8c547;
+  --bad: light-dark(#cc1f37, #f6565a);
+  --ghost: light-dark(#c2c9d4, #4b5566);
   /* Rests are not graded, so they get a hue outside the green/amber/red scale
      entirely — nothing about a rest is good or bad, it just isn't spacing. */
-  --rest: #a371f7;
+  --rest: light-dark(#8250df, #a371f7);
+  /* Shadows under what floats over the page, and the dimming behind a dialog.
+     The same in both themes. */
+  --shadow-soft: rgb(0 0 0 / .18);
+  --shadow: rgb(0 0 0 / .35);
+  --shadow-strong: rgb(0 0 0 / .45);
+  --scrim: rgb(8 10 14 / .66);
+  --scrim-soft: rgb(10 14 22 / .45);
+  /* Text on a control filled with --you. */
+  --on-you: #fff;
+  /* The width of a border drawn in --line. */
+  --border-w: 1px;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Height of a control: a button, a select, a text box, a slider. One number,
      so unlike controls sitting beside each other share a center line. */
@@ -38,27 +58,51 @@
      place of it or above it. */
   --band-h: 60px;
 }
+/* A theme picked in Settings, in place of the system's. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f6f7f9;
-    --panel: #ffffff;
-    --panel-2: #eef1f5;
-    --line: #d5dae2;
-    --ink: #1a1f27;
-    --ink-dim: #5a6577;
-    --ink-faint: #8b95a7;
-    --you: #1f6feb;
-    --tgt: #8b95a7;
-    --ok: #1a7f37;
-    --warn: #9a6700;
-    --bad: #cf222e;
-    --ghost: #c2c9d4;
-    --rest: #8250df;
-  }
+/* High contrast, picked in Settings or asked for by the system: black or
+   white grounds, and all text and borders in full black or white. The hues
+   keep their meaning. Borders keep their width, so the layout does not move
+   between the two. */
+:root[data-contrast="high"] {
+  --bg: light-dark(#ffffff, #000000);
+  --panel: light-dark(#ffffff, #000000);
+  --panel-2: light-dark(#ebebeb, #161616);
+  --line: light-dark(#000000, #ffffff);
+  --ink: light-dark(#000000, #ffffff);
+  --ink-dim: light-dark(#000000, #ffffff);
+  --ink-faint: light-dark(#000000, #ffffff);
+  --you: light-dark(#0057e7, #4da3ff);
+  --tgt: light-dark(#000000, #ffffff);
+  --tgt-block: var(--tgt);
+  --ok: light-dark(#005550, #3ee0d6);
+  --warn: light-dark(#5c4500, #ffd84d);
+  --warn-band: #ffd84d;
+  --bad: light-dark(#a3001b, #ff8587);
+  --ghost: light-dark(#555555, #b4b4b4);
+  --rest: light-dark(#5b2bb5, #c9a8ff);
+  --on-you: light-dark(#ffffff, #000000);
+}
+
+/* On a touch screen, every control is a finger's height. */
+@media (pointer: coarse) {
+  :root { --control-h: 44px; }
+}
+
+/* Faint text reads at 4.5 on the page and in a panel, and short of it on a
+   button or a row (--panel-2). There it takes the dim text's colour. */
+button, .tip, .viewpanel.formpanel .panelrow > .panelgroups, .dialog > .caution, .banner.info, .progressbox,
+.drilllist [data-active="true"] {
+  --ink-faint: var(--ink-dim);
 }
 
 * { box-sizing: border-box; }
+
+/* Where focus is, from the keyboard: a blue ring clear of the control. One
+   rule, so every button and link shows it the same way. */
+:is(button, a, summary):focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
 
 /* The app's name in running text, always in the blue of your sending. */
 .appname { color: var(--you); }
@@ -112,7 +156,7 @@ header {
      border and no rounding on the edge that meets the window. In from the
      sides by the page's margin, so it lines up with the chart. */
   margin: 0 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-top: 0;
   border-radius: 0 0 12px 12px;
   background: var(--panel);
@@ -348,7 +392,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   padding: 11px 20px;
   /* A panel, like the bands above it. */
   margin: 12px 20px 0;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -453,7 +497,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 }
 /* Open reads as held down rather than as colored in: it is a place you are,
    not a setting that is on. */
-.cornerbtn[aria-pressed="true"] {
+.cornerbtn[aria-expanded="true"] {
   border-color: var(--you);
   color: var(--ink);
   background: var(--panel);
@@ -593,7 +637,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   padding: 12px 20px;
   /* A panel, like the header above it and the scores below. */
   margin: 12px 20px 0;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -626,6 +670,11 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    stretched and left a hand's width of nothing between the number and the edge
    of the page. */
 .msgrow .group:not(.grow) { min-width: 0; flex: 0 0 auto; }
+/* On a narrow phone the message takes the whole line, and Times goes under it. */
+@media (max-width: 400px) {
+  .msgrow { flex-wrap: wrap; }
+  .msgrow .group.grow { flex-basis: 100%; }
+}
 .group .caption,
 .group label {
   font-size: 11px;
@@ -791,7 +840,7 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
 input[type=text], input[type=number], select {
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 8px;
   font-family: var(--mono);
@@ -856,9 +905,12 @@ select {
   background-position: right 11px center;
   background-size: 10px 6px;
 }
+/* The light arrow: with the system light and no theme picked, or Light
+   picked. An image takes no colour from the page, so it is drawn twice. */
 @media (prefers-color-scheme: light) {
-  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  :root:not([data-theme="dark"]) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 }
+:root[data-theme="light"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a6577' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* A column of two bands like every other group; the row is inside it. */
 .transport { min-width: 0; }
@@ -872,7 +924,7 @@ select {
 button {
   background: var(--panel-2);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   height: var(--control-h);
   padding: 0 12px;
@@ -892,7 +944,7 @@ button.play { border-left: 3px solid var(--you); }
 button.play.alt { border-left-color: var(--tgt); }
 /* A switch rather than an action, so its state shows. */
 button.loop[aria-pressed="true"] { border-color: var(--you); color: var(--you); }
-button.on { background: var(--you); border-color: var(--you); color: #fff; }
+button.on { background: var(--you); border-color: var(--you); color: var(--on-you); }
 button.alt.on { background: var(--tgt); border-color: var(--tgt); }
 /* Fixed width, not min-width: the text changes every frame while playing, and
    anything elastic here shoves the rest of the control bar sideways. Tabular
@@ -921,7 +973,7 @@ button.alt.on { background: var(--tgt); border-color: var(--tgt); }
    the view can follow the playhead instead of letting it slide off-screen. */
 .plot {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -948,13 +1000,13 @@ canvas.resizing { cursor: ew-resize; }
   z-index: 10;
   pointer-events: none;
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 9px;
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.45;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .35);
+  box-shadow: 0 6px 20px var(--shadow);
   max-width: 280px;
 }
 
@@ -992,7 +1044,7 @@ canvas.resizing { cursor: ew-resize; }
   line-height: 1;
   color: var(--ink-dim);
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 4px;
   padding: 2px 5px;
 }
@@ -1005,7 +1057,7 @@ canvas.resizing { cursor: ew-resize; }
   flex-wrap: wrap;
   align-items: center;
   padding: 10px 20px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
 }
 .downloads button { padding: 5px 10px; font-size: 12px; }
 .sw {
@@ -1041,7 +1093,7 @@ canvas.resizing { cursor: ew-resize; }
 }
 .card {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
   overflow-x: auto;
@@ -1061,7 +1113,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td {
   text-align: right;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1284,7 +1336,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   box-sizing: border-box;
   padding: 28px 32px;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   text-align: left;
 }
@@ -1300,7 +1352,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   flex-direction: column;
   gap: 10px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 .panelsec > .uplabel,
 .panelsec > h3 {
@@ -1325,13 +1377,32 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   justify-content: space-between;
   gap: 10px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 @media (max-width: 480px) {
   .panel { padding: 22px 18px; }
 }
 
 /* ---- a dialog over the page ---------------------------------------------- */
+
+/* The native <dialog> every drawer, dialog and sheet is drawn in (Modal.tsx).
+   It draws nothing of its own: the `.sheet` or `.drawerwrap` in it does, as
+   it did before there was one. */
+dialog.modal {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+dialog.modal::backdrop { background: none; }
 
 /* Dimmed rather than blacked out: what the dialog is about is the thing behind
    it, and the session you are replacing is worth still being able to see. */
@@ -1343,7 +1414,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(8, 10, 14, .66);
+  background: var(--scrim);
 }
 .dialog {
   width: min(560px, 100%);
@@ -1353,10 +1424,10 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   flex-direction: column;
   gap: 10px;
   padding: 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+  box-shadow: 0 18px 48px var(--shadow-strong);
 }
 .dialog h2 { margin: 0; font-size: 18px; }
 /* A dialog opened from Settings: over the drawer. */
@@ -1381,7 +1452,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .dialog > .permodel .note { font-size: 12px; color: var(--ink-dim); margin-top: -4px; }
 .dialog > .caution p { margin: 0; font-size: 13px; line-height: 1.55; }
 .dialog > .caution p + p { margin-top: 8px; }
-.dialog > .caution { padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: 8px; background: var(--panel-2); }
+.dialog > .caution { padding: 8px 12px; border: var(--border-w) solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: 8px; background: var(--panel-2); }
 .dialog > label.check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink); }
 .dialog > .hint { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
 .dialog > label {
@@ -1397,7 +1468,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   resize: vertical;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 8px;
   font-family: var(--mono);
@@ -1493,7 +1564,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   top: calc(100% + 6px);
   z-index: 30;
   width: min(560px, calc(100vw - 32px));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 .drilllist {
   position: relative;
@@ -1501,7 +1572,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   max-height: min(320px, 50vh);
   overflow-y: auto;
   padding-bottom: 4px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--bg);
 }
@@ -1615,7 +1686,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
    end to reach is not a way out. */
 .soundpath, .qsohelp { overflow: hidden; }
 .soundpath .prose, .qsohelp .prose { flex: 1; min-height: 0; overflow-y: auto; }
-.soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: var(--border-w) solid var(--line); }
 /* Focus goes here on open so Escape has somewhere to land, and a ring around
    the whole sheet reads as an error rather than as a place to type. */
 .soundpath:focus, .qsohelp:focus { outline: none; }
@@ -1778,7 +1849,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
 }
 /* Inside the wizard it is a notice in a column, not a band across a page. */
 .calibrate .banner { min-height: 0; display: block; }
@@ -1794,7 +1865,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
    no header under it, it closes the panel the way the header does. */
 .app > .banner {
   margin: 0 20px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-top: 0;
 }
 .app > .banner:not(:has(~ header)) { border-radius: 0 0 12px 12px; }
@@ -1866,6 +1937,10 @@ button.link:hover:not(:disabled) { color: var(--ink); border-color: transparent;
    wherever it is read. */
 button.primary { border-color: var(--you-quiet); color: var(--ink); }
 
+/* The Send page's landmark around its rows. Drawn as if it were not there,
+   so each row stays a row of the app. */
+.pagemain { display: contents; }
+
 .visually-hidden {
   position: absolute;
   width: 1px; height: 1px;
@@ -1923,7 +1998,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--bg);
 }
@@ -1960,7 +2035,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 @media (max-width: 480px) {
   .calibrate .calsetup { grid-template-columns: 1fr; }
 }
-.calibrate .banner { border: 1px solid var(--line); border-radius: 8px; max-width: 52ch; }
+.calibrate .banner { border: var(--border-w) solid var(--line); border-radius: 8px; max-width: 52ch; }
 
 .calibrate .prompt {
   font-size: clamp(22px, 4vw, 34px);
@@ -2022,7 +2097,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   align-items: center;
   gap: 6px;
   padding: 14px 18px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   max-width: 46ch;
@@ -2203,7 +2278,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   justify-content: space-between;
   gap: 14px;
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
 }
@@ -2232,7 +2307,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   resize: vertical;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 8px;
   font-family: var(--mono);
@@ -2246,7 +2321,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   font-size: 13px;
@@ -2280,6 +2355,8 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .friendform { display: flex; flex-direction: column; gap: 12px; }
 /* A checkbox for each key, all on one row: a friend's keys, and Paddle's. */
 .keyrow { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+/* A key and the ? with its reason, kept together when the row wraps. */
+.keyrow .keycheck { display: inline-flex; align-items: center; gap: 6px; }
 .friendcall { font-family: var(--mono); font-weight: 600; }
 .friendsadd, .resetact { display: flex; }
 
@@ -2295,7 +2372,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   align-items: center;
   gap: 8px;
   padding: 14px 18px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   max-width: 46ch;
@@ -2431,12 +2508,12 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   max-height: 45vh;
   overflow: auto;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
   font: 12px/1.45 var(--mono);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 12px var(--shadow);
 }
 .micdebug .bar {
   display: flex;
@@ -2460,12 +2537,12 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   bottom: 8px;
   z-index: 60;
   padding: 6px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
   font: 12px/1 var(--mono);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 12px var(--shadow);
 }
 
 /* The debug panel, behind `__cwt.debug(true)` or `?debug`: the microphone
@@ -2485,11 +2562,11 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   display: grid;
   gap: 12px;
 }
-.debugpanel section { border-top: 1px solid var(--line); padding-top: 12px; }
+.debugpanel section { border-top: var(--border-w) solid var(--line); padding-top: 12px; }
 .debugpanel .debugbar { display: flex; gap: 6px; }
 .debugpanel label.check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .debugevent { padding: 4px 0; overflow-wrap: anywhere; }
-.debugevent + .debugevent { border-top: 1px dashed var(--line); }
+.debugevent + .debugevent { border-top: var(--border-w) dashed var(--line); }
 .debugtools { display: flex; flex-wrap: wrap; gap: 6px; }
 .debugtools > div { flex-basis: 100%; }
 .debugsave:has(.debugtools:empty) { display: none; }
@@ -2509,7 +2586,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
    pressed. Joined, they read as one choice rather than three actions. */
 .modeswitch { display: inline-flex; }
 /* Joined by sharing borders, not by overlapping: each keeps its own box. */
-.modeswitch button { border-radius: 0; }
+.modeswitch button { border-radius: 0; min-width: 32px; }
 .modeswitch button + button { border-left-width: 0; }
 .modeswitch button:first-child { border-radius: 6px 0 0 6px; }
 .modeswitch button:last-child { border-radius: 0 6px 6px 0; }
@@ -2543,6 +2620,13 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 .panel.qso { flex: 1 1 auto; min-height: 320px; }
 .qsotop { display: flex; flex-direction: column; gap: 16px; }
 .qsoguide { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+/* In a short or narrow window the guide shows whole, and the page scrolls:
+   a box that scrolls inside the page is hard to reach from the keyboard. */
+@media (max-height: 760px), (max-width: 560px) {
+  .app:has(> .panel.qso:not(.copy)) { height: auto; }
+  .panel.qso { flex: none; }
+  .qsoguide { overflow: visible; flex: none; }
+}
 /* The log, and the examples beside it when the ? shows them. Each scrolls on
    its own. */
 .qsobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -2556,7 +2640,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   min-height: 0;
   overflow-y: auto;
   padding-left: 24px;
-  border-left: 1px solid var(--line);
+  border-left: var(--border-w) solid var(--line);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -2639,22 +2723,48 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   text-transform: uppercase;
 }
 .qsolog .graded { display: flex; flex-direction: column; gap: 6px; }
-/* A graded copy keeps the text's own color, with a dot under each character,
-   as Zen mode's live grading has: blue if you copied it right, red if not.
-   Out of the flow and sized in em, so the dots move nothing. */
+/* A graded copy keeps the text's own color, with a mark under each
+   character: a blue dot if you copied it right, a red bar if you copied it
+   wrong, and a red ring if you missed it. A shape each, so a mark reads
+   without its colour. Out of the flow and sized in em, so the marks move
+   nothing. The dot and the ring are one size, and the bar is centred on the
+   same line. Each size is a whole number of pixels and nothing is moved by a
+   transform, so a dot lands on the pixels and stays round. */
+.qsolog .cright, .qsolog .cwrong, .qsolog .slotdots {
+  --mark: max(4px, round(0.32em, 1px));
+  --bar-w: max(7px, round(0.62em, 1px));
+  --bar-h: 2px;
+  --ring: max(1px, round(0.08em, 1px));
+}
 .qsolog .cright, .qsolog .cwrong { position: relative; }
 .qsolog .cright::after, .qsolog .cwrong::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(50% - var(--mark) / 2);
   bottom: -0.3em;
-  width: 0.3em;
-  height: 0.3em;
+  box-sizing: border-box;
+  width: var(--mark);
+  height: var(--mark);
   border-radius: 50%;
-  transform: translateX(-50%);
 }
 .qsolog .cright::after { background: var(--you); }
-.qsolog .cwrong::after { background: var(--bad); }
+.qsolog .cwrong::after {
+  left: calc(50% - var(--bar-w) / 2);
+  bottom: calc(-0.3em + (var(--mark) - var(--bar-h)) / 2);
+  width: var(--bar-w);
+  height: var(--bar-h);
+  border-radius: 1px;
+  background: var(--bad);
+}
+.qsolog .cmissed::after {
+  left: calc(50% - var(--mark) / 2);
+  bottom: -0.3em;
+  width: var(--mark);
+  height: var(--mark);
+  border: var(--ring) solid var(--bad);
+  border-radius: 50%;
+  background: transparent;
+}
 .qsolog .copied { color: var(--ink-dim); font-size: 13px; }
 /* Your copy is of the station's line, so it is grey as a locked copy is,
    not your blue: blue in this log is your own sending. The dots under it
@@ -2725,14 +2835,14 @@ header .modeswitch button { white-space: nowrap; }
    with the text. */
 /* Set off from the lines by a dashed rule from the text on, so it reads
    as the QSO's summary. A solid rule is where one QSO ends. */
-.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: 8px; margin-top: 6px; padding-top: 12px; border-top: var(--border-w) dashed var(--line); }
 /* Where one QSO ends and the next begins. */
-.qsolog .qsodivider { height: 0; margin: 6px 0; border-top: 1px solid var(--line); }
+.qsolog .qsodivider { height: 0; margin: 6px 0; border-top: var(--border-w) solid var(--line); }
 /* A QSO in the log: its lines across the whole width. Under them, its
    report's two halves side by side, lined up with the text. */
 .qsolog > li.qsogroup { display: flex; flex-direction: column; gap: 12px; }
 .qsolog .qsoreport { display: flex; flex-wrap: wrap; gap: 12px 24px; min-width: 0; margin-top: 4px; }
-.qsolog .qsoreport table + table { padding-left: 24px; border-left: 1px solid var(--line); }
+.qsolog .qsoreport table + table { padding-left: 24px; border-left: var(--border-w) solid var(--line); }
 .qsolines {
   min-width: 0;
   list-style: none;
@@ -2773,7 +2883,7 @@ header .modeswitch button { white-space: nowrap; }
   column-gap: 16px;
   align-items: start;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   font: 16px var(--mono);
 }
 .qsolog .bookhead .bookline { padding: 0 0 8px; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
@@ -2802,7 +2912,7 @@ header .modeswitch button { white-space: nowrap; }
   text-transform: uppercase;
   color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 6px;
   padding: 6px 10px;
 }
@@ -2831,7 +2941,7 @@ header .modeswitch button { white-space: nowrap; }
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 32px;
   padding: 10px 0 14px calc(2.5rem + 16px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   background: color-mix(in srgb, var(--panel-2) 40%, transparent);
 }
 .qsolog .bookbody .qsoreport { padding: 0 16px 0 0; border-left: 0; }
@@ -2961,7 +3071,7 @@ header .modeswitch button { white-space: nowrap; }
   font-size: 13px;
   color: var(--ink-faint);
 }
-.copywholebar { display: flex; gap: 8px; }
+.copywholebar { display: flex; gap: 8px; align-items: center; }
 .copy .copyname { margin-left: 4px; }
 .copy .copyspeed { font-family: var(--mono); white-space: nowrap; }
 /* The page's keys, then a box's, a line each. */
@@ -2990,21 +3100,25 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .slot.kept { color: var(--ink-dim); border-bottom-color: transparent; }
 /* An open slot, in a cell that can carry the dot of its grade. */
 .qsolog .slotcell { display: inline-flex; }
-/* A prosign's slot: a dot under each of its letters, in place of one. */
+/* A prosign's slot: a mark under each of its letters, in place of one, the
+   same shapes as above. */
 .qsolog .slotcell, .qsolog .cdots { position: relative; }
 .qsolog .slotdots {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: -0.3em;
   display: flex;
+  justify-content: center;
   gap: 0.3em;
-  transform: translateX(-50%);
+  align-items: center;
   pointer-events: none;
 }
-.qsolog .slotdots i { width: 0.3em; height: 0.3em; border-radius: 50%; }
+.qsolog .slotdots i { box-sizing: border-box; width: var(--mark); height: var(--mark); border-radius: 50%; }
 .qsolog .slotdots .cright { background: var(--you); }
-.qsolog .slotdots .cwrong { background: var(--bad); }
+.qsolog .slotdots .cwrong { width: var(--bar-w); height: var(--bar-h); border-radius: 1px; background: var(--bad); }
 .qsolog .slotdots .cnear { background: var(--warn); }
+.qsolog .slotdots .cmissed { width: var(--mark); height: var(--mark); border: var(--ring) solid var(--bad); background: transparent; }
 .qsolog .slotdots .cright::after, .qsolog .slotdots .cwrong::after { content: none; }
 /* The slot whose character is playing. */
 .qsolog .slot.playing { border-bottom-color: var(--you); box-shadow: inset 0 -1px 0 var(--you); }
@@ -3071,7 +3185,7 @@ header .modeswitch button { white-space: nowrap; }
    so it is seen. Its row has no ? to hold the help column open, so it keeps
    that column's width, the ? and the gap, clear on its own. */
 .viewpanel.formpanel .group > .progressbox { grid-column: 2; margin-right: calc(15px + 14px); }
-.progressbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.progressbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: var(--border-w) solid var(--line); border-radius: 8px; background: var(--panel-2); }
 .progressbox .progresshead { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .progressbox .progresshead span { color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .progressbox .progressfoot { display: flex; justify-content: flex-end; }
@@ -3136,7 +3250,7 @@ header .modeswitch button { white-space: nowrap; }
    separate groups of settings; see `.subgroup`. */
 .viewpanel.formpanel .panelrow > .panelgroups {
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   padding: 0 14px;
   gap: 0;
@@ -3147,7 +3261,7 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .subgroup > .group { padding: 5px 0; }
 /* A line across the panel between two parts of one section: the microphone
    and the Vail adapter, under Input. */
-.viewpanel.formpanel .panelgroups > .paneldivider { border-top: 1px solid var(--line); margin: 6px 0; }
+.viewpanel.formpanel .panelgroups > .paneldivider { border-top: var(--border-w) solid var(--line); margin: 6px 0; }
 /* A line between groups of settings that belong together, and none between
    the settings inside one. */
 /* A group of settings that belong together, on a faintly shaded block
@@ -3223,34 +3337,64 @@ header .modeswitch button { white-space: nowrap; }
    at once, rather than as the browser's slow tooltip over the whole setting.
    The box is placed against the window (see HelpTip), so no panel clips it. */
 .helptip { display: inline-flex; align-items: center; }
+/* On a page, outside the settings panels, a setting's question mark sits
+   beside its name, and the control spans the row under both. */
+.group:not(.formpanel .group):has(> .helptip) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 6px;
+}
+.group:not(.formpanel .group):has(> .helptip) > * { grid-column: 1 / -1; }
+.group:not(.formpanel .group):has(> .helptip) > :first-child { grid-column: 1; grid-row: 1; }
+/* No taller than the name it follows, so the controls of a row stay on one
+   line whether a setting has a question mark or not. Up a pixel, so a finger
+   or a pointer has its 24px circle clear of the control under it. */
+.group:not(.formpanel .group) > .helptip {
+  grid-column: 2;
+  grid-row: 1;
+  height: 0;
+  min-height: 0;
+  overflow: visible;
+  transform: translateY(-1px);
+}
+.group:not(.formpanel .group):has(> .helptip) { row-gap: 4px; }
+/* A 24px target, the least a finger or a shaky hand needs, drawn as a 15px
+   ring. The margin gives back the extra, so the ring takes the room it
+   always has. */
 .helptip .helpdot {
-  width: 15px;
-  height: 15px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: -4.5px;
   padding: 0;
-  border: 1px solid var(--ink-faint);
+  border: 0;
   border-radius: 50%;
-  background: none;
+  background: radial-gradient(circle, transparent 6.5px, currentColor 6.5px 7.5px, transparent 7.5px);
   color: var(--ink-faint);
-  font: 600 10px/13px system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 600 10px/24px system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: center;
   cursor: help;
 }
-.helptip .helpdot:hover, .helptip .helpdot:focus-visible { border-color: var(--you); color: var(--you); }
+.helptip .helpdot:hover, .helptip .helpdot:focus-visible { color: var(--you); }
 .tip {
   position: fixed;
   z-index: 1000;
   width: max-content;
   max-width: min(300px, calc(100vw - 24px));
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 6px 18px rgb(0 0 0 / .35);
+  box-shadow: 0 6px 18px var(--shadow);
   color: var(--ink);
   font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   white-space: pre-line;
   pointer-events: none;
 }
+/* A tip from useTip stays open while the pointer is on it, to be read there. */
+.tip.held { pointer-events: auto; }
 .tip[hidden] { display: none; }
 
 /* Sections stacked in one column of the page's row, as You over After a QSO,
@@ -3287,7 +3431,7 @@ header .modeswitch button { white-space: nowrap; }
 .drawerscrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--bg) 40%, rgba(10, 14, 22, .45));
+  background: color-mix(in srgb, var(--bg) 40%, var(--scrim-soft));
 }
 .drawer {
   position: absolute;
@@ -3298,8 +3442,8 @@ header .modeswitch button { white-space: nowrap; }
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-left: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, .18);
+  border-left: var(--border-w) solid var(--line);
+  box-shadow: -12px 0 32px var(--shadow-soft);
   outline: none;
 }
 .drawerhead {
@@ -3318,7 +3462,7 @@ header .modeswitch button { white-space: nowrap; }
   display: flex;
   gap: 2px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-w) solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
   flex: none;
@@ -3374,7 +3518,7 @@ header .modeswitch button { white-space: nowrap; }
 /* The microphone in use, in the header corner: a button, so it reads like
    the calibration chip but opens Settings at Input. */
 .micchip {
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 999px;
   background: var(--panel);
   height: auto;
@@ -3400,7 +3544,7 @@ header .modeswitch button { white-space: nowrap; }
   gap: 8px 10px;
   padding-top: 10px;
   margin-top: 2px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-w) solid var(--line);
 }
 .toolactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; flex: 1 1 auto; min-width: 0; }
 .toolactions > .recordbar { flex: 0 1 auto; }
@@ -3434,10 +3578,10 @@ header .modeswitch button { white-space: nowrap; }
   min-width: 300px;
   max-width: min(640px, calc(100vw - 32px));
   padding: 12px 16px 12px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 10px;
   background: var(--panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 /* As wide as the setting needs, up to a limit, so a row of choices or a
    checkbox's words stay on one line. No inner panel: the popover is one. */
@@ -3506,8 +3650,8 @@ header .modeswitch button { white-space: nowrap; }
     flex-wrap: wrap;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--panel);
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 18px rgba(0, 0, 0, .18);
+    border-top: var(--border-w) solid var(--line);
+    box-shadow: 0 -6px 18px var(--shadow-soft);
   }
   .toolactions > .recordbar { flex-wrap: nowrap; }
   .toolactions button { white-space: nowrap; }
@@ -3517,6 +3661,22 @@ header .modeswitch button { white-space: nowrap; }
   /* Room under the page for the bar, two lines of it where a page has that
      many actions. */
   .app { padding-bottom: 120px; }
+  /* And as much room when focus moves: a control Tab reaches scrolls clear of
+     the bar, not under it. */
+  html { scroll-padding-bottom: 120px; }
+  /* No room kept for a scrollbar at the sides: the bar at the foot of the
+     screen runs edge to edge, and nothing can draw over the room kept. */
+  html { scrollbar-gutter: auto; }
+}
+/* On the narrowest phones, the bar's buttons all fit on its line. */
+@media (max-width: 360px) {
+  .toolactions { padding-left: 10px; padding-right: 10px; }
+  .toolactions > .recordbar { gap: 6px; }
+}
+/* With touch-sized controls, the bar is taller. */
+@media (max-width: 560px) and (pointer: coarse) {
+  .app { padding-bottom: 150px; }
+  html { scroll-padding-bottom: 150px; }
 }
 .qsocontrols:empty { display: none; }
 /* The level meter beside Pause and Stop, as wide as the one beside Stop and review. */
@@ -3632,7 +3792,7 @@ header .modeswitch button { white-space: nowrap; }
   gap: 14px;
   min-height: 320px;
   padding: 24px;
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--bg);
 }
@@ -3666,7 +3826,7 @@ header .modeswitch button { white-space: nowrap; }
 .echopoints { font: 600 15px var(--mono); color: var(--ok); }
 .echopoints.zero { color: var(--ink-faint); }
 .echotriesdots { display: flex; gap: 6px; }
-.echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--ghost); border-radius: 50%; }
+.echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--tgt); border-radius: 50%; }
 .echotriesdots i.used { background: var(--bad); border-color: var(--bad); }
 .echotriesdots i.now { border-color: var(--you); }
 /* The log: the QSO page's logbook, a row for each word. */
@@ -3683,6 +3843,8 @@ header .modeswitch button { white-space: nowrap; }
 .echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; }
 .echodone > * { flex-shrink: 0; }
 .echodone h2 { margin: 0; font-size: 18px; }
+/* Focus comes here as a run ends, for a screen reader. It is not a control. */
+.echodone h2:focus { outline: none; }
 .echodone .hint { margin: 0; }
 .echodoneacts { display: flex; gap: 8px; }
 .echosub { margin: 8px 0 0; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
@@ -3725,4 +3887,22 @@ header .modeswitch button { white-space: nowrap; }
 @media (max-width: 560px) {
   .sharerows { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sharerows dd { margin-bottom: 6px; }
+}
+
+/* ---- High Contrast ------------------------------------------------------ */
+
+/* Forced colors, as Windows High Contrast sets them, replace every fill. What
+   a fill alone shows would go: the grade under each character, the choice
+   that is set, the level, the tries. These keep theirs. */
+@media (forced-colors: active) {
+  .qsolog .cright::after, .qsolog .cwrong::after, .qsolog .slotdots i, .echotriesdots i, .meter i, .echobarfill {
+    forced-color-adjust: none;
+  }
+  /* The joined buttons' own rule is the one to outdo. */
+  .modeswitch button[aria-pressed="true"], [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
 }

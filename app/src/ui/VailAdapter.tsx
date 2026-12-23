@@ -3,11 +3,11 @@
  * connected. See capture/adapter.ts. */
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { appWpm, connectAdapter, disconnectAdapter, setAdapterSettings, type AdapterState } from "@/capture/adapter";
 import { KEYERS, PITCH_NOTES, SWAPS, keyedWpm, noteHz } from "@/capture/vail";
 import { onSpeedSaved } from "@/io/storage";
-import { ActionGroup, Check, SelectGroup, useTip } from "./Controls";
+import { ActionGroup, Check, SelectGroup } from "./Controls";
+import { Modal } from "./Modal";
 import { IconAdapter, IconComputer } from "./Icons";
 import { useAdapter } from "./useAdapter";
 import { useSettings } from "./SettingsDrawer";
@@ -57,59 +57,43 @@ function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void
   useEffect(() => {
     box.current?.focus();
   }, []);
-  return createPortal(
-    <div
-      className="sheet overdrawer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
+  return (
+    <Modal onClose={onCancel} labelledBy="vail-tone-title">
       <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="vail-tone-title"
-        data-testid="vail-tone-dialog"
-        data-own-escape=""
-        tabIndex={-1}
-        ref={box}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onCancel();
+        className="sheet overdrawer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onCancel();
         }}
       >
-        <h2 id="vail-tone-title">Where should your sidetone play?</h2>
-        <div className="tonepick" data-testid="vail-tone-pick">
-          {TONE_CHOICES.map((c) => (
-            <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
-              <span className="toneicons">{c.icon}</span>
-              {c.label}
-            </button>
-          ))}
+        <div
+          className="dialog"
+          data-testid="vail-tone-dialog"
+          tabIndex={-1}
+          ref={box}
+        >
+          <h2 id="vail-tone-title">Where should your sidetone play?</h2>
+          <div className="tonepick" data-testid="vail-tone-pick">
+            {TONE_CHOICES.map((c) => (
+              <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
+                <span className="toneicons">{c.icon}</span>
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
-/** Connected, with the device's name in its tip. */
-function ConnectedBadge({ port }: { port: string }): React.ReactElement {
-  const t = useTip<HTMLSpanElement>(`Connected to ${port}.`);
+/** Connected. The device's name is on the line under it, where a keyboard
+ *  or a touch screen can read it too. */
+function ConnectedBadge(): React.ReactElement {
   return (
-    <>
-      <span
-        ref={t.anchor}
-        className="calchip ok"
-        data-testid="vail-badge"
-        tabIndex={0}
-        aria-describedby={t.id}
-        {...t.on}
-      >
-        <span className="dot" aria-hidden="true" />
-        Connected
-      </span>
-      {t.box}
-    </>
+    <span className="calchip ok" data-testid="vail-badge">
+      <span className="dot" aria-hidden="true" />
+      Connected
+    </span>
   );
 }
 
@@ -200,11 +184,18 @@ export function VailAdapterGroups(): React.ReactElement {
       {/* Barred while a take records: the adapter is its input. */}
       <div className="panelpart" data-testid="vail-connected" inert={locked} data-locked={locked}>
         <ActionGroup label="Vail adapter" help={DISCONNECT_HELP}>
-          <ConnectedBadge port={s.port ?? "the Vail adapter"} />
+          <ConnectedBadge />
           <button type="button" data-testid="vail-disconnect" onClick={disconnectAdapter}>
             Disconnect
           </button>
         </ActionGroup>
+        {s.port && (
+          <div className="group">
+            <p className="note" data-testid="vail-port">
+              Connected to {s.port}.
+            </p>
+          </div>
+        )}
         {s.passthrough && (
           <div className="group">
             <p className="note" data-testid="vail-passthrough">

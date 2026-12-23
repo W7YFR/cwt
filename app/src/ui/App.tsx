@@ -28,7 +28,7 @@ import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
 import { APP_VERSION } from "@/build-info";
 import { Calibrate } from "./Calibrate";
 import { LANDING_VERSION, Landing } from "./Landing";
-import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, UserSettings } from "./Settings";
+import { CalibrationSettings, DrillSettings, FriendSettings, SystemSettings, UserSettings } from "./Settings";
 import { SettingsDrawer, SettingsProvider, useSettings } from "./SettingsDrawer";
 import { MicrophoneSection, SettingsForm } from "./Controls";
 import { useInputs } from "./useInputs";
@@ -55,6 +55,11 @@ import type { Decoded } from "@/io/share";
  * Long enough that an ordinary reload never reaches it, short enough that a
  * genuinely slow one does not look broken. */
 export const BOOT_MESSAGE_DELAY_MS = 400;
+
+/** The title of the page in index.html, for the landing screen. */
+const APP_TITLE = "CWT — CW Trainer";
+/** Each screen's name in the window's title, as the page switch shows it. */
+const SCREEN_NAMES: Record<string, string> = { review: "Send", copy: "Copy", qso: "QSO", echo: "Echo", live: "Live", calibrate: "Calibrate" };
 
 export function App({ link = null }: { link?: Decoded | null }): React.ReactElement {
   return (
@@ -275,6 +280,13 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
               : take.loaded && take.review
                 ? "review"
                 : "landing";
+
+  /* The window's title names the page, as "Copy · CWT", so a screen reader
+     says where a page change went, and so do the browser's tabs. */
+  useEffect(() => {
+    const name = SCREEN_NAMES[screen];
+    document.title = name ? `${name} · CWT` : APP_TITLE;
+  }, [screen]);
 
   /* Arriving at a screen means arriving at the top of it.
    *
@@ -667,8 +679,8 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
             <FriendSettings />
           ) : tab === "drills" ? (
             <DrillSettings />
-          ) : tab === "reset" ? (
-            <ResetSettings />
+          ) : tab === "system" ? (
+            <SystemSettings />
           ) : tab === "microphone" ? (
             <>
               {/* A screen with no recorder of its own still chooses the

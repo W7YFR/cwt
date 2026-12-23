@@ -11,7 +11,6 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { createPlayer, type Band } from "@/audio/player";
 import { agcGainDb, applyGainDb, loudnessDb, type AgcMode, type BandAgc } from "@/audio/agc";
 import { fadeOf, NOISE_OFF_DB, type Fade } from "@/audio/qsb";
@@ -78,6 +77,7 @@ import { fmtSpeed } from "./format";
 import { RightOnly } from "./Graded";
 import { PageHelp, type KeyGroup } from "./Help";
 import { IconUpload } from "./Icons";
+import { Modal } from "./Modal";
 import { PageSwitch, type Page } from "./PageSwitch";
 import { LevelMeter, RecDot } from "./Record";
 import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
@@ -141,7 +141,7 @@ const TRIES = [
   { value: "1", label: "1", note: "One try for each word." },
   { value: "2", label: "2", note: "Two tries for each word. After the first X, the page sends the word again." },
   { value: "3", label: "3", note: "Three tries for each word. After each X, the page sends the word again." },
-  { value: "0", label: "∞", note: "The page sends the word again until you get it right. Press Skip to move on." },
+  { value: "0", label: "∞", spoken: "No limit", note: "The page sends the word again until you get it right. Press Skip to move on." },
 ];
 const SPEED_UPS = [
   { value: "0", label: "Off", note: "The speed stays where you set it." },
@@ -210,7 +210,7 @@ function EchoGuide(): React.ReactElement {
         </p>
         <h3>Useful to know</h3>
         <ul className="qsosend">
-          <li>Start sending when the ring turns blue. The page checks what you sent after a pause. The pause is shorter once you have sent the whole word.</li>
+          <li>Start sending when the ring says Your turn. The page checks what you sent after a pause. The pause is shorter once you have sent the whole word.</li>
           <li>
             The page answers <code>R R</code> when you send the word right, and <code>X</code> when you do not. Both
             come at a different pitch from the word.
@@ -939,7 +939,10 @@ export function EchoScreen({
               : last === "missed"
                 ? "No tries left. The word shows next."
                 : "Not right. The page sends the word again."
-            : "The next word comes in a moment.";
+            : current && current.outcome !== "right"
+              ? // The word is on the screen now. Said here too, for a screen reader.
+                `The word was ${current.word}. The next word comes in a moment.`
+              : "The next word comes in a moment.";
 
   /* ---- settings ------------------------------------------------------------ */
   const triesChoice = (
@@ -966,7 +969,7 @@ export function EchoScreen({
     />
   );
   const practiceSection = (
-    <Section name="practice" title="Practice">
+    <Section name="practice" title="What you practice">
       <div className="panelgroups">
         <ChoiceGroup
           id="echo-practice"
@@ -995,6 +998,7 @@ export function EchoScreen({
               low={lettersOf(settings.callLength).min}
               high={lettersOf(settings.callLength).max}
               show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+              spoken={(n) => `${n} ${n === 1 ? "character" : "characters"}`}
               onChange={(a, b) => set({ callLength: `${a}-${b}` })}
             />
             <Check
@@ -1026,6 +1030,7 @@ export function EchoScreen({
               low={lettersOf(settings.letters).min}
               high={lettersOf(settings.letters).max}
               show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+              spoken={(n) => `${n} ${n === 1 ? "letter" : "letters"}`}
               onChange={(a, b) => set({ letters: `${a}-${b}` })}
             />
           </>
@@ -1252,14 +1257,27 @@ export function EchoScreen({
   const logRows = (compact: boolean) => {
     const shown = [...rounds].reverse();
     return (
-      <ol className={compact ? "qsolog echolog compact" : "qsolog echolog"} data-testid="echo-log">
-        <li className="bookhead" aria-hidden="true">
-          <span className="bookline">
-            <span className="bookn">#</span>
-            <span className="bookcell">Word</span>
-            {!compact && <span className="bookcell">Your tries</span>}
-            <span className="echocount">Tries</span>
-            <span className="echopts">Points</span>
+      // A table to a screen reader, so each cell is read with its heading.
+      <ol className={compact ? "qsolog echolog compact" : "qsolog echolog"} data-testid="echo-log" role="table" aria-label="Log">
+        <li className="bookhead" role="none">
+          <span className="bookline" role="row">
+            <span className="bookn" role="columnheader">
+              #
+            </span>
+            <span className="bookcell" role="columnheader">
+              Word
+            </span>
+            {!compact && (
+              <span className="bookcell" role="columnheader">
+                Your tries
+              </span>
+            )}
+            <span className="echocount" role="columnheader">
+              Tries
+            </span>
+            <span className="echopts" role="columnheader">
+              Points
+            </span>
           </span>
         </li>
         {shown.map((round, i) => {
@@ -1267,14 +1285,22 @@ export function EchoScreen({
           const open = !round.outcome;
           const tries = open && phase === "listening" ? [...round.tries, settings.showSending ? heardText : "…"] : round.tries;
           return (
-            <li key={n} className="bookrow" data-testid="echo-row" data-outcome={round.outcome ?? "open"}>
-              <span className="bookline">
-                <span className="bookn">{n}</span>
-                <span className={round.outcome === "right" || open ? "bookcell" : "bookcell bad"}>
-                  {open ? <span className="echohidden">•••</span> : round.word}
+            <li key={n} className="bookrow" data-testid="echo-row" data-outcome={round.outcome ?? "open"} role="none">
+              <span className="bookline" role="row">
+                <span className="bookn" role="cell">
+                  {n}
+                </span>
+                <span className={round.outcome === "right" || open ? "bookcell" : "bookcell bad"} role="cell">
+                  {open ? (
+                    <span className="echohidden" role="img" aria-label="Hidden">
+                      •••
+                    </span>
+                  ) : (
+                    round.word
+                  )}
                 </span>
                 {!compact && (
-                  <span className="bookcell echotries">
+                  <span className="bookcell echotries" role="cell">
                     {tries.map((t, k) =>
                       !open && settings.marks ? (
                         <span key={k} className="echotry">
@@ -1290,12 +1316,13 @@ export function EchoScreen({
                 )}
                 <span
                   className={open ? "echocount open" : "echocount"}
+                  role="cell"
                   data-testid="echo-tries"
                   style={open ? undefined : { color: triesColor(round, settings.tries) }}
                 >
                   {open ? tryNo : round.tries.length || "–"}
                 </span>
-                <span className={round.outcome === "right" ? "echopts ok" : "echopts"}>
+                <span className={round.outcome === "right" ? "echopts ok" : "echopts"} role="cell">
                   {open ? "" : round.outcome === "right" ? `+${round.points}` : "0"}
                 </span>
               </span>
@@ -1337,7 +1364,7 @@ export function EchoScreen({
       </div>
       <div className="echodotslot">
         {(phase === "sending" || phase === "listening" || phase === "answer") && current && !current.outcome && triesShown && (
-          <div className="echotriesdots" aria-label={`Try ${tryNo} of ${triesShown}`}>
+          <div className="echotriesdots" role="img" aria-label={`Try ${tryNo} of ${triesShown}`}>
             {Array.from({ length: triesShown }, (_, k) => (
               <i key={k} className={k < current.tries.length ? "used" : k === current.tries.length ? "now" : undefined} />
             ))}
@@ -1518,6 +1545,8 @@ export function EchoScreen({
       />
 
       <main className={`panel qso echo ${settings.view}`} data-testid="echo" data-phase={phase}>
+        {/* The page's heading, for a screen reader: the page switch shows the name. */}
+        <h2 className="visually-hidden">Echo</h2>
         <div className="qsotop">
           <div className="copyhead" role="status" aria-live="polite">
             <span className="uplabel" data-testid="echo-state" data-state={phase}>
@@ -1571,9 +1600,15 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
   ];
   const most = Math.max(1, ...rows.map((r) => r[1]));
   const kind = summary.key === "calls" ? "Call signs" : summary.key === "words" ? "Words" : "My list";
+  // Focus here as the run ends: Stop or Skip, which had it, goes disabled,
+  // and a screen reader reads the results from here on.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   return (
     <section className="echostage echodone" data-testid="echo-done" aria-labelledby="echo-done-title">
-      <h2 id="echo-done-title">Run done</h2>
+      <h2 id="echo-done-title" tabIndex={-1} ref={title}>
+        Run done
+      </h2>
       <p className="hint">
         {kind} · {t.done} {t.done === 1 ? "word" : "words"} · started at {fmtSpeed(summary.start)}
         {t.topSpeed && fmtSpeed(t.topSpeed) !== fmtSpeed(summary.start) ? `, up to ${fmtSpeed(t.topSpeed)}` : ""}
@@ -1628,45 +1663,39 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
 function ListDialog({ list, onClose, onRemove }: { list: EchoList; onClose(): void; onRemove(): void }): React.ReactElement {
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => box.current?.focus(), []);
-  return createPortal(
-    <div
-      className="sheet overdrawer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+  return (
+    <Modal onClose={onClose} labelledBy="echo-list-title">
       <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="echo-list-title"
-        data-testid="echo-list-dialog"
-        data-own-escape=""
-        tabIndex={-1}
-        ref={box}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
+        className="sheet overdrawer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
         }}
       >
-        <h2 id="echo-list-title">{list.name}</h2>
-        <p className="hint">
-          {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
-          {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-        </p>
-        <p className="echolistwords" data-testid="echo-list-words">
-          {list.words.length ? list.words.join(" ") : "This list has no words yet."}
-        </p>
-        <div className="confirm">
-          <button type="button" onClick={onRemove}>
-            Remove
-          </button>
-          <button type="button" className="primary" onClick={onClose}>
-            Close
-          </button>
+        <div
+          className="dialog"
+          data-testid="echo-list-dialog"
+          tabIndex={-1}
+          ref={box}
+        >
+          <h2 id="echo-list-title">{list.name}</h2>
+          <p className="hint">
+            {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
+            {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          </p>
+          <p className="echolistwords" data-testid="echo-list-words">
+            {list.words.length ? list.words.join(" ") : "This list has no words yet."}
+          </p>
+          <div className="confirm">
+            <button type="button" onClick={onRemove}>
+              Remove
+            </button>
+            <button type="button" className="primary" onClick={onClose}>
+              Close
+            </button>
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 

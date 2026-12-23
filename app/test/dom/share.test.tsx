@@ -205,6 +205,21 @@ describe("the banner", () => {
     expect(loadPrefs().copyKind).toBe("pota");
   });
 
+  it("moves focus on to the page as it goes", async () => {
+    savePrefs(mine);
+    takeShared(pota);
+    render(
+      <>
+        <SharedBanner />
+        <header>
+          <button data-testid="first">Home</button>
+        </header>
+      </>,
+    );
+    await userEvent.click(screen.getByTestId("share-keep-these"));
+    expect(document.activeElement).toBe(screen.getByTestId("first"));
+  });
+
   it("keeps your own settings across a second link", async () => {
     savePrefs(mine);
     takeShared(pota);
@@ -269,5 +284,33 @@ describe("Share settings in ⋯", () => {
     await userEvent.click(screen.getByTestId("more"));
     await userEvent.click(screen.getByTestId("share-settings"));
     expect(screen.getByTestId("share-no-list")).toBeInTheDocument();
+  });
+
+  it("says Link copied in a status line, and gives focus back to ⋯ when it closes", async () => {
+    savePrefs({ ...mine, page: "copy" });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    menu();
+    // A test before may have left its dialog asked for.
+    const left = screen.queryByTestId("share-dialog-close");
+    if (left) await userEvent.click(left);
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    const said = screen.getByTestId("share-copied");
+    expect(said).toHaveAttribute("role", "status");
+    expect(said.textContent).toBe("");
+    await userEvent.click(screen.getByTestId("share-copy"));
+    expect(screen.getByTestId("share-copy")).toHaveAttribute("data-copied", "true");
+    expect(said.textContent).not.toBe("");
+    await userEvent.click(screen.getByTestId("share-dialog-close"));
+    expect(document.activeElement).toBe(screen.getByTestId("more"));
+  });
+
+  it("keeps ⋯ a button that shows a list, with no menu roles", async () => {
+    menu();
+    const more = screen.getByTestId("more");
+    expect(more).not.toHaveAttribute("aria-haspopup");
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelector('[role="menu"], [role="menuitem"]')).toBeNull();
   });
 });

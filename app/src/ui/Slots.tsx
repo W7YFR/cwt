@@ -13,6 +13,7 @@ import { useRef } from "react";
 import { patternOf } from "@/morse";
 import { charsOf, letterDots, slotRight, slotText, type LineCopy } from "@/copy/lines";
 import type { Over } from "@/copy/decode";
+import { GradeWords, wordsSaid, type WordGrade } from "./Graded";
 
 /** Where a character is in the audio, for a selection or a click to play. */
 function timeAttrs(c: { t0: number; t1: number }): Record<string, number> {
@@ -199,10 +200,38 @@ function LetterDots({ dots }: { dots: readonly (string | null)[] }): React.React
   );
 }
 
+/** A locked slot's mark: a dot if right, a bar if wrong, a ring if left
+ *  empty. */
+function slotMark(char: string, typed: string): string {
+  return slotRight(char, typed) ? "cright" : typed.trim() ? "cwrong" : "cwrong cmissed";
+}
+
 /** A locked prosign's slot, typed in: its dots, a letter each. Null for any
  *  other slot, which has one dot. */
 function lockedDots(char: string, typed: string): ReturnType<typeof letterDots> | null {
   return slotText(char).length > 1 && typed.trim() ? letterDots(char, typed, true) : null;
+}
+
+/** The slots of `over` as copied, for a screen reader: the count, and the
+ *  words wrong and missed by their place. */
+function slotWords(over: Over, copy: LineCopy): string {
+  let i = 0;
+  let right = 0;
+  let total = 0;
+  const words = over.words.map((w): WordGrade => {
+    const marks = w.chars.map((c) => {
+      const typed = copy.slots[i++] ?? "";
+      const ok = slotRight(c.char, typed);
+      if (patternOf(c.char)) {
+        total++;
+        if (ok) right++;
+      }
+      return { ok, typed: typed.trim() !== "" };
+    });
+    if (marks.every((m) => m.ok)) return "right";
+    return marks.some((m) => m.typed) ? "wrong" : "missed";
+  });
+  return wordsSaid(right, total, words);
 }
 
 export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React.ReactElement {
@@ -215,7 +244,7 @@ export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React
             const typed = copy.slots[i++] ?? "";
             const want = slotText(c.char).length;
             const dots = lockedDots(c.char, typed);
-            const mark = dots ? "cdots" : slotRight(c.char, typed) ? "cright" : "cwrong";
+            const mark = dots ? "cdots" : slotMark(c.char, typed);
             return (
               <span key={ci} className={`slot${want > 1 ? " wide" : ""} ${mark}`} {...timeAttrs(c)}>
                 {typed || " "}
@@ -225,6 +254,7 @@ export function SlotsPast({ over, copy }: { over: Over; copy: LineCopy }): React
           })}
         </span>
       ))}
+      <GradeWords text={slotWords(over, copy)} />
     </span>
   );
 }
@@ -246,7 +276,7 @@ export function SlotsAsText({ over, copy }: { over: Over; copy: LineCopy }): Rea
             return (
               <span
                 key={ci}
-                className={dots ? "cdots" : slotRight(c.char, typed) ? "cright" : "cwrong"}
+                className={dots ? "cdots" : slotMark(c.char, typed)}
                 {...timeAttrs(c)}
               >
                 {typed || " ".repeat(slotText(c.char).length)}
@@ -256,6 +286,7 @@ export function SlotsAsText({ over, copy }: { over: Over; copy: LineCopy }): Rea
           })}
         </span>
       ))}
+      <GradeWords text={slotWords(over, copy)} />
     </span>
   );
 }
@@ -294,14 +325,14 @@ export function SlotsLocked({
               return (
                 <span key={ci} className="ccol">
                   <span className="yourcopy">
-                    <span className={!marks ? undefined : dots ? "cdots" : ok ? "cright" : "cwrong"} {...timeAttrs(c)}>
+                    <span className={!marks ? undefined : dots ? "cdots" : slotMark(c.char, typed)} {...timeAttrs(c)}>
                       {typed || " "}
                       {dots && <LetterDots dots={dots} />}
                     </span>
                   </span>
                   {sent && (
                     <span className="sentcopy">
-                      <span className={ok ? undefined : "cwrong"} {...timeAttrs(c)}>
+                      <span className={ok ? undefined : typed.trim() ? "cwrong" : "cwrong cmissed"} {...timeAttrs(c)}>
                         {c.char}
                       </span>
                     </span>
@@ -312,11 +343,13 @@ export function SlotsLocked({
           </span>
         ))}
       </span>
+      {/* The count is in the line a screen reader reads, with the dots. */}
       {sent && showCount && (
-        <span className="copied">
+        <span className="copied" aria-hidden={marks || undefined}>
           {right} of {keyed} copied
         </span>
       )}
+      {marks && <GradeWords text={slotWords(over, copy)} />}
     </span>
   );
 }

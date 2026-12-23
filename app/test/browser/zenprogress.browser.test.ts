@@ -114,7 +114,7 @@ describe("live progress", { retry: CAPTURE_RETRY }, () => {
     );
 
     // Started, or read back: anything colored.
-    const keyed = () => host.querySelectorAll(".zenkeyed, .zenright, .zenwrong").length;
+    const keyed = () => document.querySelectorAll(".zenkeyed, .zenright, .zenwrong").length;
     const seen: number[] = [];
     // Past the end, and past the wait after it.
     const until = mic.seconds + 2.5;
@@ -127,7 +127,7 @@ describe("live progress", { retry: CAPTURE_RETRY }, () => {
     expect(seen[seen.length - 1], `counts seen: ${seen.join(" ")}`).toBe(9);
     // On the way, not all at the end.
     expect(seen.some((n) => n > 0 && n < 9), `counts seen: ${seen.join(" ")}`).toBe(true);
-    const right = host.querySelectorAll<HTMLElement>(".zenright");
+    const right = document.querySelectorAll<HTMLElement>(".zenright");
     expect(right.length, "every character right").toBe(9);
     // The verdict is a dot under the character, in the theme's blue. The
     // letter itself keeps the text color.
@@ -142,7 +142,7 @@ describe("live progress", { retry: CAPTURE_RETRY }, () => {
     expect(dot.backgroundColor).toBe(blueRgb);
     expect(getComputedStyle(right[0]!).color).not.toBe(blueRgb);
     // The message is sized to fill the sheet. The dots must not push it over.
-    const text = host.querySelector<HTMLElement>(".zenmessage")!;
+    const text = document.querySelector<HTMLElement>(".zenmessage")!;
     expect(text.scrollHeight, "the dots add no scroll").toBeLessThanOrEqual(text.clientHeight + 1);
     expect(finished, "the take finished itself, once").toBe(1);
   }, 20_000);
@@ -193,14 +193,14 @@ describe("the grading dots", () => {
       act(() => answer!({ data: { gen: start.gen, reached: n, graded } }));
       await wait(50);
 
-      expect(host.querySelectorAll(".zenright").length).toBe(n - 1);
-      expect(host.querySelectorAll(".zenwrong").length).toBe(1);
-      const text = host.querySelector<HTMLElement>(".zenmessage")!;
+      expect(document.querySelectorAll(".zenright").length).toBe(n - 1);
+      expect(document.querySelectorAll(".zenwrong").length).toBe(1);
+      const text = document.querySelector<HTMLElement>(".zenmessage")!;
       expect(text.scrollHeight, "the dots add no scroll").toBeLessThanOrEqual(
         text.clientHeight + 1,
       );
       // And the last dot is inside the box.
-      const last = host.querySelector<HTMLElement>(".zenwrong")!;
+      const last = document.querySelector<HTMLElement>(".zenwrong")!;
       const dotBottom = last.getBoundingClientRect().bottom
         - parseFloat(getComputedStyle(last, "::after").bottom);
       expect(dotBottom).toBeLessThanOrEqual(text.getBoundingClientRect().bottom + 1);

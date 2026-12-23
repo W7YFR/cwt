@@ -56,10 +56,10 @@ describe("anatomy of a QSO", () => {
 
     // Its settings link opens the settings. Open, it points at them instead.
     await click($('[data-testid="qso-guide-settings"]'));
-    expect($('[data-testid="panel-toggle"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect($('[data-testid="panel-toggle"]')!.getAttribute("aria-expanded")).toBe("true");
     expect($('[data-testid="qso-guide-settings"]')).toBeNull();
     await press("Escape");
-    expect($('[data-testid="panel-toggle"]')!.getAttribute("aria-pressed")).toBe("false");
+    expect($('[data-testid="panel-toggle"]')!.getAttribute("aria-expanded")).toBe("false");
 
     await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
     await click($('[data-testid="qso-start"]'));

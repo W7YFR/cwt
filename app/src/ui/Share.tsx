@@ -18,6 +18,7 @@ import type { ReviewSettings } from "@/types";
 import { settingsOf as echoSettingsOf } from "@/echo/echo";
 import { shareRows } from "./shareRows";
 import { MenuHeading } from "./Toolbar";
+import { Modal } from "./Modal";
 
 /** The page's reload, as an object so a test can stub it. */
 export const reloader = { reload: (): void => window.location.reload() };
@@ -133,8 +134,8 @@ function Rows({ shared }: { shared: Shared }): React.ReactElement {
   );
 }
 
-/** A sheet with the app's dialog in it, closed by a click outside or Esc.
- *  `closer`: a × at the title's right closes it too. */
+/** A sheet with the app's dialog in it, in the app's modal, closed by a
+ *  click outside or Esc. `closer`: a × at the title's right closes it too. */
 function Sheet({ title, id, testId, onClose, closer = false, children, ...data }: {
   title: string;
   id: string;
@@ -145,36 +146,28 @@ function Sheet({ title, id, testId, onClose, closer = false, children, ...data }
   "data-page"?: string;
 }): React.ReactElement {
   return (
-    <div
-      className="sheet"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Modal onClose={onClose} labelledBy={id}>
       <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={id}
-        data-testid={testId}
-        {...data}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
+        className="sheet"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
         }}
       >
-        {closer ? (
-          <div className="drawerhead">
+        <div className="dialog" data-testid={testId} {...data}>
+          {closer ? (
+            <div className="drawerhead">
+              <h2 id={id}>{title}</h2>
+              <button className="iconbtn drawerclose" aria-label="Close" data-testid={`${testId}-close`} onClick={onClose}>
+                ×
+              </button>
+            </div>
+          ) : (
             <h2 id={id}>{title}</h2>
-            <button className="iconbtn drawerclose" aria-label="Close" data-testid={`${testId}-close`} onClick={onClose}>
-              ×
-            </button>
-          </div>
-        ) : (
-          <h2 id={id}>{title}</h2>
-        )}
-        {children}
+          )}
+          {children}
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -223,6 +216,9 @@ export function SharedBanner(): React.ReactElement | null {
         data-testid="share-keep-these"
         onClick={() => {
           keepShared();
+          // The banner goes, and the focus with it: on to the page's first
+          // control, not back to the top of the page.
+          document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
           setBefore(null);
         }}
       >
@@ -262,7 +258,7 @@ export function ShareItem({ page }: { page: SharePage }): React.ReactElement {
   return (
     <>
       <MenuHeading>Share</MenuHeading>
-      <button type="button" role="menuitem" data-testid="share-settings" onClick={() => ask(current(page))}>
+      <button type="button" data-testid="share-settings" onClick={() => ask(current(page))}>
         Share settings…
       </button>
     </>
@@ -323,6 +319,11 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
+      {/* A screen reader does not always read the new name of the button it
+          is on. */}
+      <span className="visually-hidden" role="status" data-testid="share-copied">
+        {copied ? "Link copied." : ""}
+      </span>
     </Sheet>
   );
 }

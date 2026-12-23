@@ -195,7 +195,10 @@ export const RUN_SORT_HELP =
   "*Best* means most consistent: you can send every character " +
   "correctly and still be all over the place.";
 
-export const ZOOM_HELP = "Or scroll over the chart, which zooms about the pointer";
+export const ZOOM_HELP =
+  "Scroll over the chart to zoom where the pointer is. *Fit* zooms so the whole session fills the width, " +
+  "as the chart does when it opens. *Loop* replays the range or the whole track each time it reaches " +
+  "its end. L turns Loop on and off.";
 
 export const DEVIATION_SCOPE_NOTE =
   "Hover a value to find it on the chart, click to hear it. You get what the " +
@@ -283,10 +286,6 @@ export const NOT_AT_END = "Not with *Copy in* = *At the end*.";
 export const NEEDS_BAND_BETWEEN = "Needs *Play the band between the station's lines*.";
 export const NEEDS_BAND_ON = "Needs *Play noise, QRN, QRM and QSB*.";
 export const NEEDS_PAUSE = "Can't change this while recording. Press *Pause* first.";
-
-export const LOOP_HELP =
-  "Replay what plays, the range or the whole track, each time it reaches " +
-  "its end. L turns it on and off.";
 
 export const MIC_HELP = "The input the next recording is made from.";
 export const CAL_HELP =

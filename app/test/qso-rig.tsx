@@ -108,7 +108,7 @@ export async function press(key: string, mod = false): Promise<void> {
 /** Open Settings, if it is not, at one of its tabs: "page", "copy" (Typing),
  *  "sound", "speed", or "microphone". */
 export async function settingsTab(tab: string): Promise<void> {
-  if ($('[data-testid="panel-toggle"]')?.getAttribute("aria-pressed") !== "true") {
+  if ($('[data-testid="panel-toggle"]')?.getAttribute("aria-expanded") !== "true") {
     await click($('[data-testid="panel-toggle"]'));
   }
   await click($(`[data-testid="settings-tab"] [data-tab="${tab}"]`));
@@ -116,8 +116,9 @@ export async function settingsTab(tab: string): Promise<void> {
 
 /** Close Settings: what changed in its Audio tab plays from then on. */
 export async function closeSettings(): Promise<void> {
-  if ($('[data-testid="panel-toggle"]')?.getAttribute("aria-pressed") === "true") {
-    await click($('[data-testid="panel-toggle"]'));
+  // By its ×: the page behind an open drawer, ⚙ too, is out of reach.
+  if ($('[data-testid="panel-toggle"]')?.getAttribute("aria-expanded") === "true") {
+    await click($('[data-testid="settings"] .drawerclose'));
   }
 }
 
@@ -130,6 +131,7 @@ export async function showTheirs(label: string): Promise<void> {
   );
   await click(button ?? null);
   expect(button!.getAttribute("aria-pressed")).toBe("true");
+  await closeSettings();
 }
 
 /** One row of a graded copy, as read: yours over the station's, each a

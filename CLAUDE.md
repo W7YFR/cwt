@@ -168,10 +168,12 @@ app's own component. Never use the browser's.
 
 - A tooltip: the `help` of a settings control, `TipButton` or `useTip`
   (`app/src/ui/Controls.tsx`). Never a `title` attribute.
-- A modal, prompt or confirm: a dialog in the app's `.sheet` and `.dialog`,
-  with `overdrawer` when it opens over Settings. `TermsDialog` in
-  `app/src/ui/RagChew.tsx` shows the pattern. Never `alert`, `confirm`,
-  `prompt` or a bare `<dialog>`.
+- A modal, prompt or confirm: `Modal` (`app/src/ui/Modal.tsx`) around a
+  `.sheet` and a `.dialog`, with `overdrawer` when it opens over Settings.
+  `Modal` is a native `<dialog>` opened with `showModal()`: it keeps focus
+  inside, makes the page behind inert, closes on Esc and gives focus back.
+  `TermsDialog` in `app/src/ui/RagChew.tsx` shows the pattern. Never `alert`,
+  `confirm`, `prompt` or a `<dialog>` of your own.
 - A message that stays on the page: a `.banner`, as in `app/src/ui/App.tsx`.
 - A menu: `MoreMenu` (`app/src/ui/Toolbar.tsx`).
 - Before you write a new one, find how another page does it, and reuse that.

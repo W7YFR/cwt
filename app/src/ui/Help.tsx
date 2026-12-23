@@ -3,8 +3,9 @@
 
 import { useEffect, useState } from "react";
 import { useSettings } from "./SettingsDrawer";
-import { Drawer, DrawerTabs } from "./Drawer";
+import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { IconHelp } from "./Icons";
+import { oneKeysOn } from "./oneKeys";
 
 /** One key, or keys pressed together, and what it does. */
 export interface KeyRow {
@@ -45,8 +46,9 @@ export function PageHelp({
       <button
         className="iconbtn cornerbtn"
         data-testid="help-open"
-        aria-pressed={open}
-        aria-controls="help-drawer"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? "help-drawer" : undefined}
         aria-label={`Help with the ${title} page`}
         title="Help and keys"
         onClick={() => setOpen((o) => !o)}
@@ -62,12 +64,12 @@ export function PageHelp({
         bodyTab={tab}
         tabs={
           <DrawerTabs label="Help section" testId="help-tab">
-            <button role="tab" data-tab="guide" aria-selected={tab === "guide"} onClick={() => setTab("guide")}>
+            <DrawerTab drawer="help-drawer" tab="guide" selected={tab === "guide"} onSelect={() => setTab("guide")}>
               {title}
-            </button>
-            <button role="tab" data-tab="keys" aria-selected={tab === "keys"} onClick={() => setTab("keys")}>
+            </DrawerTab>
+            <DrawerTab drawer="help-drawer" tab="keys" selected={tab === "keys"} onSelect={() => setTab("keys")}>
               Keys
-            </button>
+            </DrawerTab>
           </DrawerTabs>
         }
       >
@@ -82,6 +84,12 @@ export function PageHelp({
 function KeyList({ groups }: { groups: readonly KeyGroup[] }): React.ReactElement {
   return (
     <div className="keylist" data-testid="help-keys">
+      {!oneKeysOn() && (
+        <p className="hint" data-testid="help-keys-off">
+          One-key shortcuts are off. A key pressed alone, such as Space or R, does nothing. Enter, Esc and keys with
+          Option, Alt, Cmd or Ctrl still work. Turn them on in Settings, under System.
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.heading}>
           <h3>{g.heading}</h3>

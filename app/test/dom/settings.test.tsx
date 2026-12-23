@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, UserSettings } from "@/ui/Settings";
+import { CalibrationSettings, DrillSettings, FriendSettings, ResetSettings, SystemSettings, UserSettings } from "@/ui/Settings";
 import { loadProfiles, saveProfile, selectProfile, activeProfile } from "@/io/profiles";
 import {
   EMPTY_USER,
@@ -144,6 +144,37 @@ describe("the user section", () => {
     openCalibration();
     await settle();
     expect(titles()).toEqual(["Saved calibrations", "Calibration recordings"]);
+  });
+
+  it("turns the one-key shortcuts off and on again, on by default", async () => {
+    const user = userEvent.setup();
+    render(<SystemSettings />);
+    await settle();
+    const box = document.getElementById("one-keys") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(loadPrefs().oneKeys).toBe(false);
+    await user.click(box);
+    expect(loadPrefs().oneKeys).toBe(true);
+  });
+
+  it("picks the theme and the contrast, each the system's at first", async () => {
+    const user = userEvent.setup();
+    render(<SystemSettings />);
+    await settle();
+    const pressed = (id: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>(`[data-testid="${id}"] button`)].findIndex((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed("theme"), "System").toBe(0);
+    expect(pressed("contrast"), "System").toBe(0);
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="contrast"] button')[2]!);
+    expect(loadPrefs().contrast).toBe("high");
+    expect(document.documentElement.dataset.contrast).toBe("high");
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="theme"] button')[2]!);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await user.click(document.querySelectorAll<HTMLButtonElement>('[data-testid="contrast"] button')[0]!);
+    expect(loadPrefs()).not.toHaveProperty("contrast");
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.contrast;
   });
 
   it("saves each field as it is typed, and reads it back", async () => {
@@ -542,6 +573,9 @@ describe("Reset", () => {
       profileId: "p1",
       landingSeen: 3,
       qsoRagChewModel: "gemma-4-E2B-it-q4f16_1-MLC",
+      oneKeys: false,
+      theme: "light",
+      contrast: "high",
       deviceId: "usb-mic",
       charWpm: 30,
       farnsworthWpm: 18,
@@ -577,7 +611,7 @@ describe("Reset", () => {
       await user.click(screen.getByTestId(button));
       const dialog = screen.getByTestId("reset-dialog");
       expect(dialog).toHaveAttribute("data-kind", kind);
-      expect(dialog).toHaveAttribute("aria-modal", "true");
+      expect(dialog.closest("dialog")).toHaveAttribute("open");
       expect(document.activeElement).toBe(screen.getByTestId("reset-cancel"));
       await user.click(screen.getByTestId("reset-cancel"));
       expect(screen.queryByTestId("reset-dialog")).toBeNull();

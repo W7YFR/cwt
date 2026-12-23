@@ -18,6 +18,7 @@ import { HEIGHT } from "@/render/geometry";
 import { CLASS_LONG } from "./copy";
 import { isGraded } from "@/timing";
 import type { Review, ReviewSettings } from "@/types";
+import { LOOK_EVENT } from "./look";
 
 export interface ChartHandle {
   chart: Chart | null;
@@ -224,13 +225,16 @@ export function ChartView({
     chartRef.current = chart;
     handle.chart = chart;
 
+    // The system's light or dark, or a theme or contrast picked in Settings.
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onTheme = () => chart.refreshTheme();
     mq.addEventListener("change", onTheme);
+    window.addEventListener(LOOK_EVENT, onTheme);
     window.addEventListener("resize", chart.resize);
 
     return () => {
       mq.removeEventListener("change", onTheme);
+      window.removeEventListener(LOOK_EVENT, onTheme);
       window.removeEventListener("resize", chart.resize);
       chart.destroy();
       chartRef.current = null;

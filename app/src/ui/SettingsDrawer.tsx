@@ -9,7 +9,7 @@
 
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { loadPrefs, savePrefs } from "@/io/storage";
-import { Drawer, DrawerTabs } from "./Drawer";
+import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { createPortal } from "react-dom";
 import { IconCog } from "./Icons";
 import { SettingsForm } from "./Controls";
@@ -19,8 +19,8 @@ import type { InputDevice } from "@/capture/mic";
 import type { Profile } from "@/io/profiles";
 
 /** Every tab, in the order the drawer shows them. */
-export type SettingsTab = "page" | "copy" | "sound" | "speed" | "microphone" | "you" | "friends" | "drills" | "reset";
-const ORDER: readonly SettingsTab[] = ["page", "copy", "sound", "speed", "microphone", "you", "friends", "drills", "reset"];
+export type SettingsTab = "page" | "copy" | "sound" | "speed" | "microphone" | "you" | "friends" | "drills" | "system";
+const ORDER: readonly SettingsTab[] = ["page", "copy", "sound", "speed", "microphone", "you", "friends", "drills", "system"];
 /** The app's own tabs, on every screen. */
 const EVERY_PAGE = "The same on every page.";
 const APP_TABS: readonly PageTab[] = [
@@ -28,7 +28,7 @@ const APP_TABS: readonly PageTab[] = [
   { id: "you", label: "You", scope: EVERY_PAGE },
   { id: "friends", label: "Friends", scope: EVERY_PAGE },
   { id: "drills", label: "Drills", scope: EVERY_PAGE },
-  { id: "reset", label: "Reset", scope: EVERY_PAGE },
+  { id: "system", label: "System", scope: EVERY_PAGE },
 ];
 const isApp = (id: SettingsTab) => APP_TABS.some((a) => a.id === id);
 /** How long the drawer, open over a reload, waits for the page's tabs. */
@@ -88,6 +88,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }): R
   const [open, setOpen] = useState(() => loadPrefs().settingsOpen === true);
   const [tab, setTabRaw] = useState<SettingsTab>(() => {
     const saved = loadPrefs().settingsTab;
+    // System was Reset before it held the look and the keys.
+    if (saved === "reset") return "system";
     return isTab(saved) ? saved : "page";
   });
   useEffect(() => {
@@ -135,8 +137,9 @@ export function SettingsButton(): React.ReactElement {
     <button
       className="iconbtn cornerbtn"
       data-testid="panel-toggle"
-      aria-pressed={host.open}
-      aria-controls="settings-drawer"
+      aria-expanded={host.open}
+      aria-haspopup="dialog"
+      aria-controls={host.open ? "settings-drawer" : undefined}
       aria-label="Settings"
       title="Settings"
       onClick={host.toggle}
@@ -267,9 +270,9 @@ export function SettingsDrawer({
           {tabs.map((t, i) => (
             <Fragment key={t.id}>
               {i > 0 && isApp(t.id) && !isApp(tabs[i - 1]!.id) && <span className="tabsep" aria-hidden="true" />}
-              <button role="tab" data-tab={t.id} aria-selected={t.id === tab} onClick={() => host.setTab(t.id)}>
+              <DrawerTab drawer="settings-drawer" tab={t.id} selected={t.id === tab} onSelect={() => host.setTab(t.id)}>
                 {t.label}
-              </button>
+              </DrawerTab>
             </Fragment>
           ))}
         </DrawerTabs>
