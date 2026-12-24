@@ -83,15 +83,22 @@ window.requestAnimationFrame = ((cb: FrameRequestCallback) =>
 window.cancelAnimationFrame = ((id: number) =>
   clearTimeout(id)) as typeof cancelAnimationFrame;
 
-// React 19 + Testing Library: unmount between tests so a component's effects
-// cannot outlive the test that mounted them.
-afterEach(() => cleanup());
+/* React 19 + Testing Library: unmount between tests so a component's effects
+   cannot outlive the test that mounted them.
 
-/* The one piece of microphone state that is deliberately not per-screen: a
-   granted permission has to outlive the landing page that asked for it. It
+   Then the one piece of microphone state that is deliberately not per-screen:
+   a granted permission has to outlive the landing page that asked for it. It
    would outlive the test that granted it too, and a screen that starts out
-   already-allowed is not the screen most of these tests mean to mount. */
-afterEach(() => resetMicAccessMemory());
+   already-allowed is not the screen most of these tests mean to mount.
+
+   One hook, in this order. Vitest runs afterEach hooks last first, so as two
+   hooks the reset ran before the unmount. Clearing a grant tells every screen
+   still mounted, and a mounted recorder then reads its devices again and keeps
+   them in the memory just cleared. The next test started with them. */
+afterEach(() => {
+  cleanup();
+  resetMicAccessMemory();
+});
 
 // And the same rule the browser tier is held to: React's console.error is a
 // statement that a test is not testing what it says.
