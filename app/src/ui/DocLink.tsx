@@ -12,6 +12,24 @@ import { Modal } from "./Modal";
 /** The pages this opens. */
 export type Doc = "terms.html" | "privacy.html";
 
+/** What the dialog never shows from a page, though the page is this site's
+ *  own: anything that runs or loads, a handler, and a script link. The CSP
+ *  blocks each of them too. This does not lean on it. */
+const DROP = "script, style, iframe, frame, object, embed, link, meta, base, form";
+
+/** `main` without what DROP names, `on…` attributes and `javascript:` links. */
+export function clean(main: Element): Element {
+  for (const el of main.querySelectorAll(DROP)) el.remove();
+  for (const el of main.querySelectorAll("*")) {
+    for (const { name, value } of [...el.attributes]) {
+      if (name.startsWith("on") || (/^(href|src|action|formaction|xlink:href)$/.test(name) && /^\s*javascript:/i.test(value))) {
+        el.removeAttribute(name);
+      }
+    }
+  }
+  return main;
+}
+
 /** Each page's <main>, once read. */
 const read = new Map<Doc, Promise<string>>();
 
@@ -23,7 +41,7 @@ function load(doc: Doc): Promise<string> {
       .then((html) => {
         const main = new DOMParser().parseFromString(html, "text/html").querySelector("main");
         if (!main) throw new Error(`${doc} has no <main>`);
-        return main.innerHTML;
+        return clean(main).innerHTML;
       });
     // A page that did not load is read again on the next try.
     page.catch(() => read.delete(doc));

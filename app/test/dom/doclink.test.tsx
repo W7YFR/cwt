@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { DocLink } from "@/ui/DocLink";
+import { DocLink, clean } from "@/ui/DocLink";
 
 const PAGES: Record<string, string> = {
   "privacy.html": `<html><body><header>head</header><main><h2>Privacy</h2><p data-x="privacy">body</p><a href="terms.html">terms</a> <a href="https://www.goatcounter.com">out</a></main></body></html>`,
@@ -61,5 +61,20 @@ describe("a Terms or Privacy link", () => {
     window.removeEventListener("click", after);
     expect(left).toBe(true);
     expect(queryByTestId("doc-terms")).toBeNull();
+  });
+});
+
+describe("a page's text, before the dialog shows it", () => {
+  it("keeps the words and links, and drops what runs or loads", () => {
+    const main = document.createElement("main");
+    main.innerHTML =
+      `<p onclick="x()">kept</p><a href="terms.html">terms</a><a href="javascript:x()">bad</a>` +
+      `<script>x()</script><style>p{}</style><iframe src="x"></iframe><img src="x.png" onerror="x()">`;
+    const out = clean(main);
+    expect(out.querySelector("script, style, iframe")).toBeNull();
+    expect(out.querySelector("p")!.hasAttribute("onclick")).toBe(false);
+    expect(out.querySelector("img")!.hasAttribute("onerror")).toBe(false);
+    expect(out.querySelector('a[href="terms.html"]')).not.toBeNull();
+    expect([...out.querySelectorAll("a")].some((a) => a.getAttribute("href")?.startsWith("javascript:"))).toBe(false);
   });
 });
