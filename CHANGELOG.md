@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.57.1 — 2026-12-24
+
 ### Fixed
 
 - The **Record**, **Start** and **Listen** buttons look the same on every page, and no longer change when you load or switch pages. When the microphone isn't allowed yet, each page shows **Allow the microphone** with no red dot.
