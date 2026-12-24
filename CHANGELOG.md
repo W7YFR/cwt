@@ -24,7 +24,6 @@ nothing to the site. The next release carries them.
 ### Development
 
 - The dev server writes each visit count to the console and sends none.
-- An edit to `terms.html` that changes nothing the rag chew asks you to accept keeps the terms version.
 
 ## v1.57.1 — 2026-12-24
 
