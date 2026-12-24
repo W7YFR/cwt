@@ -13,10 +13,6 @@ nothing to the site. The next release carries them.
 - The microphone chip no longer shows **Vail adapter · Connecting** on load when the adapter wasn't found last time. Before the microphone is allowed, the chip shows **Microphone · Not allowed**, not **Input 1**.
 - Settings under **Input** has an **Allow the microphone** button when the microphone isn't allowed yet. After you allow it, **Microphone** lists your inputs.
 
-### Development
-
-- The browser and QSO test helpers wait for the record button to be pressable, not only enabled.
-
 ## v1.57.0 — 2026-12-23
 
 ### Added
