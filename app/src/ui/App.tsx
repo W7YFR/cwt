@@ -1,9 +1,9 @@
 /* Three screens and the state between them. */
-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { livePageOn, onLivePage } from "@/devtools";
 import { loadAudioFile } from "@/capture/file";
 import { NoKeyingError, isBlankTake } from "@/io/take";
+import { usage } from "@/io/usage";
 import {
   activeProfile,
   loadProfiles,
@@ -27,6 +27,7 @@ import {
 import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
 import { APP_VERSION } from "@/build-info";
 import { Calibrate } from "./Calibrate";
+import { DocLink } from "./DocLink";
 import { LANDING_VERSION, Landing } from "./Landing";
 import { CalibrationSettings, DrillSettings, FriendSettings, SystemSettings, UserSettings } from "./Settings";
 import { SettingsDrawer, SettingsProvider, useSettings } from "./SettingsDrawer";
@@ -282,6 +283,13 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
                 ? "review"
                 : "landing";
 
+  /* The page on show, once the app is past its boot and its calibration. */
+  useEffect(() => {
+    if (screen !== "opening" && screen !== "booting" && screen !== "calibrate") usage.page(page);
+  }, [screen, page]);
+
+  useEffect(() => usage.adapter(adapter.status), [adapter.status]);
+
   /* The window's title names the page, as "Copy · CWT", so a screen reader
      says where a page change went, and so do the browser's tabs. */
   useEffect(() => {
@@ -374,6 +382,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           },
           data,
         );
+        usage.graded(source);
       } catch (e) {
         /* Nothing keyed is its own answer, and already a complete sentence.
            Telling somebody to make sure there is CW in it, when the whole
@@ -431,6 +440,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
 
   const dropping = useFileDrop({
     onFile: (file) => {
+      usage.fileDropped();
       if (page === "copy" && !calibrating) copyFile.current?.(file);
       else if (canOpenFile) void openFile(file);
     },
@@ -537,6 +547,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           onDeviceChange={chooseDevice}
           onError={setError}
           onSaved={(saved) => {
+            usage.calibrated();
             setProfiles(loadProfiles());
             setProfileId(saved.id);
             setCalibrating(false);
@@ -752,7 +763,7 @@ function Footer(): React.ReactElement {
         v{APP_VERSION}
       </a>{" "}
       ·{" "}
-      <a href="terms.html">Terms</a>
+      <DocLink doc="terms.html">Terms</DocLink> · <DocLink doc="privacy.html">Privacy</DocLink>
     </footer>
   );
 }

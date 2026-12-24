@@ -14,6 +14,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { APP_VERSION } from "@/build-info";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { loadPrefs, loadUser, recallLive, rememberLive, savePrefs } from "@/io/storage";
+import { usage } from "@/io/usage";
 import type { Band, Signal } from "@/live/decoder";
 import { transcriptText } from "@/live/export";
 import { buildLog, NO_FIXES, type Fixes, type Line, type LiveTurn, type Qso } from "@/live/log";
@@ -173,6 +174,7 @@ export function LiveScreen({
     deviceId,
     onClip: () => {},
     onError,
+    onStart: usage.liveStarted,
     startKey: true,
     maxSeconds: Infinity,
     keepSeconds: KEEP_SECONDS,

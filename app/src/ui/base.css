@@ -130,7 +130,7 @@ html { scrollbar-color: color-mix(in srgb, var(--ink-faint) 45%, transparent) tr
 .zenmessage { scrollbar-gutter: stable both-edges; }
 /* Not the drill list: with its groups closed it does not scroll, and the room
    for a bar shows as an empty strip. */
-.soundpath .prose, .qsohelp .prose { padding-right: 12px; }
+.soundpath .prose, .qsohelp .prose { padding-right: 8px; }
 
 body {
   margin: 0;
@@ -1719,7 +1719,20 @@ dialog.modal::backdrop { background: none; }
    This runs longer than a short window, and a way out you have to read to the
    end to reach is not a way out. */
 .soundpath, .qsohelp { overflow: hidden; }
+/* The reading scrolls, the dialog does not: no room for a bar of its own. The
+   bar takes most of the dialog's right padding, so the text sits about as far
+   from the right edge as from the left. */
+.dialog.soundpath, .dialog.qsohelp { scrollbar-gutter: auto; padding-right: 6px; }
+.soundpath .confirm, .qsohelp .confirm { margin-right: 14px; }
 .soundpath .prose, .qsohelp .prose { flex: 1; min-height: 0; overflow-y: auto; }
+/* The Terms and Privacy pages in the app. The dialog's heading names the page,
+   so the page's own is hidden. The page's question mark tip is the static
+   page's alone. */
+.docpage .prose > h2, .docpage .helptip { display: none; }
+/* The close button sits as far in from the right as the title from the left. */
+.dialog.docpage > .drawerhead { padding-right: 14px; }
+.docpage .dated { margin: 4px 0 8px; font-size: 12px; color: var(--ink-faint); }
+.docpage .prose a { color: var(--you); }
 .soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: var(--border-w) solid var(--line); }
 /* Focus goes here on open so Escape has somewhere to land, and a ring around
    the whole sheet reads as an error rather than as a place to type. */

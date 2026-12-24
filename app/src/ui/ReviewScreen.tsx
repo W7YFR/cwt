@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPlayer, type PlaySide, type Player } from "@/audio/player";
 import { encodeWav } from "@/audio/wav";
+import { usage } from "@/io/usage";
 import { buildJsonReport } from "@/io/report";
 import { contextWindow, type Focus } from "@/render/focus";
 import { PACED_STOP_AFTER_SEC, PLAY_PAD } from "@/render/geometry";
@@ -251,6 +252,7 @@ export function ReviewScreen({
 
   useEffect(() => () => player.destroy(), [player]);
   useEffect(() => showsSend(settings), [settings]);
+  useEffect(() => usage.zen(settings.zenMode), [settings.zenMode]);
   useEffect(() => () => showsSend(null), []);
   // A session opened keeps its own speed without saving it. The Vail adapter
   // keys at the speed the page shows.

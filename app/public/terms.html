@@ -66,15 +66,15 @@ main a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 
 <main>
   <h2>Terms of use</h2>
-  <p class="dated">Last updated November 25, 2026</p>
+  <p class="dated">Last updated December 24, 2026</p>
 
   <p>CWT is a free tool for practicing Morse code (CW). By using it you agree to these terms. They are short. Please read them.</p>
 
   <h3>1. What CWT does</h3>
-  <p>CWT listens to you send Morse code through your microphone or another audio input. It times every dit, dah and gap, reads what you sent, and compares it with what you meant to send. It also plays generated QSOs for you to copy by ear. On the QSO page you work stations that CWT makes up, and they answer what you send.</p>
+  <p>CWT takes in the Morse code you send, from your microphone, another audio input or a Vail adapter. It times every dit, dah and gap, reads what you sent, and compares it with what you meant to send. It also plays generated QSOs for you to copy by ear. On the QSO page you work stations that CWT makes up, and they answer what you send.</p>
 
   <h3>2. How it reads your sending</h3>
-  <p>CWT reads your sending from sound. Your microphone, your room, your key and your calibration all change what it hears. Every reading is an estimate: the letters it copies, your speed, your timing and your grades. They are a guide to your practice, not a measure of your skill.</p>
+  <p>From a microphone or another audio input, CWT reads your sending from sound. Your microphone, your room, your key and your calibration all change what it hears. From a Vail adapter, CWT reads each press of your key. The adapter's connection to your computer can shift the timing a little. Every reading is an estimate: the letters it copies, your speed, your timing and your grades. They are a guide to your practice, not a measure of your skill.</p>
 
   <h3>3. The rag chew feature</h3>
   <p>The rag chew feature on the QSO page is optional. It is off until you enable it and explicitly accept these terms. Enabling it downloads the language model you choose: <a href="https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct">Llama 3.1 8B Instruct</a> by Meta, about 5 GB, or <a href="https://huggingface.co/google/gemma-4-E2B-it">Gemma 4 E2B</a> by Google, about 3 GB. Each comes in a form prepared by the MLC project (<a href="https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC">Llama</a>, <a href="https://huggingface.co/mlc-ai/gemma-4-E2B-it-q4f16_1-MLC">Gemma</a>), from <a href="https://huggingface.co">Hugging Face</a>. The program that runs a model, about 7 to 12 MB, comes from the <a href="https://github.com/mlc-ai/binary-mlc-llm-libs">MLC project on GitHub</a>. CWT checks the program before it runs it. The browser keeps each model you download, and its program, on your computer until you remove them. The model runs on your computer's graphics card.</p>
@@ -89,14 +89,13 @@ main a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
   <p>To the fullest extent the law allows, the author of CWT is not liable for any loss or damage that comes from using it or relying on it. That includes anything a rag chew model says or writes, a model's download, and any effect on your computer, its storage, its battery or your data plan. You use CWT and the models at your own risk.</p>
 
   <h3>6. Privacy</h3>
-  <p>Everything runs in your browser. There is no account, no upload and no server. Your recordings, what you key and your settings never leave your machine. They stay in the browser's own storage until you clear them. There are no analytics and no cookies.</p>
-  <p>CWT makes no network requests of its own, with one exception. When you enable the rag chew feature and explicitly accept these terms, it downloads the model and its program from the addresses in section 3. What you send to the model never leaves your computer. The page is blocked from sending anything anywhere else.</p>
+  <p>The <a href="privacy.html">privacy page</a> says what CWT keeps and what it sends.</p>
 
   <h3>7. Source and license</h3>
   <p>The source is on <a href="https://github.com/W7YFR/cwt">GitHub</a> under the MIT license, which carries its own no-warranty terms for the code. The license does not cover the rag chew models, which have their own licenses (section 3). Bugs and ideas are welcome on GitHub.</p>
 
   <h3>8. Changes</h3>
-  <p>These terms may change. The date at the top says when they last did. Using CWT after a change means you accept the new terms. The rag chew feature asks you to accept them again before it runs.</p>
+  <p>These terms may change. The date at the top says when they last did. Using CWT after a change means you accept the new terms. The rag chew feature asks you to accept them again when a change touches it.</p>
 </main>
 
 <footer class="colophon">

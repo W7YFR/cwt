@@ -15,8 +15,10 @@ import { APP_VERSION } from "@/build-info";
 import {
   cancel, check, choose, downloaded, load, modelId, MODELS, modelState, remove, subscribe, type Failure, type ModelId, type ModelState,
 } from "@/llm/engine";
+import { usage } from "@/io/usage";
 import { agree, agreed } from "@/terms";
 import { ActionGroup, Check, ChoiceGroup, TipButton } from "./Controls";
+import { DocLink } from "./DocLink";
 import { Modal } from "./Modal";
 import { TrashIcon } from "./Scores";
 import { DeleteItem, MoreMenu } from "./Toolbar";
@@ -88,6 +90,7 @@ export function RagChewGroup({
   onHints(on: boolean): void;
 }): React.ReactElement {
   const s = useModel();
+  useEffect(() => usage.model(s), [s]);
   const id = modelId();
   const { label, gb } = MODELS[id];
   const [accepted, setAccepted] = useState(agreed);
@@ -157,6 +160,7 @@ export function RagChewGroup({
       onAccept={(chosen) => {
         // Only a first yes is recorded, so the time stays the time you accepted.
         if (!agreed()) agree(APP_VERSION);
+        usage.ragChewOn();
         setAccepted(true);
         setAsking(null);
         setReveal(true);
@@ -432,7 +436,7 @@ function TermsDialog({
                 onChange={(e) => setYes(e.target.checked)}
               />
               <span>
-                I accept the <a href="terms.html">Terms</a>.
+                I accept the <DocLink doc="terms.html">Terms</DocLink>.
               </span>
             </label>
           )}

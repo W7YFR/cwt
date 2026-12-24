@@ -1,6 +1,6 @@
 /* The dev server has to be able to reach its own socket.
  *
- * index.html lets the page connect only to the rag chew model's hosts, which
+ * index.html lets the page connect only to the visit counter and the rag chew model's hosts, which
  * is the truth about the app and a lie about the dev server: hot updates arrive over a WebSocket to localhost,
  * and a browser enforcing that policy blocks it. The symptom is not an error
  * anyone goes looking for — the page loads, the app works, and edits simply do
@@ -19,9 +19,9 @@ import { DATA_DIR } from "../oracle-fs";
 
 const INDEX = readFileSync(`${DATA_DIR}/../../index.html`, "utf8");
 
-/** Where the rag chew model downloads from, and nowhere else. */
-const MODEL_HOSTS =
-  "connect-src https://huggingface.co/mlc-ai/ https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/";
+/** Where visit counts go and the rag chew model downloads from, and nowhere else. */
+const OUTBOUND =
+  "connect-src 'self' https://w7yfr.goatcounter.com/count https://huggingface.co/mlc-ai/ https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/";
 
 /** The policy the browser would enforce.
  *
@@ -52,10 +52,10 @@ function devCsp() {
 }
 
 describe("the app's own content policy", () => {
-  it("opens no outbound connection in the page that ships, but the model's download", () => {
+  it("opens no outbound connection in the page that ships, but the visit counts and the model's download", () => {
     // The premise, and worth asserting on its own: the loosening below is only
     // safe because this is what the file says.
-    expect(policy(INDEX).find((d) => d.startsWith("connect-src"))).toBe(MODEL_HOSTS);
+    expect(policy(INDEX).find((d) => d.startsWith("connect-src"))).toBe(OUTBOUND);
   });
 
   it("is loosened for the dev server, and only there", () => {
@@ -75,7 +75,7 @@ describe("the app's own content policy", () => {
     const before = policy(INDEX);
     const after = policy(devCsp().transformIndexHtml(INDEX));
     expect(after.length).toBe(before.length);
-    expect(before.filter((d, i) => d !== after[i])).toEqual([MODEL_HOSTS]);
+    expect(before.filter((d, i) => d !== after[i])).toEqual([OUTBOUND]);
   });
 
   it("passes a page with no policy through untouched", () => {

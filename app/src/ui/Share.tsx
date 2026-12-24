@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usage } from "@/io/usage";
 import {
   LINK_WARN, PAGE_FIELDS, colorsInQuery, colorsLinkFor, decodeColors, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf,
   type Decoded, type DecodedColors, type Shared, type SharedColors, type SharePage,
@@ -286,6 +287,7 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
     <LinkDialog
       title="Share settings"
       testId="share-dialog"
+      count={shared.page}
       link={linkFor(shared, window.location.origin + window.location.pathname)}
       tooLong="A shorter script makes a shorter link."
       onClose={onClose}
@@ -305,9 +307,11 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
 
 /** A link to send, in a box, with Copy and the system's Share…. `children`
  *  say what the link is. */
-function LinkDialog({ title, testId, link, tooLong, overdrawer = false, onClose, children }: {
+function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, onClose, children }: {
   title: string;
   testId: string;
+  /** What the link carries: one page's settings, or the colors. */
+  count: SharePage | "colors";
   link: string;
   /** What makes the link shorter, after the warning for a long one. */
   tooLong?: string;
@@ -331,7 +335,16 @@ function LinkDialog({ title, testId, link, tooLong, overdrawer = false, onClose,
       )}
       <div className="confirm">
         {canShare && (
-          <button type="button" data-testid="share-native" onClick={() => void navigator.share({ url: link }).catch(() => {})}>
+          <button
+            type="button"
+            data-testid="share-native"
+            onClick={() =>
+              void navigator
+                .share({ url: link })
+                .then(() => usage.shared(count, "share"))
+                .catch(() => {})
+            }
+          >
             Share…
           </button>
         )}
@@ -343,7 +356,10 @@ function LinkDialog({ title, testId, link, tooLong, overdrawer = false, onClose,
           onClick={() =>
             void navigator.clipboard
               ?.writeText(link)
-              .then(() => setCopied(true))
+              .then(() => {
+                setCopied(true);
+                usage.shared(count, "copy");
+              })
               .catch(() => box.current?.select())
           }
         >
@@ -367,6 +383,7 @@ export function ColorsShareDialog({ shared, onClose }: { shared: SharedColors; o
     <LinkDialog
       title="Share colors"
       testId="colors-share-dialog"
+      count="colors"
       link={colorsLinkFor(shared, window.location.origin + window.location.pathname)}
       overdrawer
       onClose={onClose}

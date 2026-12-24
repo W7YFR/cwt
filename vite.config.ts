@@ -31,7 +31,7 @@ import { playwright } from "@vitest/browser-playwright";
    chromium` once. */
 /* The dev server's own socket, through the app's CSP.
  *
- * index.html lets the page connect only to the rag chew model's download
+ * index.html lets the page connect only to the visit counter and the rag chew model's download
  * hosts, and the policy says so rather than leaving it to be inferred. That
  * is true of the app and false of the dev server, whose hot-update channel is a
  * WebSocket to localhost: the browser blocks it, the client logs "connecting"
@@ -42,7 +42,7 @@ import { playwright } from "@vitest/browser-playwright";
  * is the whole point of it: the built page keeps the policy it was written
  * with, and no shipped byte knows this plugin exists. */
 function devCsp(): Plugin {
-  // The dev server's own origin and socket, before the model's hosts.
+  // The dev server's own origin and socket, before the counter and the model's hosts.
   const OPEN = "connect-src 'self' ws: wss:";
   /* The tag first, the directive inside it second. The prose above the tag
      quotes the directive it is explaining, so a pattern loose enough to find

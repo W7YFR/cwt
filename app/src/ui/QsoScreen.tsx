@@ -109,6 +109,7 @@ import {
   SpeedSliders,
 } from "./Controls";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
+import { usage } from "@/io/usage";
 import type { SentWpm } from "@/timing/live";
 import { useLiveCopy } from "./useLiveCopy";
 import { useRecorder } from "./useRecorder";
@@ -1233,7 +1234,15 @@ export function QsoScreen({
 
   /** QSO `n` is over, and the session stops, so it can be played back.
    *  With copy to grade, it waits for you to finish typing. */
+  /** The QSOs reported done. A QSO ends once, but more than one path can end it. */
+  const reported = useRef(new Set<number>());
+  const countDone = (n: number) => {
+    if (reported.current.has(n)) return;
+    reported.current.add(n);
+    usage.qsoDone(ragChew);
+  };
   const endQso = (n: number) => {
+    countDone(n);
     if (copyIn(n)) {
       setFinished(n);
       setNote("Finish your copy.");
@@ -1262,6 +1271,7 @@ export function QsoScreen({
    *  copy is locked, with copy to finish. `sinceMs` is how long ago the
    *  last line ended. */
   const endInRun = (n: number, sinceMs = 0) => {
+    countDone(n);
     if (copyIn(n)) setFinished(n);
     else close(n);
     setNote(copyDue(n) ? "Finish your copy." : "");

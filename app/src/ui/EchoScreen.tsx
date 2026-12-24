@@ -44,6 +44,7 @@ import { drawFrom, listWords, progressionFrom, randomEchoCall, STEPS, wordsIn, t
 import { appWpm, sendAdapterSpeed } from "@/capture/adapter";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { loadPrefs, loadSpeed, recallEcho, recallEchoRun, rememberEcho, rememberEchoRun, savePrefs, saveSpeed } from "@/io/storage";
+import { usage } from "@/io/usage";
 import { DEFAULT_SPEED } from "@/qso/cq";
 import type { Speed } from "@/qso/speed";
 import { randomPitch } from "@/qso/station";
@@ -778,6 +779,7 @@ export function EchoScreen({
     setPhase("idle");
     if (r) {
       const done = roundsRef.current.filter((x) => x.outcome);
+      if (done.length) usage.echoRunDone();
       setRounds(done);
       const totals = totalsOf(done);
       const best = kept.bests[r.key];

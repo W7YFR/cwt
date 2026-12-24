@@ -7,6 +7,25 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Added
+
+- The site counts visits with GoatCounter, with no cookies. A count names a page or an event, such as a finished QSO, and never includes what you record or key.
+- **Privacy**, at the bottom of the page, says what CWT keeps and what it sends. The terms link to it.
+
+### Changed
+
+- **Terms** and **Privacy** open over the page you are on. A new tab still opens each as a page.
+- The terms say CWT can read your sending from a Vail adapter.
+
+### Fixed
+
+- **Getting your keying into CWT** no longer has a wider margin on the right than on the left.
+
+### Development
+
+- The dev server writes each visit count to the console and sends none.
+- An edit to `terms.html` that changes nothing the rag chew asks you to accept keeps the terms version.
+
 ## v1.57.1 — 2026-12-24
 
 ### Fixed
