@@ -4,17 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<!-- A strict policy, and a cheap one: this app sends nothing anywhere. The
-     only requests it may make are downloads of the rag chew model, and only
-     once you ask for it: the weights from Hugging Face and the model's
+<!-- A strict policy, and a cheap one. The app may make two kinds of request
+     off this site. One is a visit count to GoatCounter, which names a page or an event and
+     nothing else (io/count.ts). The other is the rag chew model's download,
+     only once you ask for it: the weights from Hugging Face and the model's
      library from GitHub. `connect-src` names those and no others, down to
-     the path where it can: MLC's models on Hugging Face, and MLC's library
-     repo on GitHub, not the rest of either site.
+     the path where it can: the one count address, MLC's models on Hugging
+     Face, and MLC's library repo on GitHub, not the rest of any of them.
      Whatever you record or key never had a way off the machine, and that is
      enforced rather than merely true.
 
      These entries are load-bearing and none of them are guessable:
 
+       connect-src 'self'    the Terms and Privacy pages, read into a dialog
+                             (ui/DocLink.tsx). This site's own files only.
+       connect-src https://w7yfr.goatcounter.com/count
+                             the visit counts (io/count.ts). sendBeacon is
+                             governed by connect-src.
        connect-src ...       the rag chew model's download (llm/engine.ts).
                              Hugging Face sends its files from its own CDN,
                              *.hf.co, which a path cannot narrow: a redirect
@@ -36,7 +42,7 @@
      has to arrive as a real header, which GitHub Pages cannot send. Same for
      Permissions-Policy and X-Content-Type-Options — putting them here would
      look like protection without being any. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src https://huggingface.co/mlc-ai/ https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://w7yfr.goatcounter.com/count https://huggingface.co/mlc-ai/ https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'">
 <!-- The one outbound link is the author's QRZ page; it carries rel="noreferrer"
      itself, and this makes that the default for anything added later. -->
 <meta name="referrer" content="no-referrer">

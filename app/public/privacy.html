@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Privacy · CWT</title>
+<meta name="description" content="What CWT keeps and what it sends: your recordings stay on your machine, and visits are counted with GoatCounter, with no cookies.">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#12151a">
+<meta name="robots" content="noindex">
+<style>
+/* The app's palette and header, so this page reads as part of it. */
+:root{
+  --bg:#12151a;--panel:#1a1f27;--line:#2e3644;--text:#e6eaf0;--muted:#97a3b6;--faint:#66708a;--accent:#6aa9ff;--warn:#f2cc60;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scrollbar-gutter:stable;scrollbar-color:color-mix(in srgb, var(--faint) 45%, transparent) transparent}
+*{scrollbar-width:thin}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.callsign{display:block;color:var(--faint);text-decoration:none;flex:none}
+.callsign:hover,.callsign:focus-visible{color:var(--accent)}
+.callsign .art{display:block;white-space:pre;font-family:var(--mono);font-size:calc(26px / 6);line-height:1;font-weight:400;letter-spacing:0}
+header .div{width:1px;align-self:stretch;background:var(--line)}
+header h1{margin:0;color:var(--accent)}
+header h1 a{color:inherit;text-decoration:none}
+header h1 .art{display:block;white-space:pre;font-family:var(--mono);font-size:calc(26px / 6);line-height:1;font-weight:400;letter-spacing:0}
+main{max-width:680px;margin:0 auto;padding:28px 16px 8px}
+main h2{font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.dated{color:var(--faint);font-size:12px;margin:0 0 24px}
+main h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 8px;font-weight:600}
+main p{margin:0 0 10px}
+main a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.colophon{padding:16px 20px 24px;text-align:center;font-size:11px;color:var(--faint)}
+.colophon a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.colophon a:hover,.colophon a:focus-visible{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <a class="callsign" href="https://www.w7yfr.com" aria-label="W7YFR — back to w7yfr.com"><span class="art" aria-hidden="true">██╗    ██╗███████╗██╗   ██╗███████╗██████╗
+██║    ██║╚════██║╚██╗ ██╔╝██╔════╝██╔══██╗
+██║ █╗ ██║    ██╔╝ ╚████╔╝ █████╗  ██████╔╝
+██║███╗██║   ██╔╝   ╚██╔╝  ██╔══╝  ██╔══██╗
+╚███╔███╔╝   ██║     ██║   ██║     ██║  ██║
+ ╚══╝╚══╝    ╚═╝     ╚═╝   ╚═╝     ╚═╝  ╚═╝</span></a>
+  <span class="div"></span>
+  <h1><a href="./" aria-label="CWT — back to the app"><span class="art" role="img" aria-label="CWT"> ██████╗██╗    ██╗████████╗
+██╔════╝██║    ██║╚══██╔══╝
+██║     ██║ █╗ ██║   ██║
+██║     ██║███╗██║   ██║
+╚██████╗╚███╔███╔╝   ██║
+ ╚═════╝ ╚══╝╚══╝    ╚═╝</span></a></h1>
+</header>
+
+<main>
+  <h2>Privacy</h2>
+  <p class="dated">Last updated December 24, 2026</p>
+
+  <p>CWT runs in your browser. There is no account and no upload. Your recordings, what you key and your settings never leave your machine. They stay in the browser's own storage until you clear them. CWT sets no cookies.</p>
+
+  <h3>Visit counts</h3>
+  <p>CWT counts visits with <a href="https://www.goatcounter.com">GoatCounter</a>, so the author can see how many people use it and how. A count names a page you opened, such as QSO, or something that happened, such as a finished QSO, a copied share link or a download that failed. Some counts name the kind of input or key you send with. Each count also gives the width of your browser window. The first count of a visit also names the site that sent you. A count never includes your recordings, what you key, your other settings, a share link or your callsign.</p>
+  <p>Like any website, GoatCounter receives your IP address and your browser's details with each count. From them GoatCounter finds your country, language, browser and system. GoatCounter does not store your IP address or your browser's full details.</p>
+  <p>GoatCounter keeps each count with its time and a random visit ID. The visit ID links the counts of one visit, for up to 8 hours. After that, a new visit gets a new ID. GoatCounter does not link one visit to the next.</p>
+  <p>GoatCounter keeps the counts on servers in Finland and Germany. CWT sends no count when your browser asks sites not to track you, with Global Privacy Control or Do Not Track.</p>
+
+  <h3>Other requests</h3>
+  <p>CWT makes no other network requests of its own, with one exception. When you enable the rag chew feature and accept the <a href="terms.html">terms</a>, it downloads the model and its program from the addresses in the terms, section 3. What you send to the model never leaves your computer. The page is blocked from sending anything anywhere else.</p>
+
+  <h3>Changes</h3>
+  <p>This page may change. The date at the top says when it last did.</p>
+</main>
+
+<footer class="colophon">
+  © <span id="year"></span> <a href="https://www.qrz.com/db/W7YFR">W7YFR</a> · <a href="./">CWT</a>
+</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>

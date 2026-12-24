@@ -9,7 +9,9 @@ them, one character at a time, to hear the difference — so the thing you need 
 change is something you can hear, not just a number.
 
 Everything runs in the browser. No account, no upload, no server: the audio
-never leaves the machine it was recorded on.
+never leaves the machine it was recorded on. The site counts visits with
+GoatCounter, with no cookies. A count names a page or an event, and never what
+you record or key.
 
 ### A short tour
 
@@ -29,8 +31,11 @@ A browser app. TypeScript and React, no server: it records from your input
 device, decodes, grades and draws, entirely client-side, and deploys as static
 files.
 
-Audio never leaves the machine. Recordings live in IndexedDB along with the
-settings you were looking at them under.
+Audio never leaves the machine. Visit counts go to GoatCounter. Every event
+is named in `app/src/io/usage.ts`, and `app/src/io/count.ts` sends them. The
+CSP lets the page make no other request, apart from the rag chew model's
+download. Recordings live in IndexedDB along with the settings you were looking
+at them under.
 
 ---
 

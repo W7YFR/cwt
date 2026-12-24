@@ -9,6 +9,7 @@
 
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { loadPrefs, savePrefs } from "@/io/storage";
+import { usage } from "@/io/usage";
 import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { createPortal } from "react-dom";
 import { IconCog } from "./Icons";
@@ -87,6 +88,9 @@ export function useSettings(): Host {
 export function SettingsProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   // As the last page left it, so a reload comes back to it.
   const [open, setOpen] = useState(() => loadPrefs().settingsOpen === true);
+  useEffect(() => {
+    if (open) usage.settingsOpened();
+  }, [open]);
   const [tab, setTabRaw] = useState<SettingsTab>(() => {
     const saved = loadPrefs().settingsTab;
     // System was Reset before it held the look and the keys.

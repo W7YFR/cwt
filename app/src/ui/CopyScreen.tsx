@@ -17,6 +17,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usage } from "@/io/usage";
 import type { AgcMode } from "@/audio/agc";
 import { createMediaPlayer, createSessionPlayer } from "@/audio/mediaPlayer";
 import { NOISE_OFF_DB } from "@/audio/qsb";
@@ -691,8 +692,10 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           const hold = holdAt.current;
           holdAt.current = null;
           if (was === "main" && reason === "done") {
-            if (hold === null) atEnd.current();
-            else setPos(hold);
+            if (hold === null) {
+              usage.copyDone();
+              atEnd.current();
+            } else setPos(hold);
           }
         },
         onError,

@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { watchMicAccess, type InputDevice, type MicAccess } from "@/capture/mic";
+import { usage } from "@/io/usage";
 import { micLog } from "@/micdebug";
 
 /* The browser's answer goes stale, and it will not say so.
@@ -133,6 +134,7 @@ export function noteMicOpened(): void {
  *  claiming access it has just been denied. */
 export function noteMicRefused(): void {
   set(false);
+  usage.micDenied();
 }
 
 /** Test seam: the fact outlives any one render tree, so a test that grants

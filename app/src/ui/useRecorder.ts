@@ -23,6 +23,7 @@ import {
 import { startKeyedRecording } from "@/capture/keyed";
 import { micLog } from "@/micdebug";
 import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
+import { usage } from "@/io/usage";
 import { useAdapter } from "./useAdapter";
 import { keepInputs, knownInputs, noteMicOpened, noteMicRefused, onMicChange, useMicAccessState } from "./useMicAccess";
 import { modalOpen } from "./Modal";
@@ -353,11 +354,13 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     try {
       if (keyedNext) {
         const rec = await open(true);
+        usage.recording(true, vail.settings.keyer);
         setKeyedNow(true);
         setRecorder(rec);
         return;
       }
       const rec = await open(false);
+      usage.recording(false, undefined);
       setKeyedNow(false);
       setRecorder(rec);
       /* A device opened, which is the browser having said yes — the one
@@ -377,7 +380,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       }
       onError(micError(e));
     }
-  }, [keyedNext, onError, onStart, open, refreshDevices]);
+  }, [keyedNext, onError, onStart, open, refreshDevices, vail.settings.keyer]);
 
   /* The adapter connected or went during a take: with `follow`, the take
      goes on from the input in use now. The new input opens before the old
