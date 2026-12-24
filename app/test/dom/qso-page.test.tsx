@@ -61,7 +61,7 @@ describe("anatomy of a QSO", () => {
     await press("Escape");
     expect($('[data-testid="panel-toggle"]')!.getAttribute("aria-expanded")).toBe("false");
 
-    await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
+    await until("the Start button", () => !$('[data-testid="qso-start"]')!.matches(":disabled, [aria-disabled='true']"));
     await click($('[data-testid="qso-start"]'));
     await until("the session to start", () => yourTurn());
     expect(guide()).toBeNull();
@@ -77,7 +77,7 @@ describe("anatomy of a QSO", () => {
 
   it("changes the page in one step on Start", async () => {
     mount({});
-    await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
+    await until("the Start button", () => !$('[data-testid="qso-start"]')!.matches(":disabled, [aria-disabled='true']"));
     /** Which parts are on the page. */
     const parts = () =>
       [
@@ -101,7 +101,7 @@ describe("anatomy of a QSO", () => {
 
   it("comes back after a session that sent nothing", async () => {
     mount({});
-    await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
+    await until("the Start button", () => !$('[data-testid="qso-start"]')!.matches(":disabled, [aria-disabled='true']"));
     await click($('[data-testid="qso-start"]'));
     await until("the session to start", () => yourTurn());
     expect($('[data-testid="qso-guide"]')).toBeNull();

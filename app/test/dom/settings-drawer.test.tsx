@@ -10,7 +10,7 @@ import { MicChip, PageSettings, SettingsButton, SettingsDrawer, SettingsProvider
 import { QuickChip, Toolbar } from "@/ui/Toolbar";
 import { PageHelp } from "@/ui/Help";
 import { modalOpen } from "@/ui/Modal";
-import { ChoiceGroup, Section } from "@/ui/Controls";
+import { ChoiceGroup, MicrophoneGroup, Section } from "@/ui/Controls";
 import { ResetSettings } from "@/ui/Settings";
 import { setOneKeys } from "@/ui/oneKeys";
 import { savePrefs } from "@/io/storage";
@@ -230,15 +230,80 @@ describe("the microphone chip", () => {
     );
 
   it("shows the input it last named until the browser lists the inputs", () => {
-    const first = chip([{ deviceId: "d1", label: "Input 1" }]);
+    const first = chip([{ deviceId: "d1", label: "Desk mic" }]);
     first.unmount();
     // A reload, or another page: the list is empty for a moment.
     const next = chip([]);
-    expect(screen.getByTestId("mic-chip").textContent).toContain("Input 1");
+    expect(screen.getByTestId("mic-chip").textContent).toContain("Desk mic");
     next.unmount();
     // Another input picked: its name is not known yet.
     chip([], "d2");
+    expect(screen.getByTestId("mic-chip").textContent).not.toContain("Desk mic");
+  });
+
+  it("keeps the input's name when the browser lists it with no name", () => {
+    chip([{ deviceId: "d1", label: "Desk mic" }]).unmount();
+    // No permission on this load: the browser gives a blank name, which the app calls "Input 1".
+    chip([{ deviceId: "d1", label: "Input 1" }]);
+    const text = screen.getByTestId("mic-chip").textContent;
+    expect(text).toContain("Desk mic");
+    expect(text).not.toContain("Input 1");
+  });
+
+  it("never brings back a blank name it kept before", () => {
+    // Kept by an earlier version of the app, before the microphone was allowed.
+    localStorage.setItem("cwt:mic-label", JSON.stringify({ deviceId: "d1", label: "Input 1" }));
+    chip([]);
     expect(screen.getByTestId("mic-chip").textContent).not.toContain("Input 1");
+  });
+
+  it("names no input before the microphone is allowed, and opens Settings at Input", async () => {
+    const user = userEvent.setup();
+    chip([{ deviceId: "d1", label: "Desk mic" }]).unmount();
+    render(
+      <SettingsProvider>
+        <MicChip ask devices={[{ deviceId: "", label: "Input 1" }]} deviceId="d1" profiles={[]} profileId={undefined} />
+        <SettingsButton />
+      </SettingsProvider>,
+    );
+    const chipEl = screen.getByTestId("mic-chip");
+    expect(chipEl.getAttribute("data-state")).toBe("ask");
+    expect(chipEl.textContent).not.toContain("Desk mic");
+    expect(chipEl.textContent).not.toContain("Input 1");
+    await user.click(chipEl);
+    expect(screen.getByTestId("panel-toggle").getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
+describe("the microphone picker in Settings", () => {
+  it("asks for the microphone, and lists no inputs, before it is allowed", async () => {
+    const user = userEvent.setup();
+    const onAllow = vi.fn();
+    render(
+      <MicrophoneGroup
+        devices={[{ deviceId: "", label: "Input 1" }, { deviceId: "", label: "Input 2" }]}
+        deviceId={undefined}
+        onDeviceChange={() => {}}
+        onAllow={onAllow}
+      />,
+    );
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    await user.click(screen.getByTestId("settings-allow-mic"));
+    expect(onAllow).toHaveBeenCalled();
+  });
+
+  it("lists the inputs once it is allowed, with no button", () => {
+    render(
+      <MicrophoneGroup
+        devices={[{ deviceId: "a", label: "Desk mic" }, { deviceId: "b", label: "Line in" }]}
+        deviceId="a"
+        onDeviceChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole("combobox")).toBeEnabled();
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.queryByTestId("settings-allow-mic")).toBeNull();
   });
 });
 

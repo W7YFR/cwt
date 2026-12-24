@@ -44,7 +44,12 @@ export const wait = (ms: number) =>
 /** Wait until `ok` holds, or fail saying `what`. `ms` is on the fake clock. */
 export async function until(what: string, ok: () => boolean, ms = 60_000): Promise<void> {
   for (let t = 0; t < ms; t += 50) {
-    if (ok()) return;
+    if (ok()) {
+      // Settled already, as on a page that mounts after another: the page's
+      // own reads still land, and they land inside act.
+      if (t === 0) await act(async () => {});
+      return;
+    }
     await wait(50);
   }
   throw new Error(`timed out waiting for ${what}`);
@@ -164,7 +169,7 @@ export async function open(prefs: Prefs): Promise<void> {
 export async function start(): Promise<void> {
   await until("the Start button", () => {
     const b = $<HTMLButtonElement>('[data-testid="qso-start"]');
-    return !!b && !b.disabled;
+    return !!b && !b.matches(":disabled, [aria-disabled='true']");
   });
   await click($('[data-testid="qso-start"]'));
   await until("the session to start", () => yourTurn());

@@ -278,6 +278,27 @@ function release(): void {
   }
 }
 
+/* Whether the last connect found the adapter, kept across loads. A reload
+   draws the adapter while it connects only when the last connect found it.
+   Otherwise the page shows the microphone until the adapter answers. */
+const FOUND_KEY = "cwt:vail-found";
+
+function lastFound(): boolean {
+  try {
+    return localStorage.getItem(FOUND_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function keepFound(found: boolean): void {
+  try {
+    localStorage.setItem(FOUND_KEY, found ? "1" : "0");
+  } catch {
+    /* no storage: a reload draws the adapter while it connects */
+  }
+}
+
 /** Connect to the adapter: ask for MIDI, find the adapter, put it in MIDI
  *  mode and send it the settings. `quiet` does not ask: for a reload, where
  *  a prompt nobody asked for would be out of place. */
@@ -285,21 +306,26 @@ export async function connectAdapter(quiet = false): Promise<void> {
   if (!supported()) return;
   const mine = ++attempt;
   release();
-  set({ supported: true, status: quiet ? "looking" : "asking", error: null, passthrough: false });
+  // Quiet and not found last time: "off" until it answers, so the page shows the microphone.
+  const shown = !quiet || lastFound();
+  set({ supported: true, status: quiet ? (shown ? "looking" : "off") : "asking", error: null, passthrough: false });
   try {
     // With MIDI already open on this page, as after an unplug, there is
     // nothing to ask.
     if (quiet && !access) {
       const perm = await navigator.permissions?.query({ name: "midi" as PermissionName }).catch(() => null);
       if (perm?.state !== "granted") {
-        if (mine === attempt) set({ status: "off" });
+        if (mine === attempt) {
+          keepFound(false);
+          set({ status: "off" });
+        }
         return;
       }
     }
     if (!quiet || !access) access = await navigator.requestMIDIAccess({ sysex: false });
     if (mine !== attempt) return;
     access.onstatechange = onPortChange;
-    set({ status: "looking" });
+    if (shown) set({ status: "looking" });
     // Connecting again on its own, only the port it connected to before is
     // asked: a CC0 to any other MIDI device was never asked for.
     const last = loadPrefs().vail?.port;
@@ -312,6 +338,7 @@ export async function connectAdapter(quiet = false): Promise<void> {
         output = pair.out;
         input.addEventListener("midimessage", onMessage as EventListener);
         const settings = saveSettings(pair.inp.name ? { connected: true, port: pair.inp.name } : { connected: true });
+        keepFound(true);
         set({ status: "connected", port: pair.inp.name ?? "Vail adapter", settings });
         micLog("vail: connected", pair.inp.name);
         sendSettings();
@@ -320,6 +347,7 @@ export async function connectAdapter(quiet = false): Promise<void> {
       }
       if (mine !== attempt) return;
     }
+    keepFound(false);
     set({ status: "none" });
   } catch (e) {
     if (mine !== attempt) return;

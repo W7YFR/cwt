@@ -25,7 +25,7 @@ import { micDebugOn, micTranscript } from "@/micdebug";
 import { PageHelp, type KeyGroup } from "./Help";
 import { IconCheck } from "./Icons";
 import { PageSwitch, type Page } from "./PageSwitch";
-import { LevelMeter, RecDot } from "./Record";
+import { LevelMeter, RecordButton, asksForMic } from "./Record";
 import { Check, SoundSection } from "./Controls";
 import { fmtGain } from "./format";
 import { MicChip, PageSettings, SettingsButton } from "./SettingsDrawer";
@@ -303,7 +303,7 @@ export function LiveScreen({
         <HomeButton onHome={onHome} disabled={recorder !== null} />
         <PageSwitch page="live" onPage={onPage} disabled={recorder !== null} />
         <div className="cornergroup">
-          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />
+          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />
           <PageHelp title="Live" guide={LIVE_GUIDE} keys={LIVE_KEYS} />
           <SettingsButton />
         </div>
@@ -311,19 +311,10 @@ export function LiveScreen({
         <Toolbar
           actions={
             <>
-              {rec.needAccess ? (
-                <button className="primary" disabled={rec.blocked} onClick={() => void rec.grantAccess()}>
-                  Allow the microphone
-                </button>
-              ) : !recorder ? (
-                <button
-                  className="primary"
-                  data-testid="live-start"
-                  disabled={rec.probing || rec.blocked || rec.busy}
-                  onClick={() => void rec.start()}
-                >
-                  <RecDot /> Listen
-                </button>
+              {!recorder ? (
+                <RecordButton rec={rec} testId="live-start" onGo={() => void rec.start()}>
+                  Listen
+                </RecordButton>
               ) : (
                 <>
                   <button data-testid="live-stop" onClick={() => void rec.discard()}>

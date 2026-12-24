@@ -74,6 +74,7 @@ import {
   NEEDS_LIVE_PROGRESS,
   NEEDS_RUNS,
   NEEDS_RUNS_SHOWN,
+  NEEDS_MIC_ALLOWED,
   ONE_INPUT,
   barredTitle,
 } from "./copy";
@@ -933,6 +934,10 @@ export interface AudioSetup {
   onCalibrate?: (() => void) | undefined;
   /** Shown, but not to be changed: a session has the microphone open. */
   locked?: boolean;
+  /** The microphone is not allowed yet, so the browser names no inputs. */
+  needAccess?: boolean;
+  /** Ask the browser for the microphone. With `needAccess`. */
+  onAllow?: (() => void) | undefined;
 }
 
 /** A page's settings, as a form: one section after another, each setting a
@@ -1956,15 +1961,37 @@ export function MicrophoneGroup({
   deviceId,
   onDeviceChange,
   locked = false,
+  onAllow,
 }: {
   devices: readonly InputDevice[];
   deviceId: string | undefined;
   onDeviceChange(id: string | undefined): void;
   /** Shown, but not to be changed. */
   locked?: boolean;
+  /** The microphone is not allowed yet: a button beside the picker asks. */
+  onAllow?: (() => void) | undefined;
 }): React.ReactElement {
-  const oneInput = devices.length <= 1 ? ONE_INPUT : null;
+  const oneInput = onAllow ? NEEDS_MIC_ALLOWED : devices.length <= 1 ? ONE_INPUT : null;
   const about = useHelp(barredTitle(oneInput, MIC_HELP));
+  const select = (
+    <select
+      id="input-device"
+      value={onAllow ? "" : (deviceId ?? "")}
+      disabled={oneInput !== null}
+      onChange={(e) => onDeviceChange(e.target.value || undefined)}
+    >
+      <option value="">Default input</option>
+      {/* Keyed by position as well as by id: before the browser hands over
+          the identifiers, several inputs share an empty one. Not listed until
+          they have names. */}
+      {!onAllow &&
+        devices.map((d, i) => (
+          <option key={`${d.deviceId}:${i}`} value={d.deviceId}>
+            {d.label}
+          </option>
+        ))}
+    </select>
+  );
   return (
     <div
       className="group"
@@ -1974,21 +2001,16 @@ export function MicrophoneGroup({
       data-locked={locked}
     >
       <label htmlFor="input-device">Microphone</label>
-      <select
-        id="input-device"
-        value={deviceId ?? ""}
-        disabled={oneInput !== null}
-        onChange={(e) => onDeviceChange(e.target.value || undefined)}
-      >
-        <option value="">Default input</option>
-        {/* Keyed by position as well as by id: before the browser hands
-            over the identifiers, several inputs share an empty one. */}
-        {devices.map((d, i) => (
-          <option key={`${d.deviceId}:${i}`} value={d.deviceId}>
-            {d.label}
-          </option>
-        ))}
-      </select>
+      {onAllow ? (
+        <div className="sliderow">
+          {select}
+          <button className="primary" data-testid="settings-allow-mic" onClick={onAllow}>
+            Allow the microphone
+          </button>
+        </div>
+      ) : (
+        select
+      )}
       {about.tip}
     </div>
   );
@@ -2016,6 +2038,7 @@ export function AudioGroups({ audio }: { audio: AudioSetup }): React.ReactElemen
         deviceId={audio.deviceId}
         onDeviceChange={audio.onDeviceChange}
         locked={audio.locked === true}
+        onAllow={audio.needAccess ? audio.onAllow : undefined}
       />
 
       <div

@@ -7,7 +7,7 @@
  * screen's larger arrangement live here too, so the two cannot drift.
  */
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { InputDevice } from "@/capture/mic";
 import { loadDrills, type Drill } from "@/drills";
 import type { Profile } from "@/io/profiles";
@@ -17,6 +17,7 @@ import { IconRecord } from "./Icons";
 import { DebugTools } from "./DebugPanel";
 import { MicDebug, MicReadout } from "./MicDebug";
 import type { RecorderHandle } from "./useRecorder";
+import { keepLook, lastLook, type RecordLook } from "./useMicAccess";
 import { RECORD_MODES, type RecordMode } from "./mode";
 import { MODE_HELP } from "./copy";
 
@@ -31,6 +32,68 @@ export function RecDot(): React.ReactElement {
     <span className="recdot">
       <IconRecord />
     </span>
+  );
+}
+
+/** The microphone is not allowed yet, or was not when the page last knew.
+ *  The chip and the record button read it the same way, so they change together. */
+export function asksForMic(rec: Pick<RecorderHandle, "probing" | "needAccess">): boolean {
+  return rec.probing ? lastLook() === "ask" : rec.needAccess;
+}
+
+/** The button that starts a recording, the same on every page that records.
+ *
+ * - Not asked yet: "Allow the microphone", with no dot. A click asks.
+ * - Blocked: the page's own word, turned off. The banner at the top says why.
+ * - Ready: the page's own word, with the dot.
+ *
+ * Until the page knows which, the button shows what it showed last time and
+ * ignores a click. So a load or a page change does not redraw it unless the
+ * answer changed. */
+export function RecordButton({
+  rec,
+  onGo,
+  disabled = false,
+  testId,
+  children,
+}: {
+  rec: RecorderHandle;
+  /** What a click does once the microphone is ready. */
+  onGo(): void;
+  /** The page's own reasons to turn the button off, such as a start under way. */
+  disabled?: boolean;
+  testId: string;
+  /** The page's own word: Record, Start, Listen. */
+  children: React.ReactNode;
+}): React.ReactElement {
+  const now: RecordLook = rec.needAccess ? "ask" : rec.blocked ? "barred" : "go";
+  const [guess] = useState(lastLook);
+  const look = rec.probing ? guess : now;
+  useEffect(() => {
+    if (!rec.probing) keepLook(now);
+  }, [rec.probing, now]);
+  const ask = look === "ask";
+  return (
+    <button
+      className="primary"
+      data-testid={testId}
+      data-look={look}
+      aria-disabled={rec.probing || undefined}
+      disabled={look === "barred" || (!ask && (disabled || rec.busy))}
+      onClick={() => {
+        if (rec.probing) return;
+        if (ask) void rec.grantAccess();
+        else onGo();
+      }}
+    >
+      {ask ? (
+        "Allow the microphone"
+      ) : (
+        <>
+          <RecDot /> {children}
+        </>
+      )}
+    </button>
   );
 }
 
@@ -217,41 +280,9 @@ export function RecordBar({
   return (
     <>
       <div className="recordbar">
-        {/* One button, three things it can mean, because there is only ever one
-            of them true and a second button for the rare ones would be two
-            controls that are never both useful.
-
-            Blocked, it is barred: nothing on the page can lift that, so a live
-            button would open a prompt the browser never shows. Unasked, it asks
-            — the landing screen separates the two for the same reason, and here
-            the separation is in what the click does rather than in which button
-            you clicked. Otherwise it records, which is what it is for.
-
-            Unasked, it also says so in words. The landing screen no longer
-            asks first, so this is where a first visit meets the question, and
-            a red dot that opens a permission prompt is not what it promised. */}
-        <button
-          className="primary"
-          data-testid="record-another"
-          onClick={() => void (rec.needAccess ? rec.grantAccess() : rec.start())}
-          disabled={rec.busy || rec.blocked || rec.probing}
-          aria-label={
-            rec.blocked
-              ? "Recording unavailable — microphone blocked"
-              : rec.needAccess
-                ? "Allow the microphone"
-                : "Record another"
-          }
-          title={
-            rec.blocked
-              ? "Microphone access is blocked for this site. Allow it in your browser's settings for this page, then reload."
-              : rec.needAccess
-                ? "Allow the microphone first — nothing is recorded by asking"
-                : "Record another — or press R"
-          }
-        >
-          <RecDot /> {rec.needAccess ? "Allow microphone" : "Record"}
-        </button>
+        <RecordButton rec={rec} testId="record-another" onGo={() => void rec.start()}>
+          Record
+        </RecordButton>
         {/* Not "back": this keeps the session — the message, the speeds, the
             pacing cursor — and drops only what was recorded into it, which is
             the loop. Set it up, hear the target, send it, look at it, wipe it,

@@ -81,7 +81,7 @@ import { PageHelp, type KeyGroup } from "./Help";
 import { IconUpload } from "./Icons";
 import { Modal } from "./Modal";
 import { PageSwitch, type Page } from "./PageSwitch";
-import { LevelMeter, RecDot } from "./Record";
+import { LevelMeter, RecordButton, asksForMic } from "./Record";
 import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
@@ -1513,7 +1513,7 @@ export function EchoScreen({
         <HomeButton onHome={onHome} disabled={recorder !== null} />
         <PageSwitch page="echo" onPage={onPage} disabled={recorder !== null} />
         <div className="cornergroup">
-          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
+          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
           <PageHelp title="Echo" guide={<div className="qsoguide prose">{<EchoGuide />}</div>} keys={ECHO_KEYS} />
           <SettingsButton />
         </div>
@@ -1521,24 +1521,20 @@ export function EchoScreen({
         <Toolbar
           actions={
             <>
-              {rec.needAccess ? (
-                <button className="primary" disabled={rec.blocked} onClick={() => void rec.grantAccess()}>
-                  Allow the microphone
-                </button>
-              ) : !recorder ? (
+              {!recorder ? (
                 <>
                   {/* The sound bar stays while paused, so Continue takes Pause's place. */}
-                  {paused && <LevelMeter level={0} />}
-                  <button
-                    className="primary"
-                    data-testid={paused ? "echo-continue" : "echo-start"}
-                    disabled={rec.probing || rec.blocked || rec.busy || starting || (noList && !paused)}
-                    onClick={() => (paused ? start(null, paused) : start())}
+                  {paused && !rec.needAccess && <LevelMeter level={0} />}
+                  <RecordButton
+                    rec={rec}
+                    testId={paused ? "echo-continue" : "echo-start"}
+                    disabled={starting || (noList && !paused)}
+                    onGo={() => (paused ? start(null, paused) : start())}
                   >
-                    <RecDot /> {starting ? "Starting…" : paused ? "Continue" : "Start"}
-                  </button>
+                    {starting ? "Starting…" : paused ? "Continue" : "Start"}
+                  </RecordButton>
                   {/* New Run drops the run a pause or reload left, and starts one afresh. */}
-                  {paused && !starting && (
+                  {paused && !starting && !rec.needAccess && (
                     <button data-testid="echo-new-run-toolbar" disabled={rec.probing || rec.blocked || rec.busy || noList} onClick={() => start()}>
                       New Run
                     </button>
@@ -1622,6 +1618,8 @@ export function EchoScreen({
                   rereading: false,
                   onCalibrate,
                   locked: recorder !== null,
+                  needAccess: rec.needAccess,
+                  onAllow: () => void rec.grantAccess(),
                 }}
               />
             ),

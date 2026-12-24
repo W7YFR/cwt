@@ -143,29 +143,29 @@ function mount(over: Partial<ReviewSettings> & { runs?: number; take?: Take }) {
 function press(label: string) {
   const named = (b: HTMLButtonElement) =>
     `${b.getAttribute("aria-label") ?? ""} ${b.textContent ?? ""}`;
-  const button = Array.from(document.body.querySelectorAll("button")).find((b) =>
-    named(b).includes(label),
-  );
-  if (!button) {
-    const had = Array.from(document.body.querySelectorAll("button")).map(named);
-    throw new Error(`no "${label}" button; screen had ${JSON.stringify(had)}`);
-  }
+  const find = () => Array.from(document.body.querySelectorAll("button")).find((b) => named(b).includes(label));
+  const pressable = (b: HTMLButtonElement | undefined) => !!b && !b.matches(":disabled, [aria-disabled='true']");
   return (async () => {
-    /* Pressable, not merely present. The record button is barred until the
-       recorder has read the device list — which of its three errands a click
-       is on depends on what comes back — and on this tier that is a real
-       round trip. Clicking through it is a click that does nothing, which
+    /* Pressable, not merely present. The record button waits until the
+       recorder has read the device list and the browser's answer. Until then
+       it shows its last look and ignores a click, and on this tier that is a
+       real round trip. Clicking through it is a click that does nothing, which
        shows up later as a take that never started.
 
        One `act` per turn of the wait rather than one around the whole of it:
        act flushes on the way out, so a loop that polls inside a single scope
        is polling a tree that cannot re-render until the loop has given up. */
-    for (let i = 0; i < 100 && button.disabled; i++) {
+    for (let i = 0; i < 100 && !pressable(find()); i++) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 20));
       });
     }
-    if (button.disabled) throw new Error(`"${label}" never became pressable`);
+    const button = find();
+    if (!button) {
+      const had = Array.from(document.body.querySelectorAll("button")).map(named);
+      throw new Error(`no "${label}" button; screen had ${JSON.stringify(had)}`);
+    }
+    if (!pressable(button)) throw new Error(`"${label}" never became pressable`);
     await act(async () => {
       button.click();
       await new Promise((r) => setTimeout(r, 150));

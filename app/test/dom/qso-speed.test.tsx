@@ -47,7 +47,7 @@ describe("your speed", () => {
     await slide("wpm", 12);
     expect(loadSpeed()).toEqual({ charWpm: 12, farnsworthWpm: 12 });
 
-    await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
+    await until("the Start button", () => !$('[data-testid="qso-start"]')!.matches(":disabled, [aria-disabled='true']"));
     await click($('[data-testid="qso-start"]'));
     await until("the session to start", () => yourTurn());
     await settingsTab("speed");

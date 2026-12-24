@@ -80,7 +80,7 @@ import { PageSwitch, type Page } from "./PageSwitch";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { StationPitchDialog } from "./StationPitch";
 import { usePreview } from "./usePreview";
-import { LevelMeter, RecDot } from "./Record";
+import { LevelMeter, RecordButton, asksForMic } from "./Record";
 import {
   Check,
   ChoiceGroup,
@@ -3106,7 +3106,7 @@ export function QsoScreen({
         <HomeButton onHome={onHome} disabled={recorder !== null} />
         <PageSwitch page="qso" onPage={onPage} disabled={recorder !== null} />
         <div className="cornergroup">
-          <MicChip devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
+          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
           <PageHelp
             title="QSO"
             guide={
@@ -3120,23 +3120,14 @@ export function QsoScreen({
         <Toolbar
           actions={
             <>
-              {rec.needAccess ? (
-                <button className="primary" disabled={rec.blocked} onClick={() => void rec.grantAccess()}>
-                  Allow the microphone
-                </button>
-              ) : !recorder ? (
+              {!recorder ? (
                 <>
-                  <button
-                    className="primary"
-                    data-testid={open ? "qso-continue" : "qso-start"}
-                    disabled={rec.probing || rec.blocked || rec.busy || starting}
-                    onClick={open ? resume : start}
-                  >
-                    <RecDot /> {starting ? "Starting…" : open ? "Continue" : "Start"}
-                  </button>
+                  <RecordButton rec={rec} testId={open ? "qso-continue" : "qso-start"} disabled={starting} onGo={open ? resume : start}>
+                    {starting ? "Starting…" : open ? "Continue" : "Start"}
+                  </RecordButton>
                   {/* New QSO clears the log and starts a new QSO with a new
                       station, as Start does when there is nothing to go on with. */}
-                  {open && !starting && (
+                  {open && !starting && !rec.needAccess && (
                     <button
                       data-testid="qso-restart"
                       disabled={rec.probing || rec.blocked || rec.busy}
@@ -3397,6 +3388,8 @@ export function QsoScreen({
                   // The session holds the microphone open, and its copy is read
                   // through this correction.
                   locked: recorder !== null,
+                  needAccess: rec.needAccess,
+                  onAllow: () => void rec.grantAccess(),
                 }}
               />
             ),

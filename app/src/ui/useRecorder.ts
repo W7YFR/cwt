@@ -24,7 +24,7 @@ import { startKeyedRecording } from "@/capture/keyed";
 import { micLog } from "@/micdebug";
 import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
 import { useAdapter } from "./useAdapter";
-import { noteMicOpened, noteMicRefused, useMicAccess } from "./useMicAccess";
+import { keepInputs, knownInputs, noteMicOpened, noteMicRefused, onMicChange, useMicAccessState } from "./useMicAccess";
 import { modalOpen } from "./Modal";
 import { ownsEnter } from "./modKey";
 import { oneKeysOn } from "./oneKeys";
@@ -84,7 +84,8 @@ export interface UseRecorderOptions {
 export interface RecorderHandle {
   /** Every input the browser will admit to. */
   devices: InputDevice[];
-  /** True until the first look at the device list has come back.
+  /** True until the first look at the device list has come back, and the
+   *  browser has answered the permission query.
    *
    *  Every state below is read off that list, and before it arrives the
    *  honest answer to all of them is "not yet" — not the answer they happen
@@ -132,6 +133,20 @@ export interface RecorderHandle {
   discard(): Promise<void>;
 }
 
+/** Ask for the microphone without recording, and note the answer for every
+ *  page. Rejects as `getUserMedia` does. For a part of the page with no
+ *  recorder, such as Settings on a page that does not record. */
+export async function allowMicrophone(): Promise<void> {
+  try {
+    await requestMicAccess();
+    noteMicOpened();
+  } catch (e) {
+    micLog("allowMicrophone() failed", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+    if (isRefusal(e)) noteMicRefused();
+    throw e;
+  }
+}
+
 /** Whether the browser refused, as opposed to failing to find a device.
  *
  * The name is the reliable half — `NotAllowedError` is what every browser
@@ -146,11 +161,16 @@ function isRefusal(e: unknown): boolean {
  *
  * One place, because a refusal is the same fact whether it arrived from the
  * permission prompt or from the first take, and two copies of it drift. */
-function micError(e: unknown): string {
+export function micError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   return isRefusal(e)
     ? "Microphone access was denied. Allow it in the address bar, then try again."
     : `Could not open the microphone: ${msg}`;
+}
+
+/** Every name is one `listInputs` put in place of a blank. */
+function isUnnamed(found: readonly InputDevice[]): boolean {
+  return found.every((d) => /^Input \d+$/.test(d.label));
 }
 
 /** An R meant as a command: no modifiers, and not typed into a control. */
@@ -186,9 +206,13 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
   const restoring = adapter && vail.status === "looking";
   /** Where the take under way records from, fixed when it starts. */
   const [keyedNow, setKeyedNow] = useState(false);
-  const [devices, setDevices] = useState<InputDevice[]>([]);
+  // From the page before, if there was one, until this page's own read.
+  const [devices, setDevices] = useState<InputDevice[]>(() => knownInputs() ?? []);
   /** The device list came back with nothing in it worth picking between. */
-  const [unnamed, setUnnamed] = useState(false);
+  const [unnamed, setUnnamed] = useState(() => {
+    const known = knownInputs();
+    return known !== null && isUnnamed(known);
+  });
   /* Asked, and told no.
    *
    * Remembered here because only Chromium will say so on its own: Firefox and
@@ -199,7 +223,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
    * query reports "granted" and nothing below consults this flag any more. */
   const [refused, setRefused] = useState(false);
   /** Whether the device list has been read even once. */
-  const [probed, setProbed] = useState(false);
+  const [probed, setProbed] = useState(() => knownInputs() !== null);
   const [recorder, setRecorder] = useState<Recorder | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState(0);
@@ -208,6 +232,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
   const refreshDevices = useCallback(async () => {
     try {
       const found = await listInputs();
+      keepInputs(found);
       setDevices(found);
       /* Labels are empty until permission has been granted at least once —
          the browser refusing to let a page fingerprint the hardware, not a
@@ -219,8 +244,9 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
          also what a machine with no microphone looks like, and the two are
          not distinguishable from here — but the button that asks says so
          precisely when it fails, which beats a picker that draws nothing. */
-      setUnnamed(found.every((d) => /^Input \d+$/.test(d.label)));
+      setUnnamed(isUnnamed(found));
     } catch {
+      keepInputs([]);
       setDevices([]);
       setUnnamed(true);
     } finally {
@@ -233,7 +259,10 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
   useEffect(() => {
     void refreshDevices();
     navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
+    // A grant from elsewhere on the page, such as Settings: the names arrive with it.
+    const drop = onMicChange(() => void refreshDevices());
     return () => {
+      drop();
       navigator.mediaDevices?.removeEventListener?.("devicechange", refreshDevices);
     };
   }, [refreshDevices]);
@@ -250,7 +279,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
    * inputs is a machine with nothing plugged in, and "denied" is already
    * explained by the banner at the top of the app. Neither is a prompt worth
    * offering. */
-  const access = useMicAccess();
+  const { access, settled } = useMicAccessState();
   const blocked = !keyedNext && !restoring && (access === "denied" || (access !== "granted" && refused));
   /* A count cannot be read off a list that has been anonymized.
      
@@ -281,6 +310,9 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       : access === "prompt"
         ? true
         : unnamed;
+
+  /* Not known yet: the device list, the browser's answer, or the adapter. */
+  const probing = restoring || (!keyedNext && (!probed || !settled));
 
   // The recorder's limit callback is bound when the take starts, so it reads
   // the finish of the render it fires in.
@@ -380,20 +412,16 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
 
   const grantAccess = useCallback(async () => {
     try {
-      await requestMicAccess();
+      await allowMicrophone();
       setRefused(false);
       /* The whole point of the button, recorded as a fact rather than left
          to be inferred from the device list a moment later. That inference is
          what failed on iOS: the permission sheet was allowed and the list
          below came back looking exactly as it did before the prompt, so the
-         screen went on offering to ask. See `useMicAccess`. */
-      noteMicOpened();
+         screen went on offering to ask. See `useMicAccess`. `allowMicrophone`
+         notes it for every page. */
     } catch (e) {
-      micLog("grantAccess() failed", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-      if (isRefusal(e)) {
-        setRefused(true);
-        noteMicRefused();
-      }
+      if (isRefusal(e)) setRefused(true);
       onError(micError(e));
     } finally {
       /* Either way. Granted, the names arrive and the picker has something to
@@ -477,7 +505,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
          only one of them obeys is not a rule. Blocked, there is nothing
          for either to do; unasked, both ask rather than recording from a
          device that has not been chosen yet. */
-      if (blocked || restoring || (!probed && !keyedNext)) return;
+      if (blocked || probing) return;
       ev.preventDefault();
       if (needAccess) void grantAccess();
       else if (onStartKey) onStartKey();
@@ -508,7 +536,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
 
   return {
     devices,
-    probing: (!probed && !keyedNext) || restoring,
+    probing,
     needAccess,
     blocked,
     grantAccess,

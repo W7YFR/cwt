@@ -17,6 +17,7 @@ import { MoreMenu, OpenFileItem } from "@/ui/Toolbar";
 import { OPEN_FILE_CLOSED } from "@/ui/copy";
 import { modeOf, modePatch } from "@/ui/mode";
 import type { RecorderHandle } from "@/ui/useRecorder";
+import { keepLook, lastLook } from "@/ui/useMicAccess";
 
 const IDLE: RecorderHandle = {
   devices: [],
@@ -68,8 +69,9 @@ describe("the record button and the state of the microphone", () => {
     const button = screen.getByTestId("record-another");
     // Live, because there is something useful behind it.
     expect(button).toBeEnabled();
-    // In words, not only in a tooltip: a red dot promises a recording.
-    expect(button).toHaveTextContent(/allow microphone/i);
+    // No dot: a red dot promises a recording.
+    expect(button.getAttribute("data-look")).toBe("ask");
+    expect(button.querySelector(".recdot")).toBeNull();
     button.click();
     /* The whole point: a take started here would come from whatever the
        default input happens to be, chosen by nobody. */
@@ -85,11 +87,29 @@ describe("the record button and the state of the microphone", () => {
     /* Nothing on the page can lift a block, so a live button would open a
        prompt the browser never shows and read as broken. */
     expect(button).toBeDisabled();
-    expect(button.getAttribute("title")).toMatch(/settings/i);
-    expect(button.getAttribute("aria-label")).toMatch(/blocked/i);
+    expect(button.getAttribute("data-look")).toBe("barred");
     button.click();
     expect(start).not.toHaveBeenCalled();
     expect(grantAccess).not.toHaveBeenCalled();
+  });
+
+  it("shows its last look until the page knows, and ignores a click", () => {
+    keepLook("go");
+    const start = vi.fn();
+    const grantAccess = vi.fn();
+    const view = bar({ rec: { ...IDLE, probing: true, start, grantAccess } });
+    const button = screen.getByTestId("record-another");
+    // At full look, so a load does not flash a turned-off button.
+    expect(button).toBeEnabled();
+    expect(button.getAttribute("data-look")).toBe("go");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    button.click();
+    expect(start).not.toHaveBeenCalled();
+    expect(grantAccess).not.toHaveBeenCalled();
+    // The page knows: the look it settles on is the next load's first look.
+    view.rerender(<RecordBar rec={{ ...IDLE, needAccess: true }} appliesToTake leadLeft={null} onClear={() => {}} />);
+    expect(button.getAttribute("data-look")).toBe("ask");
+    expect(lastLook()).toBe("ask");
   });
 });
 

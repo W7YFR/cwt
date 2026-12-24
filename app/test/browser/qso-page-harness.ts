@@ -109,7 +109,7 @@ export async function open(prefs: Prefs): Promise<void> {
   mount(prefs);
   await until("the Start button", () => {
     const b = $<HTMLButtonElement>('[data-testid="qso-start"]');
-    return !!b && !b.disabled;
+    return !!b && !b.matches(":disabled, [aria-disabled='true']");
   });
   await click($('[data-testid="qso-start"]'));
   await until("the session to start", () => yourTurn());

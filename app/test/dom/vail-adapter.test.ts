@@ -139,6 +139,27 @@ describe("the Vail adapter", () => {
       expect(vail.sent).toEqual([]);
     });
 
+    it("draws the adapter while it connects only when the last connect found it", async () => {
+      granted("granted");
+      savePrefs({ ...loadPrefs(), vail: { connected: true, port: "Seeed XIAO M0 (mock Vail adapter)" } });
+      restoreAdapter();
+      expect(adapterState().status).toBe("looking");
+      await until(() => adapterState().status === "connected");
+
+      // The adapter is unplugged, and the next load does not find it.
+      disconnectAdapter();
+      savePrefs({ ...loadPrefs(), vail: { connected: true, port: "Some other device" } });
+      restoreAdapter();
+      await until(() => adapterState().status === "none");
+
+      // The load after that shows the microphone until the adapter answers.
+      disconnectAdapter();
+      savePrefs({ ...loadPrefs(), vail: { connected: true, port: "Seeed XIAO M0 (mock Vail adapter)" } });
+      restoreAdapter();
+      expect(adapterState().status).toBe("off");
+      await until(() => adapterState().status === "connected");
+    });
+
     it("sends nothing to a port it did not connect to before", async () => {
       granted("granted");
       savePrefs({ ...loadPrefs(), vail: { connected: true, port: "Some other device" } });
