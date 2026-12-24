@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.58.0 — 2026-12-24
+
 ### Added
 
 - The site counts visits with GoatCounter, with no cookies. A count names a page or an event, such as a finished QSO, and never includes what you record or key.
