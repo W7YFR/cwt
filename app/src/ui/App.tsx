@@ -32,6 +32,7 @@ import { CalibrationSettings, DrillSettings, FriendSettings, SystemSettings, Use
 import { SettingsDrawer, SettingsProvider, useSettings } from "./SettingsDrawer";
 import { MicrophoneSection, SettingsForm } from "./Controls";
 import { useInputs } from "./useInputs";
+import { allowMicrophone, micError } from "./useRecorder";
 import { useAdapter } from "./useAdapter";
 import { restoreAdapter } from "@/capture/adapter";
 import { UnsetNotesText, type UnsetNotes } from "./SlotMenu";
@@ -699,6 +700,11 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
                     appliesToTake: true,
                     rereading: false,
                     onCalibrate: calibrate,
+                    // As a recorder reads it. Blocked is the banner's to say.
+                    needAccess:
+                      micAccess === "prompt" ||
+                      (micAccess === "unknown" && inputs.every((d) => /^Input \d+$/.test(d.label))),
+                    onAllow: () => void allowMicrophone().catch((e: unknown) => setError(micError(e))),
                   }}
                 />
                 </SettingsForm>

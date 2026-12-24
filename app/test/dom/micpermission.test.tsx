@@ -166,3 +166,32 @@ describe("a browser that answers the permission once", () => {
     expect(view.result.current.needAccess).toBe(true);
   });
 });
+
+/* Each page builds its own recorder. The next page starts from what the page
+   before it knew, so a page change does not redraw the record button. */
+describe("a page change", () => {
+  it("starts the next page from what the page before it knew", async () => {
+    const first = hook();
+    await ready(first.view);
+    expect(first.view.result.current.needAccess).toBe(true);
+    first.view.unmount();
+
+    const next = hook();
+    // On the first render, before the next page has asked anything.
+    expect(next.view.result.current.probing).toBe(false);
+    expect(next.view.result.current.needAccess).toBe(true);
+    await ready(next.view);
+  });
+
+  it("still takes the browser's new answer on the next page", async () => {
+    const first = hook();
+    await ready(first.view);
+    first.view.unmount();
+
+    // Granted from the browser's own site settings, between the two pages.
+    permission = "granted";
+    const next = hook();
+    expect(next.view.result.current.needAccess).toBe(true);
+    await waitFor(() => expect(next.view.result.current.needAccess).toBe(false), SETTLE);
+  });
+});

@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { watchMicAccess, type MicAccess } from "@/capture/mic";
+import { watchMicAccess, type InputDevice, type MicAccess } from "@/capture/mic";
 import { micLog } from "@/micdebug";
 
 /* The browser's answer goes stale, and it will not say so.
@@ -60,6 +60,44 @@ import { micLog } from "@/micdebug";
  * Safari it demonstrably is: a fresh load says "prompt".
  */
 let opened = false;
+/* The browser's last answer to the permission query, and the last device
+   list, on this page load. A page that mounts after another starts from these,
+   so a page change draws its controls as they were and does not pass through
+   "not asked yet". Each page still asks again, and takes the new answer. */
+let answer: MicAccess | null = null;
+let inputs: InputDevice[] | null = null;
+
+/** The device list as the page last read it, or null before the first read. */
+export function knownInputs(): InputDevice[] | null {
+  return inputs;
+}
+
+export function keepInputs(found: InputDevice[]): void {
+  inputs = found;
+}
+
+/* What the record button showed once the page knew, kept across loads. The
+   first paint of a load draws it, so the button does not change on a load
+   unless the answer did. */
+export type RecordLook = "ask" | "go" | "barred";
+const LOOK_KEY = "cwt:record-look";
+
+export function lastLook(): RecordLook {
+  try {
+    const kept = localStorage.getItem(LOOK_KEY);
+    return kept === "go" || kept === "barred" ? kept : "ask";
+  } catch {
+    return "ask";
+  }
+}
+
+export function keepLook(look: RecordLook): void {
+  try {
+    localStorage.setItem(LOOK_KEY, look);
+  } catch {
+    /* no storage: the first paint of a load shows the button that asks */
+  }
+}
 /** Bumped whenever the first-hand evidence changes, to re-ask a browser that
  *  would never have volunteered the news. */
 let generation = 0;
@@ -73,6 +111,15 @@ function set(next: boolean): void {
   generation++;
   micLog(next ? "remembered: a device opened" : "forgot the grant (refused)");
   for (const w of [...watchers]) w();
+}
+
+/** Call `fn` when a device opens or is refused, anywhere on the page. A list
+ *  of inputs re-reads then, because the names arrive with a grant. */
+export function onMicChange(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => {
+    watchers.delete(fn);
+  };
 }
 
 /** A device opened, which is the browser having said yes. */
@@ -92,10 +139,23 @@ export function noteMicRefused(): void {
  *  would otherwise hand a grant to every test after it. */
 export function resetMicAccessMemory(): void {
   set(false);
+  answer = null;
+  inputs = null;
+  try {
+    localStorage.removeItem(LOOK_KEY);
+  } catch {
+    /* no storage */
+  }
 }
 
 export function useMicAccess(): MicAccess {
-  const [access, setAccess] = useState<MicAccess>("unknown");
+  return useMicAccessState().access;
+}
+
+/** The permission, and whether the browser has answered on this page load.
+ *  Before it has, `access` is "unknown". */
+export function useMicAccessState(): { access: MicAccess; settled: boolean } {
+  const [{ access, settled }, setAnswer] = useState(() => ({ access: answer ?? "unknown", settled: answer !== null }));
   const [seen, setSeen] = useState(() => ({ granted: opened, gen: generation }));
   useEffect(() => {
     const w = (): void => setSeen({ granted: opened, gen: generation });
@@ -109,9 +169,16 @@ export function useMicAccess(): MicAccess {
   /* Re-subscribed when the generation moves, and subscribing is what asks.
      This is the half that makes the answer current rather than remembered:
      Safari will not send the change, but it will answer the question. */
-  useEffect(() => watchMicAccess(setAccess), [seen.gen]);
+  useEffect(
+    () =>
+      watchMicAccess((next) => {
+        answer = next;
+        setAnswer({ access: next, settled: true });
+      }),
+    [seen.gen],
+  );
   /* "denied" is the browser barring the page, and it outranks everything here.
      Anything softer than that, held against a device this page has actually
      opened, is an answer that has gone stale. */
-  return access !== "denied" && seen.granted ? "granted" : access;
+  return { access: access !== "denied" && seen.granted ? "granted" : access, settled };
 }

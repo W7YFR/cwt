@@ -430,7 +430,7 @@ describe("the guide's examples", () => {
   /** Mount, and let the page settle as it checks the microphone. */
   const ready = async (prefs: Parameters<typeof mount>[0]) => {
     mount(prefs);
-    await until("the Start button", () => !$<HTMLButtonElement>('[data-testid="qso-start"]')!.disabled);
+    await until("the Start button", () => !$('[data-testid="qso-start"]')!.matches(":disabled, [aria-disabled='true']"));
   };
 
   it("shows one kind at a time, with your call, and remembers the last one", async () => {

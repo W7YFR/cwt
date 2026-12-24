@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { listInputs, type InputDevice } from "@/capture/mic";
+import { onMicChange } from "./useMicAccess";
 
 export function useInputs(): InputDevice[] {
   const [inputs, setInputs] = useState<InputDevice[]>([]);
@@ -17,8 +18,11 @@ export function useInputs(): InputDevice[] {
     };
     refresh();
     navigator.mediaDevices?.addEventListener?.("devicechange", refresh);
+    // The names arrive with a grant, which fires no devicechange.
+    const drop = onMicChange(refresh);
     return () => {
       live = false;
+      drop();
       navigator.mediaDevices?.removeEventListener?.("devicechange", refresh);
     };
   }, []);

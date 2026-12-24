@@ -175,10 +175,15 @@ export function SettingsButton(): React.ReactElement {
    the name it had for the same input. */
 const LABEL_KEY = "cwt:mic-label";
 
+/** A blank name the browser gave before permission, which `listInputs` calls "Input 1". */
+const unnamed = (label: string): boolean => /^Input \d+$/.test(label);
+
 function lastLabel(deviceId: string | undefined): string | null {
   try {
     const kept = JSON.parse(localStorage.getItem(LABEL_KEY) ?? "null") as { deviceId?: unknown; label?: unknown } | null;
-    return kept && kept.deviceId === (deviceId ?? "") && typeof kept.label === "string" ? kept.label : null;
+    return kept && kept.deviceId === (deviceId ?? "") && typeof kept.label === "string" && !unnamed(kept.label)
+      ? kept.label
+      : null;
   } catch {
     return null;
   }
@@ -200,6 +205,7 @@ export function MicChip({
   profiles,
   profileId,
   keyed = false,
+  ask = false,
 }: {
   devices: readonly InputDevice[];
   deviceId: string | undefined;
@@ -207,11 +213,14 @@ export function MicChip({
   profileId: string | undefined;
   /** The next take records from the Vail adapter. */
   keyed?: boolean;
+  /** The microphone is not allowed yet, so the browser names no input. */
+  ask?: boolean;
 }): React.ReactElement {
   const host = useSettings();
-  // Still connecting again after a reload.
+  // Still connecting again after a reload. Drawn as it was when the page closed.
   const connecting = useAdapter().status === "looking";
-  const listed = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label;
+  const found = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label;
+  const listed = found !== undefined && unnamed(found) ? undefined : found;
   useEffect(() => {
     if (listed !== undefined) keepLabel(deviceId, listed);
   }, [deviceId, listed]);
@@ -222,13 +231,29 @@ export function MicChip({
         data-testid="mic-chip"
         data-state="adapter"
         data-connecting={connecting}
-        title={connecting ? "Connecting to the Vail adapter. Change it in Settings." : "Recording from the Vail adapter. Change it in Settings."}
+        title="Recording from the Vail adapter. Change it in Settings."
         onClick={() => host.show("microphone")}
       >
         <span className="dot" aria-hidden="true" />
         <span className="micname">Vail adapter</span>
         <span aria-hidden="true">·</span>
-        <span>{connecting ? "Connecting" : "Connected"}</span>
+        <span>Connected</span>
+      </button>
+    );
+  }
+  if (ask) {
+    return (
+      <button
+        className="calchip micchip none"
+        data-testid="mic-chip"
+        data-state="ask"
+        title="The microphone is not allowed yet. Open Settings to allow it."
+        onClick={() => host.show("microphone")}
+      >
+        <span className="dot" aria-hidden="true" />
+        <span className="micname">Microphone</span>
+        <span aria-hidden="true">·</span>
+        <span>Not allowed</span>
       </button>
     );
   }

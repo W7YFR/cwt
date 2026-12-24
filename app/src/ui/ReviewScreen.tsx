@@ -46,7 +46,7 @@ import { ZenMode } from "./ZenMode";
 import { pacedEnd, pacedStart, recordLimit } from "./pacing";
 import { RECORD_MODES, modeOf, modePatch } from "./mode";
 import { FollowSending } from "./FollowSending";
-import { ModeSwitch, RecordBar } from "./Record";
+import { ModeSwitch, RecordBar, asksForMic } from "./Record";
 import { Report } from "./Report";
 import { Scores } from "./Scores";
 import { HomeButton } from "./Wordmark";
@@ -823,6 +823,7 @@ export function ReviewScreen({
             microphone in use, then Settings. */}
         <div className="cornergroup">
           <MicChip
+            ask={asksForMic(rec)}
             devices={rec.devices}
             deviceId={deviceId}
             profiles={profiles}
@@ -971,6 +972,8 @@ export function ReviewScreen({
                     keyedTake: loaded.take.source === ADAPTER_SOURCE,
                     rereading,
                     onCalibrate,
+                    needAccess: rec.needAccess,
+                    onAllow: () => void rec.grantAccess(),
                   }}
                 />
               ),
