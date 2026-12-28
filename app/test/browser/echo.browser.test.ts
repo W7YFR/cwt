@@ -5,7 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { installMockVail } from "@/capture/mockVail";
@@ -260,6 +260,37 @@ describe("the end of a run", () => {
     await click($('[data-testid="echo-run-missed"]'));
     await until("a new run", () => phase() === "sending");
     expect($('[data-testid="echo-done"]'), "the results go when the next run starts").toBeNull();
+  }, RUN_MS);
+});
+
+describe("the stage in a short window", () => {
+  const was = { width: window.innerWidth, height: window.innerHeight };
+  afterEach(() => page.viewport(was.width, was.height));
+
+  it("stays inside the panel, with a round ring in its middle and room for a missed word", async () => {
+    // The page's height rules are written against the app's own box.
+    host.className = "app";
+    await page.viewport(1175, 723);
+    setUp(1);
+    mount();
+    await start();
+    const box = (sel: string) => $(sel)!.getBoundingClientRect();
+    const middle = (r: DOMRect) => (r.top + r.bottom) / 2;
+    const check = (when: string) => {
+      const stage = box('[data-testid="echo-stage"]');
+      const ring = box(".echoring");
+      expect(stage.bottom, `the stage ends inside the panel, ${when}`).toBeLessThanOrEqual(box('[data-testid="echo"]').bottom);
+      expect(ring.height, `the ring is round, ${when}`).toBeCloseTo(ring.width, 0);
+      expect(Math.abs(middle(ring) - middle(stage)), `the ring is in the middle, ${when}`).toBeLessThanOrEqual(1);
+    };
+    await until("your turn", () => phase() === "listening");
+    check("on your turn");
+    await sendBack("TEXT");
+    await until("the word to show", () => phase() === "shown");
+    check("as the word shows");
+    expect($('[data-testid="echo-returned"]'), "what came back shows").not.toBeNull();
+    const below = $(".echobelow")!;
+    expect(below.scrollHeight, "nothing under the ring is cut off").toBeLessThanOrEqual(below.clientHeight);
   }, RUN_MS);
 });
 
