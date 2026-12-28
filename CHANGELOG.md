@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.58.1 — 2026-12-28
+
 ### Changed
 
 - In a narrow window, the Echo page's **Stage** view shows every word under the stage, and the page scrolls.
