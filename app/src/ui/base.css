@@ -3827,9 +3827,18 @@ header .modeswitch button { white-space: nowrap; }
 .echonewbest { color: var(--you); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 /* Stage: the ring and what goes with it, the words so far beside it. */
 .echobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 24rem); gap: 24px; }
-.echoside { min-height: 0; overflow-y: auto; padding-right: 8px; }
+/* The words scroll beside the stage. They never make the row taller. */
+.echoside { min-height: 0; overflow-y: auto; padding-right: 8px; contain: size; }
+/* In a short window the page scrolls, so the body takes the stage's height. */
+@media (max-height: 760px) {
+  .echobody { flex: none; }
+}
+/* In a narrow window the words go under the stage, and the page scrolls. */
 @media (max-width: 800px) {
-  .echobody { grid-template-columns: minmax(0, 1fr); }
+  .app:has(> .panel.qso.echo > .echobody) { height: auto; }
+  .panel.qso.echo:has(> .echobody) { flex: none; }
+  .echobody { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .echoside { overflow: visible; contain: none; padding-right: 0; }
 }
 .echostage {
   display: flex;
@@ -3837,14 +3846,18 @@ header .modeswitch button { white-space: nowrap; }
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: 320px;
-  padding: 24px;
+  min-height: 416px;
+  padding: 16px 24px;
   border: var(--border-w) solid var(--line);
   border-radius: 12px;
   background: var(--bg);
 }
+/* As much room above the ring as .echobelow has under it, so the ring is in
+   the middle. */
+.echostage::before { content: ""; flex: 1 1 0; }
 /* Gray while the page sends, blue on your turn, green for R R, red for X. */
 .echoring {
+  flex: none;
   width: 150px;
   height: 150px;
   display: grid;
@@ -3886,7 +3899,8 @@ header .modeswitch button { white-space: nowrap; }
 /* My list: the list, its upload icon and New list on one row. */
 /* The end of a run, on the page in the stage's place: the stage's box, its
    lines from the left. */
-.echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; }
+.echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 24px; overflow-y: auto; }
+.echodone::before { content: none; }
 .echodone > * { flex-shrink: 0; }
 .echodone h2 { margin: 0; font-size: 18px; }
 /* Focus comes here as a run ends, for a screen reader. It is not a control. */
@@ -3908,10 +3922,10 @@ header .modeswitch button { white-space: nowrap; }
 .echolive .keying { color: var(--ink-faint); }
 /* The words of a list you type in, across the whole row. */
 .echolisttext { grid-column: 1 / -1; }
-/* The ring keeps its place: the dots under it and the text below have rooms
-   of their own, the same height whatever is in them. */
-.echodotslot { height: 12px; display: flex; justify-content: center; }
-.echobelow { height: 9rem; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }
+/* The ring keeps its place: the room under it is the same height whatever is
+   in it. The dots have a room of their own, so the text under them stays put. */
+.echodotslot { flex: none; height: 12px; display: flex; justify-content: center; }
+.echobelow { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }
 /* Every row of the Echo log is the same box, under way or done, so a row
    does not move as its word finishes. Tries and Points have columns of
    their own. */

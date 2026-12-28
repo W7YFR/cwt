@@ -1435,16 +1435,18 @@ export function EchoScreen({
                 : "Ready"}
         </span>
       </div>
-      <div className="echodotslot">
-        {(phase === "sending" || phase === "listening" || phase === "answer") && current && !current.outcome && triesShown && (
-          <div className="echotriesdots" role="img" aria-label={`Try ${tryNo} of ${triesShown}`}>
-            {Array.from({ length: triesShown }, (_, k) => (
-              <i key={k} className={k < current.tries.length ? "used" : k === current.tries.length ? "now" : undefined} />
-            ))}
-          </div>
-        )}
-      </div>
       <div className="echobelow">
+      {!shownRound && (
+        <div className="echodotslot">
+          {(phase === "sending" || phase === "listening" || phase === "answer") && current && !current.outcome && triesShown && (
+            <div className="echotriesdots" role="img" aria-label={`Try ${tryNo} of ${triesShown}`}>
+              {Array.from({ length: triesShown }, (_, k) => (
+                <i key={k} className={k < current.tries.length ? "used" : k === current.tries.length ? "now" : undefined} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {phase === "listening" &&
         (settings.showSending ? (
           <div className="echolive" data-testid="echo-live">
