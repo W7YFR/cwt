@@ -251,8 +251,15 @@ describe("the drills section", () => {
   const settle = () => act(async () => {});
   const box = () => screen.getByTestId("custom-drill-text") as HTMLTextAreaElement;
 
-  async function write(text: string) {
+  /** New drill: its dialog, open at the box. */
+  async function newDrill() {
     const user = userEvent.setup();
+    await user.click(screen.getByTestId("new-drill"));
+    return user;
+  }
+
+  async function write(text: string) {
+    const user = await newDrill();
     await user.click(box());
     await user.paste(text);
     return user;
@@ -267,7 +274,7 @@ describe("the drills section", () => {
     expect(loadCustomDrills().map((d) => d.text)).toEqual([
       "CQ CQ DE {callsign} K | {callsign} DE K7ABC",
     ]);
-    expect(box().value).toBe("");
+    expect(screen.queryByTestId("drill-dialog")).toBeNull();
     expect(screen.getByTestId("drillrow").querySelector("code")!.textContent).toBe(
       "CQ CQ DE {callsign} K\n{callsign} DE K7ABC",
     );
@@ -295,7 +302,7 @@ describe("the drills section", () => {
     expect(screen.getAllByTestId("drillrow")).toHaveLength(1);
   });
 
-  it("edits a saved drill in place, keeping its id and position", async () => {
+  it("edits a saved drill in a dialog, keeping its id and position", async () => {
     const user = userEvent.setup();
     saveCustomDrills([
       { id: "custom/a", text: "AAA | BBB" },
@@ -305,8 +312,7 @@ describe("the drills section", () => {
     await settle();
     await user.click(screen.getAllByTestId("edit-drill")[0]!);
     expect(box().value).toBe("AAA\nBBB");
-    expect(screen.getByLabelText("Edit drill")).toBe(box());
-    expect(screen.getByTestId("save-drill").textContent).toBe("Save changes");
+    expect(document.activeElement).toBe(box());
 
     await user.clear(box());
     await user.type(box(), "ddd");
@@ -315,8 +321,7 @@ describe("the drills section", () => {
       { id: "custom/a", text: "DDD" },
       { id: "custom/b", text: "CCC" },
     ]);
-    expect(box().value).toBe("");
-    expect(screen.getByTestId("save-drill").textContent).toBe("Save drill");
+    expect(screen.queryByTestId("drill-dialog")).toBeNull();
   });
 
   it("cancels an edit without changing the drill", async () => {
@@ -328,20 +333,7 @@ describe("the drills section", () => {
     await user.type(box(), "B");
     await user.click(screen.getByTestId("cancel-edit"));
     expect(loadCustomDrills()).toEqual([{ id: "custom/a", text: "AAA" }]);
-    expect(box().value).toBe("");
-    expect(screen.queryByTestId("cancel-edit")).toBeNull();
-  });
-
-  it("ends the edit when the drill being edited is deleted", async () => {
-    const user = userEvent.setup();
-    saveCustomDrills([{ id: "custom/a", text: "AAA" }]);
-    openDrills();
-    await settle();
-    await user.click(screen.getByTestId("edit-drill"));
-    await user.click(screen.getByTestId("delete-drill"));
-    expect(loadCustomDrills()).toEqual([]);
-    expect(box().value).toBe("");
-    expect(screen.getByTestId("save-drill").textContent).toBe("Save drill");
+    expect(screen.queryByTestId("drill-dialog")).toBeNull();
   });
 
   it("says which details a saved drill still needs", async () => {
@@ -356,13 +348,13 @@ describe("the drills section", () => {
     saveUser({ ...loadUser(), callsign: "W7YFR" });
     openDrills();
     await settle();
+    await write("CQ  K");
     expect(screen.queryByTestId("drill-help")).toBeNull();
     await user.click(screen.getByTestId("drill-help-toggle"));
     const help = screen.getByTestId("drill-help");
     expect(help.textContent).toMatch(/W7YFR/);
     expect(help.textContent).toMatch(/not set/);
 
-    await write("CQ  K");
     box().setSelectionRange(3, 3);
     await user.click(screen.getByTestId("insert-slot-callsign"));
     expect(box().value).toBe("CQ {callsign} K");
@@ -394,7 +386,7 @@ describe("the friends section", () => {
   const rows = () => screen.queryAllByTestId("friendrow").map((r) => r.getAttribute("data-id"));
   const save = () => screen.getByTestId("save-friend") as HTMLButtonElement;
 
-  it("adds a friend from the form of You, opened at the top", async () => {
+  it("adds a friend from the form of You, in a dialog", async () => {
     const user = userEvent.setup();
     saveFriends([BOB]);
     render(<FriendSettings />);
@@ -402,10 +394,7 @@ describe("the friends section", () => {
     expect(screen.queryByTestId("friend-form")).toBeNull();
     await user.click(screen.getByTestId("add-friend"));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
-    const form = screen.getByTestId("friend-form");
-    // Above the saved friends, so it is always in the same place.
-    expect(form.compareDocumentPosition(screen.getByTestId("friendlist")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect((screen.getByTestId("add-friend") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("friend-dialog").contains(screen.getByTestId("friend-form"))).toBe(true);
     // It needs a call and a name.
     await user.type(screen.getByLabelText("Callsign"), "n4qq");
     expect(save().disabled).toBe(true);
@@ -434,22 +423,18 @@ describe("the friends section", () => {
     render(<FriendSettings />);
     await settle();
     expect(rows()).toEqual(["friend/a", "friend/b"]);
-    for (const row of screen.getAllByTestId("friendrow")) {
-      expect(row.getAttribute("data-editing")).toBe("false");
-      expect(row.querySelector("input")).toBeNull();
-    }
+    for (const row of screen.getAllByTestId("friendrow")) expect(row.querySelector("input")).toBeNull();
     expect(screen.getAllByTestId("friendrow")[0]!.textContent).toContain("K7ABC");
   });
 
-  it("edits a friend in their own row, keeping their id and place", async () => {
+  it("edits a friend in a dialog, keeping their id and place", async () => {
     const user = userEvent.setup();
     saveFriends([BOB, ANN]);
     render(<FriendSettings />);
     await settle();
     await user.click(screen.getAllByTestId("edit-friend")[0]!);
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
-    const form = screen.getByTestId("friend-form");
-    expect(screen.getByTestId("friendlist").firstElementChild!.contains(form)).toBe(true);
+    expect(screen.getByTestId("friend-dialog").contains(screen.getByTestId("friend-form"))).toBe(true);
     expect((screen.getByLabelText("Callsign") as HTMLInputElement).value).toBe("K7ABC");
     expect(Number((document.getElementById("friend-wpm") as HTMLInputElement).value)).toBe(28);
     await user.clear(screen.getByLabelText("Name"));
@@ -474,16 +459,13 @@ describe("the friends section", () => {
     expect(screen.queryByTestId("friend-form")).toBeNull();
   });
 
-  it("deletes a friend, leaving another's open form as it is", async () => {
+  it("deletes a friend", async () => {
     const user = userEvent.setup();
     saveFriends([BOB, ANN]);
     render(<FriendSettings />);
     await settle();
-    await user.click(screen.getAllByTestId("edit-friend")[1]!);
-    await user.click(screen.getByTestId("delete-friend"));
+    await user.click(screen.getAllByTestId("delete-friend")[0]!);
     expect(loadFriends()).toEqual([ANN]);
-    expect((screen.getByLabelText("Callsign") as HTMLInputElement).value).toBe("VE7XYZ");
-    await user.click(screen.getByTestId("cancel-friend"));
     expect(rows()).toEqual(["friend/b"]);
   });
 

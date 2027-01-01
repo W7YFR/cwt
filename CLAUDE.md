@@ -166,14 +166,48 @@ rename or remove one, check the two places that handle every setting.
 Every tooltip, alert, modal, prompt, confirm and menu in the app uses the
 app's own component. Never use the browser's.
 
-- A tooltip: the `help` of a settings control, `TipButton` or `useTip`
-  (`app/src/ui/Controls.tsx`). Never a `title` attribute.
-- A modal, prompt or confirm: `Modal` (`app/src/ui/Modal.tsx`) around a
-  `.sheet` and a `.dialog`, with `overdrawer` when it opens over Settings.
-  `Modal` is a native `<dialog>` opened with `showModal()`: it keeps focus
+- A tooltip: the `help` of a settings control, `TipButton`, `TipText` or
+  `useTip` (`app/src/ui/Controls.tsx`). Never a `title` attribute.
+- A modal, prompt or confirm: `Dialog` and `DialogButtons`
+  (`app/src/ui/kit/Dialog.tsx`), with `overdrawer` when it opens over
+  Settings. `Dialog` opens in `Modal`, a native `<dialog>`: it keeps focus
   inside, makes the page behind inert, closes on Esc and gives focus back.
-  `TermsDialog` in `app/src/ui/RagChew.tsx` shows the pattern. Never `alert`,
-  `confirm`, `prompt` or a `<dialog>` of your own.
-- A message that stays on the page: a `.banner`, as in `app/src/ui/App.tsx`.
+  Never `alert`, `confirm`, `prompt`, `Modal` by itself or a `<dialog>` of
+  your own.
+- A message that stays on the page: `Banner` (`app/src/ui/kit/Banner.tsx`).
 - A menu: `MoreMenu` (`app/src/ui/Toolbar.tsx`).
-- Before you write a new one, find how another page does it, and reuse that.
+
+## The UI kit
+
+Pages are built from the shared parts in `app/src/ui/kit/`. A page gives a
+part its data. The part owns its markup and its CSS. A part drawn by hand on
+a page drifts from the same part on the other pages.
+
+- The page: `PageFrame`, the page's header, settings and main area.
+- The status line: `StatusHead`. Scores: `Stat` and `StatRow`.
+- The run buttons: `RunControls`. **Stop** is always shown, and is off when
+  nothing runs.
+- Log lines: `LogLine`, with `LineEnd`, `LineSpeed`, `PlayLineButton`,
+  `EditLineButton` and `LineButton`.
+- Dialogs and banners: `Dialog`, `DialogButtons`, `CloseButton`, `Banner`.
+- Saved lists in Settings: `SavedList`, `SavedRow` and `RowName`. A list
+  says **Delete**, and adds or edits an item in a dialog.
+- Fields: `Field` for a label over a control, `FieldHead` for a label with
+  controls beside it. A settings group: `Section` (`app/src/ui/Controls.tsx`).
+- The chips: `SpeedChip`, `PaddleChip` and `BandChip`. Speed and Paddle
+  lock while a page records or plays.
+
+Rules:
+
+- Before you build a part of a page, find it in the kit, and use it.
+- When the kit has no such part, add it to the kit, with its CSS, then use
+  it. Do not build it on the page, even for one page.
+- When a kit part does not fit, add a prop to the part. Do not copy the part
+  and change the copy.
+- CSS sizes come from the tokens in `:root` in `base.css`: `--fs-*` for
+  type, `--sp-*` for gaps, `--r-*` for corners. Never write a new px size.
+- Two tests guard this. `app/test/pure/kit-classes.test.ts` fails when a
+  page writes a kit part's class itself, or opens `Modal` itself.
+  `app/test/pure/css-tokens.test.ts` fails on a new px size in `base.css`.
+  Fix the code, not the test. Add to a test's allowed list only for a real
+  exception, with the reason.

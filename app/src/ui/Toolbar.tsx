@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SettingsForm } from "./Controls";
+import { SettingsForm, TipButton, useTip } from "./Controls";
 import { IconDownload, IconPlay, IconTrash, IconUpload } from "./Icons";
 import { useSettings, type SettingsTab } from "./SettingsDrawer";
 import { useSoundPanel } from "./soundPanel";
@@ -186,6 +186,9 @@ export function QuickChip({
   const root = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  /* A locked chip's button is off, and an off button gets no pointer, so its
+     tip is on the chip's box. */
+  const why = useTip<HTMLDivElement>("Pause or stop to change this");
   const settings = useSettings();
   const close = useRef(() => setOpen(false)).current;
   usePopover(open, close, root, chip);
@@ -200,7 +203,14 @@ export function QuickChip({
     if (settings.open) setOpen(false);
   }, [settings.open]);
   return (
-    <div className="quick" ref={root}>
+    <div
+      className="quick"
+      ref={(el) => {
+        root.current = el;
+        why.anchor.current = el;
+      }}
+      {...(locked ? why.on : {})}
+    >
       <button
         ref={chip}
         type="button"
@@ -209,7 +219,7 @@ export function QuickChip({
         aria-expanded={open}
         aria-haspopup="dialog"
         disabled={locked}
-        title={locked ? "Can't change this while recording" : undefined}
+        aria-describedby={locked ? why.id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="chipname">{label}</span>
@@ -242,6 +252,7 @@ export function QuickChip({
           </button>
         </div>
       )}
+      {locked && why.box}
     </div>
   );
 }
@@ -388,8 +399,8 @@ interface MenuItemProps {
 
 function MenuItem({ label, icon, disabled = false, title, testId, onClick }: MenuItemProps): React.ReactElement {
   return (
-    <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={onClick}>
+    <TipButton tip={title} testId={testId} disabled={disabled} onClick={onClick}>
       {icon} {label}
-    </button>
+    </TipButton>
   );
 }

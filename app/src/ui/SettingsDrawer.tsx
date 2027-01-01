@@ -13,7 +13,7 @@ import { usage } from "@/io/usage";
 import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
 import { createPortal } from "react-dom";
 import { IconCog } from "./Icons";
-import { SettingsForm } from "./Controls";
+import { SettingsForm, TipButton } from "./Controls";
 import { useSoundPanel } from "./soundPanel";
 import { useAdapter } from "./useAdapter";
 import type { InputDevice } from "@/capture/mic";
@@ -158,18 +158,18 @@ function tabOn(host: Host): SettingsTab {
 export function SettingsButton(): React.ReactElement {
   const host = useSettings();
   return (
-    <button
+    <TipButton
       className="iconbtn cornerbtn"
-      data-testid="panel-toggle"
+      testId="panel-toggle"
       aria-expanded={host.open}
       aria-haspopup="dialog"
       aria-controls={host.open ? "settings-drawer" : undefined}
-      aria-label="Settings"
-      title="Settings"
+      label="Settings"
+      tip="Settings"
       onClick={host.toggle}
     >
       <IconCog />
-    </button>
+    </TipButton>
   );
 }
 
@@ -232,52 +232,52 @@ export function MicChip({
   }, [deviceId, listed]);
   if (keyed) {
     return (
-      <button
+      <TipButton
         className="calchip micchip ok"
-        data-testid="mic-chip"
+        testId="mic-chip"
         data-state="adapter"
         data-connecting={connecting}
-        title={`Recording from the ${device}. Change it in Settings.`}
+        tip={`Recording from the ${device}. Change it in Settings.`}
         onClick={() => host.show("microphone")}
       >
         <span className="dot" aria-hidden="true" />
         <span className="micname">{device}</span>
         <span aria-hidden="true">·</span>
         <span>Connected</span>
-      </button>
+      </TipButton>
     );
   }
   if (ask) {
     return (
-      <button
+      <TipButton
         className="calchip micchip none"
-        data-testid="mic-chip"
+        testId="mic-chip"
         data-state="ask"
-        title="The microphone is not allowed yet. Open Settings to allow it."
+        tip="The microphone is not allowed yet. Open Settings to allow it."
         onClick={() => host.show("microphone")}
       >
         <span className="dot" aria-hidden="true" />
         <span className="micname">Microphone</span>
         <span aria-hidden="true">·</span>
         <span>Not allowed</span>
-      </button>
+      </TipButton>
     );
   }
   const active = profiles.find((p) => p.id === profileId) ?? null;
   const input = listed ?? lastLabel(deviceId) ?? "Default input";
   return (
-    <button
+    <TipButton
       className={`calchip micchip ${active ? "ok" : "none"}`}
-      data-testid="mic-chip"
+      testId="mic-chip"
       data-state={active ? "active" : "none"}
-      title={`${input} · ${active ? `calibrated as “${active.nickname}”` : "not calibrated"}. Change it in Settings.`}
+      tip={`${input} · ${active ? `calibrated as “${active.nickname}”` : "not calibrated"}. Change it in Settings.`}
       onClick={() => host.show("microphone")}
     >
       <span className="dot" aria-hidden="true" />
       <span className="micname">{input}</span>
       <span aria-hidden="true">·</span>
       <span>{active ? "Calibrated" : "Not calibrated"}</span>
-    </button>
+    </TipButton>
   );
 }
 

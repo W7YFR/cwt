@@ -20,6 +20,7 @@
 
 import type { WordmarkArt } from "./wordmarks";
 import { visitWordmark, wordmarkCols, wordmarkText } from "./wordmarks";
+import { TipButton } from "./Controls";
 
 export const APP_NAME = "CWT";
 export const APP_LONG_NAME = "CW Trainer";
@@ -94,17 +95,17 @@ export function Brandmark({ art }: { art: WordmarkArt }): React.ReactElement {
 export function HomeButton({ onHome, disabled }: { onHome(): void; disabled?: boolean }): React.ReactElement {
   return (
     <h1 className="brand">
-      <button
+      <TipButton
         className="brandmark"
         onClick={onHome}
         disabled={disabled}
-        title={`Back to the ${APP_NAME} start screen`}
+        tip={`Back to the ${APP_NAME} start screen`}
         // The drawing is decoration; the name is what this control is called,
         // and it has to survive being unreadable at this size.
-        aria-label={APP_NAME}
+        label={APP_NAME}
       >
         <Brandmark art={visitWordmark()} />
-      </button>
+      </TipButton>
     </h1>
   );
 }

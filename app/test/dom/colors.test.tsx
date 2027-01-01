@@ -95,7 +95,7 @@ describe("My colors", () => {
     expect(screen.getByTestId("palette-row").dataset.inUse).toBe("false");
     await user.click(screen.getByTestId("palette-use"));
     expect(loadPrefs().colors).toEqual({ ok: "#00ff00" });
-    await user.click(screen.getByTestId("palette-remove"));
+    await user.click(screen.getByTestId("palette-delete"));
     expect(loadPrefs()).not.toHaveProperty("palettes");
     expect(screen.queryByTestId("palette-row")).toBeNull();
   });

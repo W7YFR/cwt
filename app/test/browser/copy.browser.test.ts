@@ -1531,7 +1531,7 @@ describe("Script", () => {
     expect(textBox()!.value).toBe("CQ DE W1AW K\n\nW1AW DE K7ABC K");
     await click(button("copy-text-start"));
     await until("the text to be ready", () => state() === "ready");
-    expect($(".copyname")!.title).toBe("homework.txt");
+    expect($(".copyname")!.textContent).toBe("homework.txt");
   });
 
   it("sends your text at the sliders, with Speed at Format too", async () => {

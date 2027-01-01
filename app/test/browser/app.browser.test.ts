@@ -389,7 +389,7 @@ describe("the app", () => {
     // Advanced grading and off unless asked for, so their absence says
     // nothing about whether the recording came back.
     expect(container.querySelector(".brandmark")).not.toBeNull();
-    expect(container.textContent).toContain("consistent");
+    expect(container.querySelector("[data-testid='score-consistent']")).not.toBeNull();
     expect(container.querySelector("canvas")).not.toBeNull();
     expect(container.querySelector("[data-testid='scores']")!.getAttribute("data-blank"))
       .toBe("false");
@@ -607,7 +607,7 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     await mount();
     expect(container.querySelector("header")!.textContent).not.toMatch(/microphone/i);
     // Still a review, and still able to name the take for a download.
-    expect(container.textContent).toContain("consistent");
+    expect(container.querySelector("[data-testid='score-consistent']")).not.toBeNull();
   });
 
   it("keeps a filename in the header, which is what the room is for", async () => {
@@ -749,9 +749,7 @@ const openChip = (id: string) => act(async () => $<HTMLElement>(`[data-testid='c
     const head = container.querySelector<HTMLElement>(".scorehead")!;
     const detail = container.querySelector<HTMLElement>(".scoredetail")!;
     const drop = container.querySelector<HTMLElement>("[data-testid='drop-run']");
-    const consistent = [...head.querySelectorAll<HTMLElement>(".score")].find((el) =>
-      el.textContent!.includes("consistent"),
-    )!;
+    const consistent = head.querySelector<HTMLElement>("[data-testid='score-consistent']")!;
 
     /* Two rows with boxes of their own, which is the whole mechanism: wrappers
        that lay their children out into the band around them would put every

@@ -179,7 +179,7 @@ export function useQsoPage(): void {
   });
 
   afterEach(async () => {
-    const stop = $<HTMLButtonElement>('[data-testid="qso-stop"]');
+    const stop = $<HTMLButtonElement>('[data-testid="qso-stop"]:not(:disabled)');
     if (stop) await click(stop);
     act(() => root.unmount());
     host.remove();

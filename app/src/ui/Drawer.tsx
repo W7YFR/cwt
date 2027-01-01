@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
+import { CloseButton } from "./kit/Dialog";
 
 /** How long the drawer takes to slide out; see `.drawerwrap`. */
 const CLOSE_MS = 90;
@@ -60,9 +61,7 @@ export function Drawer({
         <div className="drawer" id={id} tabIndex={-1} ref={drawer} data-testid={testId}>
           <div className="drawerhead">
             <h2>{title}</h2>
-            <button className="iconbtn drawerclose" aria-label={`Close ${title.toLowerCase()}`} title="Close · Esc" onClick={onClose}>
-              ×
-            </button>
+            <CloseButton label={`Close ${title.toLowerCase()}`} onClose={onClose} />
           </div>
           {tabs}
           <div

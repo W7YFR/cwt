@@ -12,6 +12,7 @@ import { gradeOf, GRADE_MARK } from "@/render/scene";
 import { slotIndexAtTime, type Focus } from "@/render/focus";
 import type { Review } from "@/types";
 import { CLASS_HELP, CLASS_LABEL, DEVIATION_NOTE, DEVIATION_SCOPE_NOTE } from "./copy";
+import { TipText } from "./Controls";
 
 export interface ReportProps {
   review: Review;
@@ -37,9 +38,9 @@ function ClassCell({
   extra?: string;
 }): React.ReactElement {
   return (
-    <td className="why" title={`${CLASS_LABEL[kind]} — ${CLASS_HELP[kind]}${extra ?? ""}`}>
+    <TipText as="td" className="why" tip={`${CLASS_LABEL[kind]} — ${CLASS_HELP[kind]}${extra ?? ""}`}>
       {CLASS_LABEL[kind]}
-    </td>
+    </TipText>
   );
 }
 
@@ -154,26 +155,30 @@ export function Report({
                     <tr key={`${d.timeSec}-${d.kind}-${i}`}>
                       <td>{d.timeSec.toFixed(2)}s</td>
                       <ClassCell kind={d.kind} extra={DEVIATION_NOTE} />
-                      <td
+                      <TipText
+                        as="td"
                         className="bad play"
                         data-side="you"
-                        title="hear yours"
+                        tip="Hear yours"
+                        focusable={false}
                         onClick={() => onPlayDeviation("you", idx, d.kind)}
                         onMouseEnter={() => onFocus(focus("you"))}
                         onMouseLeave={() => onFocus(null)}
                       >
                         {d.valueUnits.toFixed(2)}u ▸
-                      </td>
-                      <td
+                      </TipText>
+                      <TipText
+                        as="td"
                         className="play"
                         data-side="tgt"
-                        title="hear the target"
+                        tip="Hear the target"
+                        focusable={false}
                         onClick={() => onPlayDeviation("tgt", idx, d.kind)}
                         onMouseEnter={() => onFocus(focus("tgt"))}
                         onMouseLeave={() => onFocus(null)}
                       >
                         {d.targetUnits.toFixed(2)}u ▸
-                      </td>
+                      </TipText>
                       <td>{d.context ? `after ${d.context}` : ""}</td>
                     </tr>
                   );

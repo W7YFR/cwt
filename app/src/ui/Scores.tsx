@@ -12,7 +12,8 @@ import type { Review, ReviewSettings, Take } from "@/types";
 import { ACCURATE_BANDS, CONSISTENT_BANDS, scoreBand } from "@/timing";
 import { fmtSeconds } from "./format";
 import { isBlankTake } from "@/io/take";
-import { fitSpeed } from "./Controls";
+import { fitSpeed, TipButton } from "./Controls";
+import { Stat } from "./kit/Stat";
 
 export interface ScoresProps {
   review: Review;
@@ -60,41 +61,41 @@ export function Scores({
   );
 
   const fit = onFit && (
-    <button
+    <TipButton
+      tip="Set the target speeds to the ones this run was sent at"
       className="fitwpm"
-      onClick={onFit}
+      testId="fit-wpm"
       disabled={fitSpeed(m) === null}
-      data-testid="fit-wpm"
-      title="Set the target speeds to the ones this run was sent at"
+      onClick={onFit}
     >
       Use these speeds
-    </button>
+    </TipButton>
   );
 
   const drop = onDrop && runOf && (
     /* At the end of the head row: it is an action rather than a reading, and
        it throws a recording away. */
-    <button
+    <TipButton
+      tip={`Throw run ${runOf.at + 1} away and keep the others`}
+      label={`Drop run ${runOf.at + 1}`}
       className="iconbtn droprun"
+      testId="drop-run"
       onClick={onDrop}
-      data-testid="drop-run"
-      aria-label={`Drop run ${runOf.at + 1}`}
-      title={`Throw run ${runOf.at + 1} away and keep the others`}
     >
       <TrashIcon mark="1" />
-    </button>
+    </TipButton>
   );
 
   const clearAll = onClearAll && runOf && (
-    <button
+    <TipButton
+      tip="Throw every run away and keep the message, the speeds and the settings"
+      label="Clear all runs"
       className="iconbtn droprun"
+      testId="clear-runs"
       onClick={onClearAll}
-      data-testid="clear-runs"
-      aria-label="Clear all runs"
-      title="Throw every run away and keep the message, the speeds and the settings"
     >
       <TrashIcon mark="A" />
-    </button>
+    </TipButton>
   );
 
   /* Two rows rather than one that wraps.
@@ -106,40 +107,38 @@ export function Scores({
    * always the same three things and the way out of the run, and everything
    * that supports them is under it. Each row still wraps within itself, which
    * is the only wrapping left that tells you nothing. */
+  const target = (n: number) => `wpm · target ${Math.round(n)}`;
+  const duration = (taken: React.ReactNode) =>
+    review.ideal.duration > 0 && (
+      /* How long the message takes at the speeds now set, against how long
+         it took. Both figures move when the speed sliders do, because the
+         target is rendered from them. So this says "your sending runs eleven
+         seconds where the target runs nine", which is the same fact as the
+         speed readings and far easier to feel. */
+      <Stat
+        label="Duration"
+        value={taken}
+        tone={blank ? "none" : undefined}
+        note={
+          <>
+            target <output data-testid="target-duration">{fmtSeconds(review.ideal.duration)}</output>
+          </>
+        }
+      />
+    );
   if (blank) {
     return (
       <div className="scores" data-testid="scores" data-blank="true">
         <div className="scorehead">
           {runName}
-          <div className="score none">
-            <b>—</b>
-            <span>consistent</span>
-          </div>
-          <div className="score none">
-            <b>—</b>
-            <span>accurate</span>
-          </div>
+          <Stat label="Consistent" value="—" tone="none" testId="score-consistent" />
+          <Stat label="Accurate" value="—" tone="none" testId="score-accurate" />
         </div>
 
         <div className="scoredetail">
-          <div className="score none">
-            <b>—</b>
-            <span>wpm sent (target {Math.round(settings.charWpm)})</span>
-          </div>
-          <div className="score none">
-            <b>—</b>
-            <span>wpm overall (target {Math.round(settings.farnsworthWpm)})</span>
-          </div>
-          {review.ideal.duration > 0 && (
-            <div className="score none">
-              <b>—</b>
-              <span>
-                duration (target <output data-testid="target-duration">
-                  {fmtSeconds(review.ideal.duration)}
-                </output>)
-              </span>
-            </div>
-          )}
+          <Stat label="Sent" value="—" tone="none" note={target(settings.charWpm)} />
+          <Stat label="Overall" value="—" tone="none" note={target(settings.farnsworthWpm)} />
+          {duration("—")}
         </div>
       </div>
     );
@@ -149,17 +148,19 @@ export function Scores({
     <div className="scores" data-testid="scores" data-blank="false">
       <div className="scorehead">
         {runName}
-
-        <div className={`score ${scoreBand(g.withinTolFrac, CONSISTENT_BANDS)}`}>
-          <b>{Math.round(g.withinTolFrac * 100)}%</b>
-          <span>consistent</span>
-        </div>
-
+        <Stat
+          label="Consistent"
+          value={`${Math.round(g.withinTolFrac * 100)}%`}
+          tone={scoreBand(g.withinTolFrac, CONSISTENT_BANDS)}
+          testId="score-consistent"
+        />
         {c && (
-          <div className={`score ${scoreBand(c.accuracy, ACCURATE_BANDS)}`}>
-            <b>{(c.accuracy * 100).toFixed(1)}%</b>
-            <span>accurate</span>
-          </div>
+          <Stat
+            label="Accurate"
+            value={`${(c.accuracy * 100).toFixed(1)}%`}
+            tone={scoreBand(c.accuracy, ACCURATE_BANDS)}
+            testId="score-accurate"
+          />
         )}
 
         {(fit || drop || clearAll) && (
@@ -172,47 +173,19 @@ export function Scores({
       </div>
 
       <div className="scoredetail">
-        <div className="score">
-          <b>{m.charWpm.toFixed(1)}</b>
-          <span>wpm sent (target {Math.round(settings.charWpm)})</span>
-        </div>
-
-        <div className="score">
-          <b>{m.farnsworthWpm.toFixed(1)}</b>
-          <span>wpm overall (target {Math.round(settings.farnsworthWpm)})</span>
-        </div>
-
-        {/* How long the message takes at the speeds now set, against how long
-            it took. Both figures move when the speed sliders do, because the
-            target is rendered from them — so this says "your sending runs
-            eleven seconds where the target runs nine", which is the same fact
-            as the speed readings above and far easier to feel. */}
-        {review.ideal.duration > 0 && (
-          <div className="score">
-            <b data-testid="take-duration">{fmtSeconds(take.durationSec)}</b>
-            <span>
-              duration (target <output data-testid="target-duration">
-                {fmtSeconds(review.ideal.duration)}
-              </output>)
-            </span>
-          </div>
-        )}
-
+        <Stat label="Sent" value={m.charWpm.toFixed(1)} note={target(settings.charWpm)} />
+        <Stat label="Overall" value={m.farnsworthWpm.toFixed(1)} note={target(settings.farnsworthWpm)} />
+        {duration(<span data-testid="take-duration">{fmtSeconds(take.durationSec)}</span>)}
         {/* The detected tone. Worth showing plainly: it is what the decoder
             locked onto and the frequency the target track is synthesized at,
             so a wrong reading here explains a bad decode. */}
-        <div className="score">
-          <b>{Math.round(take.toneHz)}</b>
-          <span>Hz tone (target matches)</span>
-        </div>
-
+        <Stat label="Tone" value={Math.round(take.toneHz)} note="Hz · target matches" />
         {take.peak > 0 && (
-          <div className="score">
-            <b>{(20 * Math.log10(take.peak)).toFixed(1)}</b>
-            <span>
-              dBFS peak · {(take.rate / 1000).toFixed(take.rate % 1000 ? 1 : 0)} kHz
-            </span>
-          </div>
+          <Stat
+            label="Peak"
+            value={(20 * Math.log10(take.peak)).toFixed(1)}
+            note={`dBFS · ${(take.rate / 1000).toFixed(take.rate % 1000 ? 1 : 0)} kHz`}
+          />
         )}
       </div>
     </div>

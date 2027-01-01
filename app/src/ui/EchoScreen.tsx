@@ -49,7 +49,7 @@ import { usage } from "@/io/usage";
 import { DEFAULT_SPEED } from "@/qso/cq";
 import type { Speed } from "@/qso/speed";
 import { randomPitch } from "@/qso/station";
-import { anyAdded, asPlayed } from "@/qso/tape";
+import { asPlayed } from "@/qso/tape";
 import { fistFor, type KeyKind } from "@/timing/fist";
 import { targetTiming } from "@/timing/model";
 import { idealTimeline } from "@/timing/timeline";
@@ -61,7 +61,6 @@ import {
   KeyStyleGroup,
   MicrophoneSection,
   NoiseSlider,
-  paddleLabel,
   PitchSlider,
   QrmSlider,
   QrnSlider,
@@ -79,19 +78,26 @@ import {
 import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_PAUSE } from "./copy";
 import { fmtSpeed } from "./format";
 import { RightOnly } from "./Graded";
-import { PageHelp, type KeyGroup } from "./Help";
+import type { KeyGroup } from "./Help";
 import { IconUpload } from "./Icons";
-import { Modal } from "./Modal";
-import { PageSwitch, type Page } from "./PageSwitch";
-import { LevelMeter, RecordButton, asksForMic } from "./Record";
-import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
+import { Dialog, DialogButtons } from "./kit/Dialog";
+import { RowName, SavedList, SavedRow } from "./kit/SavedList";
+import { Stat, StatRow, type StatTone } from "./kit/Stat";
+import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
+import { Field } from "./kit/Field";
+import { PageFrame } from "./kit/PageFrame";
+import { RunControls } from "./kit/RunControls";
+import { StatusHead } from "./kit/StatusHead";
+import type { Page } from "./PageSwitch";
+import { asksForMic } from "./Record";
+import { MicChip, useSettings } from "./SettingsDrawer";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
-import { QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { QuickChip } from "./Toolbar";
 import { ShareItem } from "./Share";
 import { useLiveCopy } from "./useLiveCopy";
 import { usePreview } from "./usePreview";
 import { useRecorder } from "./useRecorder";
-import { HomeButton } from "./Wordmark";
+
 
 /** R R and X go out at this speed, whatever the word's. */
 const SIGNAL_WPM = 25;
@@ -1050,129 +1056,127 @@ export function EchoScreen({
    *  Settings too. */
   const practiceSection = (inPopover: boolean) => (
     <Section name="practice" title="What you practice">
-      <div className="panelgroups">
-        <ChoiceGroup
-          id="echo-practice"
-          label="Practice"
-          value={settings.practice}
-          options={PRACTICES}
-          onChange={(v) => set({ practice: v as Practice })}
-        />
-        {settings.practice === "calls" && (
-          <>
-            <ChoiceGroup
-              id="echo-calls"
-              label="Call signs"
-              value={settings.calls}
-              options={CALL_KINDS}
-              onChange={(v) => set({ calls: v as EchoSettings["calls"] })}
-            />
-            <RangeSlider
-              id="echo-call-length"
-              label="Characters"
-              lowLabel="Fewest characters in a call sign"
-              highLabel="Most characters in a call sign"
-              help={CALL_LENGTH_HELP}
-              min={CALL_CHARS.min}
-              max={CALL_CHARS.max}
-              low={lettersOf(settings.callLength).min}
-              high={lettersOf(settings.callLength).max}
-              show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
-              spoken={(n) => `${n} ${n === 1 ? "character" : "characters"}`}
-              onChange={(a, b) => set({ callLength: `${a}-${b}` })}
-            />
-            <Check
-              id="echo-portable"
-              label="Sometimes add /P or /M"
-              help={PORTABLE_HELP}
-              checked={settings.portable}
-              onChange={(portable) => set({ portable })}
-            />
-          </>
-        )}
-        {settings.practice === "words" && (
-          <>
-            <ChoiceGroup
-              id="echo-word-list"
-              label="Word list"
-              value={settings.wordList}
-              options={WORD_LISTS}
-              onChange={(v) => set({ wordList: v as EchoSettings["wordList"] })}
-            />
-            <RangeSlider
-              id="echo-letters"
-              label="Letters"
-              lowLabel="Fewest letters in a word"
-              highLabel="Most letters in a word"
-              help={LETTERS_HELP}
-              min={WORD_LETTERS.min}
-              max={WORD_LETTERS.max}
-              low={lettersOf(settings.letters).min}
-              high={lettersOf(settings.letters).max}
-              show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
-              spoken={(n) => `${n} ${n === 1 ? "letter" : "letters"}`}
-              onChange={(a, b) => set({ letters: `${a}-${b}` })}
-            />
-          </>
-        )}
-        {settings.practice === "progression" && (
-          <>
-            <SelectGroup
-              id="echo-step"
-              label="Step"
-              help={STEP_HELP}
-              value={String(settings.step)}
-              options={STEP_OPTIONS}
-              onChange={(v) => set({ step: Number(v) })}
-            />
-            <Check
-              id="echo-step-only"
-              label="Stay on this step"
-              help={STEP_ONLY_HELP}
-              checked={settings.stepOnly}
-              onChange={(stepOnly) => set({ stepOnly })}
-            />
-          </>
-        )}
-        {settings.practice === "list" && (
-          <>
-            {listChoice}
-            {/* Set right, as the popover's More in Settings. */}
-            {inPopover && (
-              <button type="button" className="link quickmore" data-testid="echo-manage-lists" onClick={() => settingsHost.show("page", "echo-lists")}>
-                Manage my lists ›
-              </button>
-            )}
-          </>
-        )}
-        <ChoiceGroup
-          id="echo-length"
-          label="Run length"
-          help={RUN_HELP}
-          value={settings.length}
-          options={LENGTHS}
-          onChange={(v) => set({ length: v as EchoSettings["length"] })}
-        />
-        {settings.length === "words" && (
+      <ChoiceGroup
+        id="echo-practice"
+        label="Practice"
+        value={settings.practice}
+        options={PRACTICES}
+        onChange={(v) => set({ practice: v as Practice })}
+      />
+      {settings.practice === "calls" && (
+        <>
           <ChoiceGroup
-            id="echo-words"
-            label="Words"
-            value={String(settings.words)}
-            options={WORD_COUNTS.map((n) => ({ value: String(n), label: String(n) }))}
-            onChange={(v) => set({ words: Number(v) })}
+            id="echo-calls"
+            label="Call signs"
+            value={settings.calls}
+            options={CALL_KINDS}
+            onChange={(v) => set({ calls: v as EchoSettings["calls"] })}
           />
-        )}
-        {settings.length === "time" && (
+          <RangeSlider
+            id="echo-call-length"
+            label="Characters"
+            lowLabel="Fewest characters in a call sign"
+            highLabel="Most characters in a call sign"
+            help={CALL_LENGTH_HELP}
+            min={CALL_CHARS.min}
+            max={CALL_CHARS.max}
+            low={lettersOf(settings.callLength).min}
+            high={lettersOf(settings.callLength).max}
+            show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+            spoken={(n) => `${n} ${n === 1 ? "character" : "characters"}`}
+            onChange={(a, b) => set({ callLength: `${a}-${b}` })}
+          />
+          <Check
+            id="echo-portable"
+            label="Sometimes add /P or /M"
+            help={PORTABLE_HELP}
+            checked={settings.portable}
+            onChange={(portable) => set({ portable })}
+          />
+        </>
+      )}
+      {settings.practice === "words" && (
+        <>
           <ChoiceGroup
-            id="echo-minutes"
-            label="Minutes"
-            value={String(settings.minutes)}
-            options={MINUTES.map((n) => ({ value: String(n), label: String(n) }))}
-            onChange={(v) => set({ minutes: Number(v) })}
+            id="echo-word-list"
+            label="Word list"
+            value={settings.wordList}
+            options={WORD_LISTS}
+            onChange={(v) => set({ wordList: v as EchoSettings["wordList"] })}
           />
-        )}
-        {triesChoice}
-      </div>
+          <RangeSlider
+            id="echo-letters"
+            label="Letters"
+            lowLabel="Fewest letters in a word"
+            highLabel="Most letters in a word"
+            help={LETTERS_HELP}
+            min={WORD_LETTERS.min}
+            max={WORD_LETTERS.max}
+            low={lettersOf(settings.letters).min}
+            high={lettersOf(settings.letters).max}
+            show={(a, b) => (a === b ? `${a}` : `${a}–${b}`)}
+            spoken={(n) => `${n} ${n === 1 ? "letter" : "letters"}`}
+            onChange={(a, b) => set({ letters: `${a}-${b}` })}
+          />
+        </>
+      )}
+      {settings.practice === "progression" && (
+        <>
+          <SelectGroup
+            id="echo-step"
+            label="Step"
+            help={STEP_HELP}
+            value={String(settings.step)}
+            options={STEP_OPTIONS}
+            onChange={(v) => set({ step: Number(v) })}
+          />
+          <Check
+            id="echo-step-only"
+            label="Stay on this step"
+            help={STEP_ONLY_HELP}
+            checked={settings.stepOnly}
+            onChange={(stepOnly) => set({ stepOnly })}
+          />
+        </>
+      )}
+      {settings.practice === "list" && (
+        <>
+          {listChoice}
+          {/* Set right, as the popover's More in Settings. */}
+          {inPopover && (
+            <button type="button" className="link quickmore" data-testid="echo-manage-lists" onClick={() => settingsHost.show("page", "echo-lists")}>
+              Manage my lists ›
+            </button>
+          )}
+        </>
+      )}
+      <ChoiceGroup
+        id="echo-length"
+        label="Run length"
+        help={RUN_HELP}
+        value={settings.length}
+        options={LENGTHS}
+        onChange={(v) => set({ length: v as EchoSettings["length"] })}
+      />
+      {settings.length === "words" && (
+        <ChoiceGroup
+          id="echo-words"
+          label="Words"
+          value={String(settings.words)}
+          options={WORD_COUNTS.map((n) => ({ value: String(n), label: String(n) }))}
+          onChange={(v) => set({ words: Number(v) })}
+        />
+      )}
+      {settings.length === "time" && (
+        <ChoiceGroup
+          id="echo-minutes"
+          label="Minutes"
+          value={String(settings.minutes)}
+          options={MINUTES.map((n) => ({ value: String(n), label: String(n) }))}
+          onChange={(v) => set({ minutes: Number(v) })}
+        />
+      )}
+      {triesChoice}
     </Section>
   );
   const viewChoice = (
@@ -1197,24 +1201,22 @@ export function EchoScreen({
   );
   const speedSection = (
     <Section name="speed" title="Speed">
-      <div className="panelgroups">
-        <SpeedSliders
-          charWpm={speed.charWpm}
-          farnsworthWpm={speed.farnsworthWpm}
-          onChange={(patch) => setSpeed({ ...speed, ...patch })}
-          locked={running}
-          charHelp={STRAIGHT_SPEED_HELP}
-        />
-        {speedUpChoice}
-        <Check
-          id="echo-adapter-follows"
-          label="Sync Vail speed"
-          help={ADAPTER_FOLLOWS_HELP}
-          barred={!rec.keyed ? NO_ADAPTER : device === "morserino" ? MORSERINO_SPEED : null}
-          checked={settings.adapterFollows}
-          onChange={(adapterFollows) => set({ adapterFollows })}
-        />
-      </div>
+      <SpeedSliders
+        charWpm={speed.charWpm}
+        farnsworthWpm={speed.farnsworthWpm}
+        onChange={(patch) => setSpeed({ ...speed, ...patch })}
+        locked={running}
+        charHelp={STRAIGHT_SPEED_HELP}
+      />
+      {speedUpChoice}
+      <Check
+        id="echo-adapter-follows"
+        label="Sync Vail speed"
+        help={ADAPTER_FOLLOWS_HELP}
+        barred={!rec.keyed ? NO_ADAPTER : device === "morserino" ? MORSERINO_SPEED : null}
+        checked={settings.adapterFollows}
+        onChange={(adapterFollows) => set({ adapterFollows })}
+      />
     </Section>
   );
   const whileRunning = running ? NEEDS_PAUSE : null;
@@ -1236,97 +1238,84 @@ export function EchoScreen({
   const pageSection = (
     <>
       <Section name="view" title="The page">
-        <div className="panelgroups">
-          {viewChoice}
-          <ChoiceGroup
-            id="echo-replay"
-            label="Replay word"
-            help={REPLAY_HELP}
-            value={settings.replay}
-            options={REPLAYS}
-            onChange={(v) => set({ replay: v as EchoSettings["replay"] })}
-          />
-        </div>
+        {viewChoice}
+        <ChoiceGroup
+          id="echo-replay"
+          label="Replay word"
+          help={REPLAY_HELP}
+          value={settings.replay}
+          options={REPLAYS}
+          onChange={(v) => set({ replay: v as EchoSettings["replay"] })}
+        />
       </Section>
       <Section name="you" title="Your turn">
-        <div className="panelgroups">
-          <ChoiceGroup
-            id="echo-check"
-            label="Check"
-            help={CHECK_HELP}
-            value={settings.check}
-            options={CHECKS}
-            onChange={(v) => set({ check: v as EchoSettings["check"] })}
-          />
-          <ChoiceGroup
-            id="echo-sending"
-            label="My sending"
-            help={SENDING_HELP}
-            value={settings.showSending ? "shown" : "hidden"}
-            options={SENDINGS}
-            onChange={(v) => set({ showSending: v === "shown" })}
-          />
-          <Check
-            id="echo-marks"
-            label="Grade each letter in the Log view"
-            help={MARKS_HELP}
-            checked={settings.marks}
-            onChange={(marks) => set({ marks })}
-          />
-        </div>
+        <ChoiceGroup
+          id="echo-check"
+          label="Check"
+          help={CHECK_HELP}
+          value={settings.check}
+          options={CHECKS}
+          onChange={(v) => set({ check: v as EchoSettings["check"] })}
+        />
+        <ChoiceGroup
+          id="echo-sending"
+          label="My sending"
+          help={SENDING_HELP}
+          value={settings.showSending ? "shown" : "hidden"}
+          options={SENDINGS}
+          onChange={(v) => set({ showSending: v === "shown" })}
+        />
+        <Check
+          id="echo-marks"
+          label="Grade each letter in the Log view"
+          help={MARKS_HELP}
+          checked={settings.marks}
+          onChange={(marks) => set({ marks })}
+        />
       </Section>
       <Section name="station" title="The page's sending">
-        <div className="panelgroups">
-          <KeyStyleGroup ks={keyStyle} />
-        </div>
+        <KeyStyleGroup ks={keyStyle} />
       </Section>
-      <section className="panelsec echolists" data-settings-at="echo-lists">
-        <h3>My lists</h3>
-        <p className="lede">Create custom word lists to practice against. Separate each word with a space.</p>
-        <div className="drillrowactions">
-          <button type="button" data-testid="echo-new-list" onClick={() => setViewing({ list: null, editing: true })}>
-            New list
-          </button>
-          <TipButton tip="Open a .txt file of words or call signs" label="Open a file" className="iconbtn" testId="echo-open-settings" onClick={openFile}>
-            <IconUpload />
-          </TipButton>
-        </div>
-        {kept.lists.length === 0 ? (
-          <p className="lede">No lists yet.</p>
-        ) : (
-          <ul className="callist" data-testid="echo-lists">
-            {kept.lists.map((l) => (
-              <li key={l.id} data-testid="echo-list-row">
-                <div className="calmeta">
-                  <code className="drillrowtext">{l.name}</code>
-                  <span className="hint">
-                    {l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.file ? "opened" : "typed in"}{" "}
-                    {new Date(l.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {l.shuffled ? "shuffled" : "in order"}
-                  </span>
-                </div>
-                <div className="drillrowactions">
-                  <button
-                    data-testid="echo-list-use"
-                    disabled={settings.practice === "list" && settings.listId === l.id}
-                    onClick={() => set({ practice: "list", listId: l.id })}
-                  >
-                    Use
-                  </button>
-                  <button data-testid="echo-list-view" onClick={() => setViewing({ list: l, editing: false })}>
-                    View
-                  </button>
-                  <button data-testid="echo-list-edit-row" onClick={() => setViewing({ list: l, editing: true })}>
-                    Edit
-                  </button>
-                  <button data-testid="echo-list-remove" onClick={() => removeList(l.id)}>
-                    Remove
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+      <SavedList
+        title="My lists"
+        className="echolists"
+        data-settings-at="echo-lists"
+        testId="echo-lists"
+        intro="Create custom word lists to practice against. Separate each word with a space."
+        add={
+          <>
+            <button type="button" data-testid="echo-new-list" onClick={() => setViewing({ list: null, editing: true })}>
+              New list
+            </button>
+            <TipButton tip="Open a .txt file of words or call signs" label="Open a file" className="iconbtn" testId="echo-open-settings" onClick={openFile}>
+              <IconUpload />
+            </TipButton>
+          </>
+        }
+        empty="No lists yet."
+        items={kept.lists}
+        row={(l) => (
+          <SavedRow
+            key={l.id}
+            testId="echo-list-row"
+            name={<RowName mono>{l.name}</RowName>}
+            details={[
+              <>
+                {l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.file ? "opened" : "typed in"}{" "}
+                {new Date(l.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {l.shuffled ? "shuffled" : "in order"}
+              </>,
+            ]}
+            use={{
+              testId: "echo-list-use",
+              disabled: settings.practice === "list" && settings.listId === l.id,
+              onClick: () => set({ practice: "list", listId: l.id }),
+            }}
+            view={{ testId: "echo-list-view", onClick: () => setViewing({ list: l, editing: false }) }}
+            edit={{ testId: "echo-list-edit-row", onClick: () => setViewing({ list: l, editing: true }) }}
+            remove={{ testId: "echo-list-delete-row", onClick: () => removeList(l.id) }}
+          />
         )}
-      </section>
+      />
     </>
   );
 
@@ -1489,14 +1478,11 @@ export function EchoScreen({
   /** Once a run ends, its results show on the page until the next run starts. */
   const results = !running && summary ? <RunResults summary={summary} onMissed={() => start(summary.missed)} /> : null;
 
-  const stat = (label: string, value: React.ReactNode, testId: string, cls?: string) => (
-    <div className={cls ? `score ${cls}` : "score"} data-testid={testId}>
-      <span>{label}</span>
-      <b>{value}</b>
-    </div>
+  const stat = (label: string, value: React.ReactNode, testId: string, tone?: StatTone) => (
+    <Stat label={label} value={value} testId={testId} tone={tone} />
   );
   const stats = running || paused ? (
-    <div className="echostats">
+    <StatRow>
       {r && r.only !== null
         ? stat("Word", `${Math.max(1, Math.min(wordNo, r.only))} of ${r.only}`, "echo-count")
         : settings.length === "words"
@@ -1507,101 +1493,74 @@ export function EchoScreen({
       {stat("Streak", String(streak), "echo-streak", streak > 0 ? "ok" : undefined)}
       {stat("Points", totals.points.toLocaleString(), "echo-points")}
       {stat("Speed", fmtSpeed(runSpeed), "echo-speed")}
-    </div>
+    </StatRow>
   ) : (
-    <div className="echostats">
+    <StatRow>
       {stat("Best streak", String(best?.streak ?? 0), "echo-best-streak", "best")}
       {stat("Best score", (best?.score ?? 0).toLocaleString(), "echo-best-score", "best")}
-    </div>
+    </StatRow>
   );
 
   return (
     <>
-      <header>
-        <HomeButton onHome={onHome} disabled={recorder !== null} />
-        <PageSwitch page="echo" onPage={onPage} disabled={recorder !== null} />
-        <div className="cornergroup">
-          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
-          <PageHelp title="Echo" guide={<div className="qsoguide prose">{<EchoGuide />}</div>} keys={ECHO_KEYS} />
-          <SettingsButton />
-        </div>
-
-        <Toolbar
-          actions={
-            <>
-              {!recorder ? (
-                <>
-                  {/* The sound bar stays while paused, so Continue takes Pause's place. */}
-                  {paused && !rec.needAccess && <LevelMeter level={0} />}
-                  <RecordButton
-                    rec={rec}
-                    testId={paused ? "echo-continue" : "echo-start"}
-                    disabled={starting || (noList && !paused)}
-                    onGo={() => (paused ? start(null, paused) : start())}
-                  >
-                    {starting ? "Starting…" : paused ? "Continue" : "Start"}
-                  </RecordButton>
-                  {/* New Run drops the run a pause or reload left, and starts one afresh. */}
-                  {paused && !starting && !rec.needAccess && (
-                    <button data-testid="echo-new-run-toolbar" disabled={rec.probing || rec.blocked || rec.busy || noList} onClick={() => start()}>
-                      New Run
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <LevelMeter level={rec.level} />
-                  <button data-testid="echo-pause" disabled={!running} onClick={pause}>
-                    Pause
-                  </button>
-                </>
-              )}
-              <button data-testid="echo-skip" disabled={!running || phase === "shown" || !current || !!current.outcome} onClick={skip}>
-                Skip
-              </button>
-              <button data-testid="echo-stop" disabled={!recorder && !paused} onClick={() => stopRef.current()}>
-                Stop
-              </button>
-            </>
-          }
-          chips={
-            <>
-              <QuickChip
-                id="practice"
-                label="Practice"
-                value={`${practiceLabel} ${lengthLabel}`}
-                tab="page"
-                locked={running}
-                onOpen={setPracticeOpen}
-              >
-                {practiceSection(true)}
-              </QuickChip>
-              <QuickChip id="view" label="View" value={settings.view === "stage" ? "Stage" : "Log"} tab="page">
-                <Section name="view" title="The page">
-                  <div className="panelgroups">{viewChoice}</div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="speed" label="Speed" value={fmtSpeed(speed)} widest={WIDEST_SPEED} tab="speed" locked={running}>
-                {speedSection}
-              </QuickChip>
-              <QuickChip id="paddle" label="Paddle" value={paddleLabel(keyStyle)} tab="page" locked={running}>
-                <Section name="station" title="The page's sending">
-                  <div className="panelgroups">
-                    <KeyStyleGroup ks={keyStyle} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="band" label="Band" value={anyAdded(soundShown) ? "On" : "Clean"} widest="Clean" tab="sound">
-                {soundSection}
-              </QuickChip>
-            </>
-          }
-          more={<ShareItem page="echo" />}
-        />
-      </header>
-
-      <PageSettings
-        tabs={[
+      <PageFrame
+        page="echo"
+        onPage={onPage}
+        onHome={onHome}
+        busy={recorder !== null}
+        mic={<MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />}
+        guide={<div className="qsoguide prose">{<EchoGuide />}</div>}
+        keys={ECHO_KEYS}
+        actions={
+          <>
+            {/* New Run drops the run a pause or reload left, and starts one afresh. */}
+            <RunControls
+              rec={rec}
+              phase={recorder ? "running" : paused ? "paused" : "idle"}
+              starting={starting}
+              startDisabled={noList}
+              onStart={() => start()}
+              onContinue={() => paused && start(null, paused)}
+              newLabel="New Run"
+              newDisabled={noList}
+              onNew={() => start()}
+              pauseDisabled={!running}
+              onPause={pause}
+              extra={
+                <button data-testid="echo-skip" disabled={!running || phase === "shown" || !current || !!current.outcome} onClick={skip}>
+                  Skip
+                </button>
+              }
+              stopDisabled={!recorder && !paused}
+              onStop={() => stopRef.current()}
+              ids={{ start: "echo-start", continue: "echo-continue", new: "echo-new-run-toolbar", pause: "echo-pause", stop: "echo-stop" }}
+            />
+          </>
+        }
+        chips={
+          <>
+            <QuickChip
+              id="practice"
+              label="Practice"
+              value={`${practiceLabel} ${lengthLabel}`}
+              tab="page"
+              locked={running}
+              onOpen={setPracticeOpen}
+            >
+              {practiceSection(true)}
+            </QuickChip>
+            <QuickChip id="view" label="View" value={settings.view === "stage" ? "Stage" : "Log"} tab="page">
+              <Section name="view" title="The page">{viewChoice}</Section>
+            </QuickChip>
+            <SpeedChip value={fmtSpeed(speed)} running={running}>
+              {speedSection}
+            </SpeedChip>
+            <PaddleChip ks={keyStyle} running={running} />
+            <BandChip sound={soundShown}>{soundSection}</BandChip>
+          </>
+        }
+        more={<ShareItem page="echo" />}
+        settings={[
           { id: "page", label: "Echo", scope: "Only on the Echo page.", content: <>{practiceSection(false)}{pageSection}</> },
           {
             id: "sound",
@@ -1633,20 +1592,11 @@ export function EchoScreen({
             ),
           },
         ]}
-      />
-
-      <main className={`panel qso echo ${settings.view}`} data-testid="echo" data-phase={phase}>
-        {/* The page's heading, for a screen reader: the page switch shows the name. */}
-        <h2 className="visually-hidden">Echo</h2>
-        <div className="qsotop">
-          <div className="copyhead" role="status" aria-live="polite">
-            <span className="uplabel" data-testid="echo-state" data-state={phase}>
-              {STATE[phase]}
-            </span>
-            <span className="copysay qsostatus">{status}</span>
-          </div>
-          {stats}
-        </div>
+        testId="echo"
+        className={`echo ${settings.view}`}
+        data-phase={phase}
+      >
+        <StatusHead testId="echo" state={STATE[phase]} stateKey={phase} status={status} aside={stats} />
 
         {!running && rounds.length === 0 ? (
           <div className="qsoguide prose" data-testid="echo-guide">
@@ -1670,7 +1620,7 @@ export function EchoScreen({
             {logRows(false)}
           </div>
         )}
-      </main>
+      </PageFrame>
 
       {viewing && (
         <ListDialog
@@ -1717,23 +1667,11 @@ function RunResults({ summary, onMissed }: { summary: Summary; onMissed(): void 
         {kind} · {t.done} {t.done === 1 ? "word" : "words"} · started at {fmtSpeed(summary.start)}
         {t.topSpeed && fmtSpeed(t.topSpeed) !== fmtSpeed(summary.start) ? `, up to ${fmtSpeed(t.topSpeed)}` : ""}
       </p>
-      <div className="echostats wide">
-        <div className="score" data-testid="echo-done-points">
-          <span>Points</span>
-          <b>{t.points.toLocaleString()}</b>
-          {summary.newBest && <span className="echonewbest">New best</span>}
-        </div>
-        <div className="score">
-          <span>Right</span>
-          <b>
-            {t.right} of {t.done}
-          </b>
-        </div>
-        <div className="score">
-          <span>Best streak</span>
-          <b>{t.bestStreak}</b>
-        </div>
-      </div>
+      <StatRow wide>
+        <Stat label="Points" value={t.points.toLocaleString()} badge={summary.newBest && "New best"} testId="echo-done-points" />
+        <Stat label="Right" value={`${t.right} of ${t.done}`} />
+        <Stat label="Best streak" value={t.bestStreak} />
+      </StatRow>
       <h3 className="echosub">Tries for each word</h3>
       <div className="echobars">
         {rows.map(([label, n, cls]) => (
@@ -1783,8 +1721,6 @@ function ListDialog({
   onRemove(): void;
   onSave(name: string, words: string[], shuffled: boolean): void;
 }): React.ReactElement {
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => box.current?.focus(), []);
   const [editing, setEditing] = useState(startEditing || !list);
   const [name, setName] = useState(list ? listName(list.name) : "");
   const [text, setText] = useState(list ? list.words.join(" ") : "");
@@ -1801,97 +1737,84 @@ function ListDialog({
     onSave(name.trim() || (list ? listName(list.name) : NEW_LIST_NAME), words, shuffled);
   };
   return (
-    <Modal onClose={onClose} labelledBy="echo-list-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-      >
-        <div
-          className="dialog"
-          data-testid="echo-list-dialog"
-          tabIndex={-1}
-          ref={box}
+    <Dialog
+      title={!list ? "New list" : editing ? `Edit ${listName(list.name)}` : list.name}
+      testId="echo-list-dialog"
+      overdrawer
+      onClose={onClose}
+    >
+      {editing ? (
+        <>
+          <Field label="Name">
+            <input
+              type="text"
+              spellCheck={false}
+              autoComplete="off"
+              value={name}
+              placeholder={list ? undefined : NEW_LIST_NAME}
+              onChange={(e) => setName(e.target.value)}
+              data-testid="echo-list-name"
+            />
+          </Field>
+          <textarea
+            className="drilltext echolisttext"
+            data-testid="echo-list-edit"
+            rows={6}
+            aria-label="The words in this list"
+            placeholder="Type or paste words or call signs, with a space or a new line between them."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p className="hint">
+            {words.length} {words.length === 1 ? "word" : "words"}
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              id="echo-list-shuffled"
+              data-testid="echo-list-shuffled"
+              checked={shuffled}
+              onChange={(e) => setShuffled(e.target.checked)}
+            />
+            <span>Shuffle the word order</span>
+          </label>
+        </>
+      ) : (
+        list && (
+          <>
+            <p className="hint">
+              {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
+              {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {list.shuffled ? "shuffled" : "in order"}
+            </p>
+            <p className="echolistwords" data-testid="echo-list-words">
+              {list.words.length ? list.words.join(" ") : "This list has no words yet."}
+            </p>
+          </>
+        )
+      )}
+      {editing ? (
+        <DialogButtons cancel={() => (startEditing || !list ? onClose() : setEditing(false))}>
+          <button type="button" className="primary" data-testid="echo-list-save" disabled={words.length === 0} onClick={save}>
+            Save
+          </button>
+        </DialogButtons>
+      ) : (
+        <DialogButtons
+          extra={
+            <button type="button" data-testid="echo-list-delete" onClick={onRemove}>
+              Delete
+            </button>
+          }
         >
-          <h2 id="echo-list-title">{!list ? "New list" : editing ? `Edit ${listName(list.name)}` : list.name}</h2>
-          {editing ? (
-            <>
-              <label className="panelfield">
-                <span className="fieldname">Name</span>
-                <input
-                  type="text"
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={name}
-                  placeholder={list ? undefined : NEW_LIST_NAME}
-                  onChange={(e) => setName(e.target.value)}
-                  data-testid="echo-list-name"
-                />
-              </label>
-              <textarea
-                className="drilltext echolisttext"
-                data-testid="echo-list-edit"
-                rows={6}
-                aria-label="The words in this list"
-                placeholder="Type or paste words or call signs, with a space or a new line between them."
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <p className="hint">
-                {words.length} {words.length === 1 ? "word" : "words"}
-              </p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  id="echo-list-shuffled"
-                  data-testid="echo-list-shuffled"
-                  checked={shuffled}
-                  onChange={(e) => setShuffled(e.target.checked)}
-                />
-                <span>Shuffle the word order</span>
-              </label>
-            </>
-          ) : (
-            list && (
-              <>
-                <p className="hint">
-                  {list.words.length} {list.words.length === 1 ? "word" : "words"} · {list.file ? "opened" : "typed in"}{" "}
-                  {new Date(list.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {list.shuffled ? "shuffled" : "in order"}
-                </p>
-                <p className="echolistwords" data-testid="echo-list-words">
-                  {list.words.length ? list.words.join(" ") : "This list has no words yet."}
-                </p>
-              </>
-            )
-          )}
-          <div className="confirm">
-            {editing ? (
-              <>
-                <button type="button" onClick={() => (startEditing || !list ? onClose() : setEditing(false))}>
-                  Cancel
-                </button>
-                <button type="button" className="primary" data-testid="echo-list-save" disabled={words.length === 0} onClick={save}>
-                  Save
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={onRemove}>
-                  Remove
-                </button>
-                <button type="button" data-testid="echo-list-edit-button" onClick={edit}>
-                  Edit
-                </button>
-                <button type="button" className="primary" onClick={onClose}>
-                  Close
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    </Modal>
+          <button type="button" data-testid="echo-list-edit-button" onClick={edit}>
+            Edit
+          </button>
+          <button type="button" className="primary" onClick={onClose}>
+            Close
+          </button>
+        </DialogButtons>
+      )}
+    </Dialog>
   );
 }
 

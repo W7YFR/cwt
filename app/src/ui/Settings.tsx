@@ -5,8 +5,8 @@
  * something to look at. Each one can be saved as a file or deleted here.
  */
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { IconDownload, IconHelp } from "./Icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { IconHelp } from "./Icons";
 import {
   SLOT_LABELS,
   customDrills,
@@ -49,7 +49,7 @@ import {
 import { useUpperField } from "./useUpperField";
 import { COLOR_ROWS } from "./colorRows";
 import { colorsFrom } from "./colorMath";
-import { ActionGroup, Check, ChoiceGroup, HelpTip, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders } from "./Controls";
+import { ActionGroup, Check, ChoiceGroup, HelpTip, KeyChecks, keysLabel, Section, SettingsForm, SpeedSliders, TipButton } from "./Controls";
 import {
   LOOK_EVENT,
   READABLE,
@@ -80,10 +80,12 @@ import {
 } from "./SlotMenu";
 import { breakLines } from "@/morse";
 import { AppName } from "./Wordmark";
-import { Modal } from "./Modal";
+import { Dialog, DialogButtons } from "./kit/Dialog";
+import { RowName, SavedList, SavedRow } from "./kit/SavedList";
 import { keepShared } from "@/io/shareBefore";
 import { COLORS_NAME_MAX, type SharedColors } from "@/io/share";
 import { ColorsShareDialog } from "./Share";
+import { Field, FieldHead } from "./kit/Field";
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -181,44 +183,42 @@ function LookSection(): React.ReactElement {
   return (
     <SettingsForm>
       <Section name="look" title="Look">
-        <div className="panelgroups">
-          <ChoiceGroup
-            id="theme"
-            label="Theme"
-            help={THEME_HELP}
-            barred={custom ? NEEDS_THEME_COLORS : null}
-            value={look.theme}
-            options={[
-              { value: "system", label: "System" },
-              { value: "dark", label: "Dark" },
-              { value: "light", label: "Light" },
-            ]}
-            onChange={(v) => change({ theme: v })}
-          />
-          <ChoiceGroup
-            id="contrast"
-            label="Contrast"
-            help={CONTRAST_HELP}
-            barred={custom ? NEEDS_THEME_COLORS : null}
-            value={look.contrast}
-            options={[
-              { value: "system", label: "System" },
-              { value: "standard", label: "Standard" },
-              { value: "high", label: "High" },
-            ]}
-            onChange={(v) => change({ contrast: v })}
-          />
-          <Check
-            id="custom-colors"
-            label="Custom colors"
-            help={CUSTOM_HELP}
-            checked={custom}
-            onChange={(next) => {
-              setCustomColors(next);
-              setCustom(next);
-            }}
-          />
-        </div>
+        <ChoiceGroup
+          id="theme"
+          label="Theme"
+          help={THEME_HELP}
+          barred={custom ? NEEDS_THEME_COLORS : null}
+          value={look.theme}
+          options={[
+            { value: "system", label: "System" },
+            { value: "dark", label: "Dark" },
+            { value: "light", label: "Light" },
+          ]}
+          onChange={(v) => change({ theme: v })}
+        />
+        <ChoiceGroup
+          id="contrast"
+          label="Contrast"
+          help={CONTRAST_HELP}
+          barred={custom ? NEEDS_THEME_COLORS : null}
+          value={look.contrast}
+          options={[
+            { value: "system", label: "System" },
+            { value: "standard", label: "Standard" },
+            { value: "high", label: "High" },
+          ]}
+          onChange={(v) => change({ contrast: v })}
+        />
+        <Check
+          id="custom-colors"
+          label="Custom colors"
+          help={CUSTOM_HELP}
+          checked={custom}
+          onChange={(next) => {
+            setCustomColors(next);
+            setCustom(next);
+          }}
+        />
       </Section>
       {custom && <ColorSection />}
     </SettingsForm>
@@ -268,39 +268,37 @@ function ColorSection(): React.ReactElement {
   return (
     <>
       <Section name="colors" title="Colors">
-        <div className="panelgroups">
-          <SeedGroup picks={picks} saved={saved} you={shown.you} theme={theme} />
-          {COLOR_ROWS.map((row) => {
-            const c = contrastOf(row);
-            const low = c !== null && c < READABLE;
-            return (
-              <ColorGroup
-                key={row.token}
-                token={row.token}
-                name={row.name}
-                help={row.help}
-                color={shown[row.token]}
-                picked={picks[row.token] !== undefined}
-                contrast={c}
-                low={low}
-                onPick={(v) => pick(row.token, v)}
-              />
-            );
-          })}
-          <ActionGroup help={RESET_COLORS_HELP}>
-            <button
-              type="button"
-              data-testid="reset-colors"
-              disabled={Object.keys(picks).length === 0}
-              onClick={() => {
-                clearColors();
-                setPicks({});
-              }}
-            >
-              Reset all colors
-            </button>
-          </ActionGroup>
-        </div>
+        <SeedGroup picks={picks} saved={saved} you={shown.you} theme={theme} />
+        {COLOR_ROWS.map((row) => {
+          const c = contrastOf(row);
+          const low = c !== null && c < READABLE;
+          return (
+            <ColorGroup
+              key={row.token}
+              token={row.token}
+              name={row.name}
+              help={row.help}
+              color={shown[row.token]}
+              picked={picks[row.token] !== undefined}
+              contrast={c}
+              low={low}
+              onPick={(v) => pick(row.token, v)}
+            />
+          );
+        })}
+        <ActionGroup help={RESET_COLORS_HELP}>
+          <button
+            type="button"
+            data-testid="reset-colors"
+            disabled={Object.keys(picks).length === 0}
+            onClick={() => {
+              clearColors();
+              setPicks({});
+            }}
+          >
+            Reset all colors
+          </button>
+        </ActionGroup>
       </Section>
       <MyColors picks={picks} saved={saved} onShare={setSharing} />
       {sharing && <ColorsShareDialog shared={sharing} onClose={() => setSharing(null)} />}
@@ -346,35 +344,21 @@ function SeedGroup({ picks, saved, you, theme }: {
 
 /** Make colors asks first when it would replace picks that are not saved. */
 function ReplaceColorsDialog({ onCancel, onConfirm }: { onCancel(): void; onConfirm(): void }): React.ReactElement {
+  // Focus on Cancel, so Enter or a stray Space keeps your colors.
   const no = useRef<HTMLButtonElement | null>(null);
-  // On Cancel, so Enter or a stray Space keeps your colors.
-  useEffect(() => no.current?.focus(), []);
   /* Over the Settings drawer. */
   return (
-    <Modal onClose={onCancel} labelledBy="replace-colors-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onCancel();
-        }}
-      >
-        <div className="dialog" data-testid="replace-colors-dialog">
-          <h2 id="replace-colors-title">Replace your colors</h2>
-          <p className="hint">
-            Make colors replaces every color you picked. The colors you picked now are not saved in My colors. To keep
-            them, cancel and save them first.
-          </p>
-          <div className="confirm">
-            <button ref={no} data-testid="replace-colors-cancel" onClick={onCancel}>
-              Cancel
-            </button>
-            <button className="primary" data-testid="replace-colors-confirm" onClick={onConfirm}>
-              Replace colors
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+    <Dialog title="Replace your colors" testId="replace-colors-dialog" overdrawer focus={no} onClose={onCancel}>
+      <p className="hint">
+        Make colors replaces every color you picked. The colors you picked now are not saved in My colors. To keep
+        them, cancel and save them first.
+      </p>
+      <DialogButtons cancel={onCancel} cancelRef={no} cancelTestId="replace-colors-cancel">
+        <button className="primary" data-testid="replace-colors-confirm" onClick={onConfirm}>
+          Replace colors
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }
 
@@ -395,71 +379,64 @@ function MyColors({ picks, saved, onShare }: {
     setName("");
   };
   return (
-    <section className="panelsec mycolors">
-      <h3>My colors</h3>
-      <p className="lede">
-        Save the colors you picked under a name, to switch back to them later. Share sends them to a friend or another
-        browser as a link.
-      </p>
-      <div className="actionrow">
-        <input
-          type="text"
-          data-testid="palette-name"
-          aria-label="A name for the colors you picked"
-          placeholder="A name for these colors"
-          maxLength={COLORS_NAME_MAX}
-          value={name}
-          disabled={none}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") save();
-          }}
-        />
-        <button type="button" data-testid="palette-save" disabled={none || !trimmed} onClick={save}>
-          {replaces ? "Replace" : "Save"}
-        </button>
-        <button type="button" data-testid="palette-share-current" disabled={none} onClick={() => onShare({ colors: picks })}>
-          Share colors…
-        </button>
-      </div>
+    <SavedList
+      title="My colors"
+      className="mycolors"
+      testId="palettes"
+      intro="Save the colors you picked under a name, to switch back to them later. Share sends them to a friend or another browser as a link."
+      add={
+        <div className="actionrow">
+          <input
+            type="text"
+            data-testid="palette-name"
+            aria-label="A name for the colors you picked"
+            placeholder="A name for these colors"
+            maxLength={COLORS_NAME_MAX}
+            value={name}
+            disabled={none}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") save();
+            }}
+          />
+          <button type="button" data-testid="palette-save" disabled={none || !trimmed} onClick={save}>
+            {replaces ? "Replace" : "Save"}
+          </button>
+          <button type="button" data-testid="palette-share-current" disabled={none} onClick={() => onShare({ colors: picks })}>
+            Share colors…
+          </button>
+        </div>
+      }
+      empty="No saved colors yet."
+      items={saved}
+      row={(p) => {
+        const inUse = sameColors(p.colors, picks);
+        const count = Object.keys(p.colors).length;
+        return (
+          <SavedRow
+            key={p.name}
+            testId="palette-row"
+            data-in-use={inUse}
+            name={
+              <>
+                <RowName mono>{p.name}</RowName>
+                <span className="paletteswatches" aria-hidden="true">
+                  {COLOR_ROWS.filter((r) => p.colors[r.token]).map((r) => (
+                    <span key={r.token} className="swatch" style={{ background: p.colors[r.token] }} />
+                  ))}
+                </span>
+              </>
+            }
+            details={[`${count} ${count === 1 ? "color" : "colors"}${inUse ? ", in use" : ""}`]}
+            use={{ testId: "palette-use", disabled: inUse, onClick: () => applyPalette(p.name) }}
+            share={{ testId: "palette-share", onClick: () => onShare({ name: p.name, colors: p.colors }) }}
+            remove={{ testId: "palette-delete", onClick: () => removePalette(p.name) }}
+          />
+        );
+      }}
+    >
       {none && <p className="lede">Pick a color above to save or share it.</p>}
-      {saved.length === 0 ? (
-        <p className="lede">No saved colors yet.</p>
-      ) : (
-        <ul className="callist" data-testid="palettes">
-          {saved.map((p) => {
-            const inUse = sameColors(p.colors, picks);
-            return (
-              <li key={p.name} data-testid="palette-row" data-in-use={inUse}>
-                <div className="calmeta">
-                  <code className="drillrowtext">{p.name}</code>
-                  <span className="paletteswatches" aria-hidden="true">
-                    {COLOR_ROWS.filter((r) => p.colors[r.token]).map((r) => (
-                      <span key={r.token} className="swatch" style={{ background: p.colors[r.token] }} />
-                    ))}
-                  </span>
-                  <span className="hint">
-                    {Object.keys(p.colors).length} {Object.keys(p.colors).length === 1 ? "color" : "colors"}
-                    {inUse ? ", in use" : ""}
-                  </span>
-                </div>
-                <div className="drillrowactions">
-                  <button data-testid="palette-use" disabled={inUse} onClick={() => applyPalette(p.name)}>
-                    Use
-                  </button>
-                  <button data-testid="palette-share" onClick={() => onShare({ name: p.name, colors: p.colors })}>
-                    Share…
-                  </button>
-                  <button data-testid="palette-remove" onClick={() => removePalette(p.name)}>
-                    Remove
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    </SavedList>
   );
 }
 
@@ -516,18 +493,16 @@ function KeySection(): React.ReactElement {
   return (
     <SettingsForm>
       <Section name="keys" title="Keys">
-        <div className="panelgroups">
-          <Check
-            id="one-keys"
-            label="One-key shortcuts"
-            help={ONE_KEYS_HELP}
-            checked={on}
-            onChange={(next) => {
-              setOneKeys(next);
-              setOn(next);
-            }}
-          />
-        </div>
+        <Check
+          id="one-keys"
+          label="One-key shortcuts"
+          help={ONE_KEYS_HELP}
+          checked={on}
+          onChange={(next) => {
+            setOneKeys(next);
+            setOn(next);
+          }}
+        />
       </Section>
     </SettingsForm>
   );
@@ -617,64 +592,57 @@ function ResetDialog({
   onCancel(): void;
   onConfirm(): void;
 }): React.ReactElement {
+  // Focus on Cancel, so Enter or a stray Space keeps everything.
   const no = useRef<HTMLButtonElement | null>(null);
   const [working, setWorking] = useState(false);
-  // On Cancel, so Enter or a stray Space keeps everything.
-  useEffect(() => {
-    no.current?.focus();
-  }, []);
   const title = kind === "settings" ? "Reset settings" : "Clear all data";
-  /* Over the Settings drawer. */
+  /* Over the Settings drawer. Nothing closes it while it works. */
   return (
-    <Modal onClose={() => { if (!working) onCancel(); }} labelledBy="reset-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !working) onCancel();
-        }}
-      >
-        <div className="dialog" data-testid="reset-dialog" data-kind={kind}>
-          <h2 id="reset-title">{title}</h2>
-          {kind === "settings" ? (
-            <>
-              <p className="hint">
-                Every setting on every page goes back to its default. This includes the input, sound, band and speed
-                settings. Input goes back to the default microphone. A Vail adapter stays disconnected until you connect
-                it again.
-              </p>
-              <p className="hint">
-                Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
-                then reloads.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="hint">
-                This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
-                friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
-              </p>
-              <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
-            </>
-          )}
-          <div className="confirm">
-            <button ref={no} data-testid="reset-cancel" disabled={working} onClick={onCancel}>
-              Cancel
-            </button>
-            <button
-              className="primary"
-              data-testid="reset-confirm"
-              disabled={working}
-              onClick={() => {
-                setWorking(true);
-                onConfirm();
-              }}
-            >
-              {title}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+    <Dialog
+      title={title}
+      testId="reset-dialog"
+      data-kind={kind}
+      overdrawer
+      focus={no}
+      onClose={() => {
+        if (!working) onCancel();
+      }}
+    >
+      {kind === "settings" ? (
+        <>
+          <p className="hint">
+            Every setting on every page goes back to its default. This includes the input, sound, band and speed
+            settings. Input goes back to the default microphone. A Vail adapter stays disconnected until you connect
+            it again.
+          </p>
+          <p className="hint">
+            Your name and call, friends, custom drills, calibrations, recordings, scripts and logs stay. The page
+            then reloads.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            This removes everything <AppName /> keeps in this browser. That means your settings, your name and call,
+            friends, custom drills, calibrations, recordings, scripts, logs and downloaded language models.
+          </p>
+          <p className="hint">This cannot be undone. The page then reloads, as on a first visit.</p>
+        </>
+      )}
+      <DialogButtons cancel={onCancel} cancelRef={no} cancelTestId="reset-cancel" cancelDisabled={working}>
+        <button
+          className="primary"
+          data-testid="reset-confirm"
+          disabled={working}
+          onClick={() => {
+            setWorking(true);
+            onConfirm();
+          }}
+        >
+          {title}
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }
 
@@ -690,7 +658,6 @@ export function CalibrationSettings({
 }): React.ReactElement {
   const [profiles, setProfiles] = useState<Profile[]>(() => loadProfiles());
   const [recordings, setRecordings] = useState<CalibrationSummary[]>([]);
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     void listCalibrations().then(setRecordings);
@@ -700,7 +667,6 @@ export function CalibrationSettings({
   const remove = useCallback(
     (id: string) => {
       setProfiles(deleteProfile(id));
-      setConfirming(null);
       // The recording it was measured from goes with it. Keeping audio for a
       // calibration nobody can select again is a few megabytes of nothing.
       void forgetCalibrationsFor(id).then(refresh);
@@ -711,103 +677,76 @@ export function CalibrationSettings({
 
   return (
     <div className="configpanel">
-      <section className="panelsec">
-        <h3>Saved calibrations</h3>
-        {profiles.length === 0 ? (
-          <p className="lede">None yet. Calibrating from the record screen makes one.</p>
-        ) : (
-          <ul className="callist" data-testid="callist">
-            {profiles.map((p) => (
-              <li key={p.id} data-testid="calrow" data-id={p.id}>
-                <div className="calmeta">
-                  <strong>{p.nickname}</strong>
-                  <span className="hint">
-                    {ms(p.releaseOffsetSec)} · {p.verdict} · {p.wpm} wpm ·{" "}
-                    {day(p.recordedAt)}
-                    {isAdjusted(p) && " · adjusted by hand"}
-                    {p.id === profileId && " · in use"}
-                  </span>
-                  {p.deviceLabel && <span className="hint">{p.deviceLabel}</span>}
-                </div>
-                {confirming === p.id ? (
-                  <span className="confirm">
-                    {/* Deleting the one in use is allowed and clears the
-                        selection — see deleteProfile. It is worth saying so
-                        first, because every later recording then reads raw. */}
-                    <span className="hint">
-                      {p.id === profileId
-                        ? "This one is in use. Deleting it leaves recordings uncorrected."
-                        : "Delete it?"}
-                    </span>
-                    <button className="danger" onClick={() => remove(p.id)}>
-                      Delete
-                    </button>
-                    <button onClick={() => setConfirming(null)}>Keep</button>
-                  </span>
-                ) : (
-                  <button
-                    data-testid="delete-profile"
-                    onClick={() => setConfirming(p.id)}
-                  >
-                    Delete
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+      <SavedList
+        title="Saved calibrations"
+        testId="callist"
+        empty="None yet. Calibrating from the record screen makes one."
+        items={profiles}
+        row={(p) => (
+          <SavedRow
+            key={p.id}
+            testId="calrow"
+            data-id={p.id}
+            name={<RowName>{p.nickname}</RowName>}
+            details={[
+              <>
+                {ms(p.releaseOffsetSec)} · {p.verdict} · {p.wpm} wpm · {day(p.recordedAt)}
+                {isAdjusted(p) && " · adjusted by hand"}
+                {p.id === profileId && " · in use"}
+              </>,
+              p.deviceLabel,
+            ]}
+            remove={{
+              testId: "delete-profile",
+              // Deleting the one in use is allowed and clears the selection
+              // (see deleteProfile). The question says so first, because every
+              // later recording then reads raw.
+              confirm: p.id === profileId ? "This one is in use. Deleting it leaves recordings uncorrected." : "Delete it?",
+              onClick: () => remove(p.id),
+            }}
+          />
         )}
-      </section>
+      />
 
-      <section className="panelsec">
-        <h3>Calibration recordings</h3>
-        <p className="lede">
-          The last {KEEP_CALIBRATIONS} attempts, whether or not they produced a
-          calibration. The ones that did not are the useful ones to keep: they
-          are what shows why.
-        </p>
-        {recordings.length === 0 ? (
-          <p className="lede">Nothing recorded yet.</p>
-        ) : (
-          <ul className="callist" data-testid="reclist">
-            {recordings.map((r) => {
-              const named = profiles.find((p) => p.id === r.profileId)?.nickname;
-              return (
-                <li key={r.id} data-testid="recrow" data-id={r.id} data-reason={r.reason ?? ""}>
-                  <div className="calmeta">
-                    <strong>
-                      {r.reason ? "No calibration" : named ? `Saved as “${named}”` : "Calibrated"}
-                      {r.offsetSec !== null && ` — ${ms(r.offsetSec)}`}
-                    </strong>
-                    <span className="hint">
-                      {day(r.recordedAt)} · {r.wpm} wpm · {r.durationSec.toFixed(0)}s
-                      {r.reason && ` · ${r.reason}`}
-                      {r.deviceLabel && ` · ${r.deviceLabel}`}
-                    </span>
-                  </div>
-                  <span className="rowbuttons">
-                    <button
-                      data-testid="save-recording"
-                      onClick={() => {
-                        void getCalibrationAudio(r.id).then((blob) => {
-                          if (blob) saveBlob(blob, recordingFilename(r, named));
-                        });
-                      }}
-                    >
-                      <IconDownload /> Save
-                    </button>
-                    <button
-                      data-testid="delete-recording"
-                      onClick={() => void forgetCalibration(r.id).then(refresh)}
-                    >
-                      Delete
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <SavedList
+        title="Calibration recordings"
+        testId="reclist"
+        intro={`The last ${KEEP_CALIBRATIONS} attempts, whether or not they produced a calibration. The ones that did not are the useful ones to keep: they are what shows why.`}
+        empty="Nothing recorded yet."
+        items={recordings}
+        row={(r) => {
+          const named = profiles.find((p) => p.id === r.profileId)?.nickname;
+          return (
+            <SavedRow
+              key={r.id}
+              testId="recrow"
+              data-id={r.id}
+              data-reason={r.reason ?? ""}
+              name={
+                <RowName>
+                  {r.reason ? "No calibration" : named ? `Saved as “${named}”` : "Calibrated"}
+                  {r.offsetSec !== null && ` — ${ms(r.offsetSec)}`}
+                </RowName>
+              }
+              details={[
+                <>
+                  {day(r.recordedAt)} · {r.wpm} wpm · {r.durationSec.toFixed(0)}s
+                  {r.reason && ` · ${r.reason}`}
+                  {r.deviceLabel && ` · ${r.deviceLabel}`}
+                </>,
+              ]}
+              save={{
+                testId: "save-recording",
+                onClick: () =>
+                  void getCalibrationAudio(r.id).then((blob) => {
+                    if (blob) saveBlob(blob, recordingFilename(r, named));
+                  }),
+              }}
+              remove={{ testId: "delete-recording", onClick: () => void forgetCalibration(r.id).then(refresh) }}
+            />
+          );
+        }}
+      />
     </div>
   );
 }
@@ -948,53 +887,99 @@ export function friendSummary(f: Omit<Friend, "id">): string {
     .join(" · ");
 }
 
-/** Your friends: one line each, and the form of You to add or edit one.
- *  Add friend sits at the top, so a new friend's form is always in the same
- *  place. */
+/** Your friends: one line each. Add friend and Edit open the form of You in
+ *  a dialog. */
 function FriendSection(): React.ReactElement {
   const [friends, setFriends] = useState<Friend[]>(loadFriends);
-  /** The friend the form holds: an id, "new", or null with no form open. */
+  /** The friend the dialog holds: an id, "new", or null with no dialog open. */
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Omit<Friend, "id">>(NEW_FRIEND);
-  // A station needs a call and a name to call you.
-  // A friend sends with at least one key.
-  const problems = draft.keys.length === 0 ? ["Pick at least one key."] : [];
-  const canSave = draft.callsign.trim() !== "" && draft.name.trim() !== "" && problems.length === 0;
-  // The form opens at Name, ready to type.
-  useEffect(() => {
-    if (editing !== null) document.getElementById("friend-name")?.focus();
-  }, [editing]);
-
   const store = (next: Friend[]) => {
     saveFriends(next);
     setFriends(next);
   };
-  const close = () => {
-    setEditing(null);
-    setDraft(NEW_FRIEND);
-  };
   // An edit keeps the friend's id and their place in the list.
-  const save = () => {
-    if (!canSave) return;
+  const save = (draft: Omit<Friend, "id">) => {
     store(
       editing === "new"
         ? [...friends, { ...draft, id: friendId() }]
         : friends.map((f) => (f.id === editing ? { ...draft, id: f.id } : f)),
     );
-    close();
+    setEditing(null);
   };
   const remove = (id: string) => store(friends.filter((f) => f.id !== id));
-  const change = (patch: Partial<Omit<Friend, "id">>) => setDraft((d) => ({ ...d, ...patch }));
+  return (
+    <>
+      <SavedList
+        title="Friends"
+        testId="friendlist"
+        intro="Stations you know. Now and then one of them calls on the Copy and QSO pages, at most once a session."
+        add={
+          <button type="button" data-testid="add-friend" onClick={() => setEditing("new")}>
+            Add friend
+          </button>
+        }
+        empty="No friends yet."
+        items={friends}
+        row={(f) => (
+          <SavedRow
+            key={f.id}
+            testId="friendrow"
+            data-id={f.id}
+            name={
+              <span>
+                <span className="friendcall">{f.callsign}</span> {f.name}
+              </span>
+            }
+            details={[friendSummary(f)]}
+            edit={{ testId: "edit-friend", onClick: () => setEditing(f.id) }}
+            remove={{ testId: "delete-friend", onClick: () => remove(f.id) }}
+          />
+        )}
+      />
+      {editing !== null && (
+        <FriendDialog
+          key={editing}
+          friend={friends.find((f) => f.id === editing) ?? null}
+          onCancel={() => setEditing(null)}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
 
-  const form = (
-    <li className="friendrow" data-editing="true">
+/** A friend's details, to add one or to change one. Over Settings. */
+function FriendDialog({
+  friend,
+  onCancel,
+  onSave,
+}: {
+  /** Null for a new friend. */
+  friend: Friend | null;
+  onCancel(): void;
+  onSave(draft: Omit<Friend, "id">): void;
+}): React.ReactElement {
+  const [draft, setDraft] = useState<Omit<Friend, "id">>(() => {
+    if (!friend) return NEW_FRIEND;
+    const { id: _, ...details } = friend;
+    return details;
+  });
+  // A station needs a call and a name to call you.
+  // A friend sends with at least one key.
+  const problems = draft.keys.length === 0 ? ["Pick at least one key."] : [];
+  const canSave = draft.callsign.trim() !== "" && draft.name.trim() !== "" && problems.length === 0;
+  // The form opens at Name, ready to type.
+  useEffect(() => document.getElementById("friend-name")?.focus(), []);
+  const change = (patch: Partial<Omit<Friend, "id">>) => setDraft((d) => ({ ...d, ...patch }));
+  return (
+    <Dialog title={friend ? `Edit ${friend.callsign}` : "Add friend"} testId="friend-dialog" overdrawer onClose={onCancel}>
       {/* A form, so Enter in any field saves. */}
       <form
         className="friendform"
         data-testid="friend-form"
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+          if (canSave) onSave(draft);
         }}
       >
         <UserFields prefix="friend" user={draft} set={change} />
@@ -1022,74 +1007,13 @@ function FriendSection(): React.ReactElement {
             ))}
           </ul>
         )}
-        <div className="drillsave">
-          <button type="submit" data-testid="save-friend" disabled={!canSave}>
-            {editing === "new" ? "Save friend" : "Save changes"}
+        <DialogButtons cancel={onCancel} cancelTestId="cancel-friend">
+          <button type="submit" className="primary" data-testid="save-friend" disabled={!canSave}>
+            {friend ? "Save changes" : "Save friend"}
           </button>
-          <button type="button" data-testid="cancel-friend" onClick={close}>
-            Cancel
-          </button>
-        </div>
+        </DialogButtons>
       </form>
-    </li>
-  );
-
-  return (
-    <section className="panelsec">
-      <h3>Friends</h3>
-      <p className="lede">
-        Stations you know. Now and then one of them calls on the Copy and QSO pages, at most once a session.
-      </p>
-      <div className="friendsadd">
-        <button
-          data-testid="add-friend"
-          disabled={editing !== null}
-          onClick={() => {
-            setDraft(NEW_FRIEND);
-            setEditing("new");
-          }}
-        >
-          Add friend
-        </button>
-      </div>
-      {editing === "new" && <ul className="callist">{form}</ul>}
-      {friends.length === 0 ? (
-        editing === null && <p className="lede">No friends yet.</p>
-      ) : (
-        <ul className="callist" data-testid="friendlist">
-          {friends.map((f) =>
-            f.id === editing ? (
-              <Fragment key={f.id}>{form}</Fragment>
-            ) : (
-              <li key={f.id} className="friendrow" data-testid="friendrow" data-id={f.id} data-editing="false">
-                <div className="calmeta">
-                  <span>
-                    <span className="friendcall">{f.callsign}</span> {f.name}
-                  </span>
-                  {friendSummary(f) && <span className="hint">{friendSummary(f)}</span>}
-                </div>
-                <div className="drillrowactions">
-                  <button
-                    data-testid="edit-friend"
-                    disabled={editing !== null}
-                    onClick={() => {
-                      const { id: _, ...details } = f;
-                      setDraft(details);
-                      setEditing(f.id);
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button data-testid="delete-friend" onClick={() => remove(f.id)}>
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ),
-          )}
-        </ul>
-      )}
-    </section>
+    </Dialog>
   );
 }
 
@@ -1101,83 +1025,116 @@ const drillId = () =>
 const lowerSlots = (v: string) => v.replace(/\{[^}\s]*\}?/g, (m) => m.toLowerCase());
 
 /** Drills the user writes. The drill picker shows them under
- *  Custom, filled from the user details like the catalog's own. */
+ *  Custom, filled from the user details like the catalog's own. New drill
+ *  and Edit open the drill's text in a dialog. */
 function DrillSection({ user }: { user: UserInfo }): React.ReactElement {
   const [saved, setSaved] = useState<CustomDrill[]>(loadCustomDrills);
-  const [text, setText] = useState("");
-  /** The saved drill the box holds, or null when it holds a new one. */
+  /** The drill the dialog holds: an id, "new", or null with no dialog open. */
   const [editing, setEditing] = useState<string | null>(null);
-  const [help, setHelp] = useState(false);
-  const field = useUpperField<HTMLTextAreaElement>((v) => setText(lowerSlots(v)));
-  const insertText = useInsertAtCursor(field.ref, text, setText);
-
-  const drill = normalizeDrill(text);
-  const problems = drillProblems(drill);
-  const canSave = drill !== "" && problems.length === 0;
-
   const store = (next: CustomDrill[]) => {
     saveCustomDrills(next);
     setSaved(next);
   };
-
   // An edit keeps the drill's id and its place in the list.
-  const save = () => {
-    if (!canSave) return;
+  const save = (drill: string) => {
     store(
-      editing
-        ? saved.map((d) => (d.id === editing ? { ...d, text: drill } : d))
-        : [...saved, { id: drillId(), text: drill }],
+      editing === "new"
+        ? [...saved, { id: drillId(), text: drill }]
+        : saved.map((d) => (d.id === editing ? { ...d, text: drill } : d)),
     );
     setEditing(null);
-    setText("");
   };
+  const remove = (id: string) => store(saved.filter((x) => x.id !== id));
+  return (
+    <>
+      <SavedList
+        title="Drills"
+        className="drillsettings"
+        testId="drilllist"
+        intro="Your own drills. They show in the drill picker under Custom."
+        add={
+          <button type="button" data-testid="new-drill" onClick={() => setEditing("new")}>
+            New drill
+          </button>
+        }
+        empty="No custom drills yet."
+        items={customDrills(saved)}
+        row={(d) => {
+          const missing = fillDrill(d, user).missing ?? [];
+          return (
+            <SavedRow
+              key={d.id}
+              testId="drillrow"
+              data-id={d.id}
+              name={<RowName mono>{breakLines(d.text)}</RowName>}
+              details={[missing.length > 0 && `Needs ${missing.map((m) => SLOT_LABELS[m]).join(", ")}.`]}
+              edit={{ testId: "edit-drill", onClick: () => setEditing(d.id) }}
+              remove={{ testId: "delete-drill", onClick: () => remove(d.id) }}
+            />
+          );
+        }}
+      />
+      {editing !== null && (
+        <DrillDialog
+          key={editing}
+          text={saved.find((d) => d.id === editing)?.text ?? null}
+          user={user}
+          onCancel={() => setEditing(null)}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
 
-  const edit = (d: CustomDrill) => {
-    setEditing(d.id);
-    setText(breakLines(d.text));
-    field.ref.current?.focus();
-  };
-
-  const cancel = () => {
-    setEditing(null);
-    setText("");
-  };
-
-  const remove = (id: string) => {
-    if (id === editing) cancel();
-    store(saved.filter((x) => x.id !== id));
-  };
-
+/** A drill's text, to write a new one or to change one. Over Settings. */
+function DrillDialog({
+  text: first,
+  user,
+  onCancel,
+  onSave,
+}: {
+  /** Null for a new drill. */
+  text: string | null;
+  user: UserInfo;
+  onCancel(): void;
+  onSave(drill: string): void;
+}): React.ReactElement {
+  const [text, setText] = useState(first === null ? "" : breakLines(first));
+  const [help, setHelp] = useState(false);
+  const field = useUpperField<HTMLTextAreaElement>((v) => setText(lowerSlots(v)));
+  const insertText = useInsertAtCursor(field.ref, text, setText);
+  const drill = normalizeDrill(text);
+  const problems = drillProblems(drill);
+  const canSave = drill !== "" && problems.length === 0;
   const insert = (slot: Slot) => insertText(`{${slot}}`);
   // A pasted note such as "(your call)" goes in as its slot.
   const paste = onPasteConverted(notesToSlots, (t) => insertText(lowerSlots(t)));
-
   return (
-    <section className="panelsec drillsettings">
-      <h3>Drills</h3>
-      <p className="lede">
-        Your own drills. They show in the drill picker under Custom.
-      </p>
-
-      <div className="fieldrow">
-        <label htmlFor="custom-drill">{editing ? "Edit drill" : "New drill"}</label>
+    <Dialog
+      title={first === null ? "New drill" : "Edit drill"}
+      testId="drill-dialog"
+      className="drillsettings"
+      overdrawer
+      focus={field.ref}
+      onClose={onCancel}
+    >
+      <FieldHead label="Drill" htmlFor="custom-drill">
         <div className="drilltools">
           <SlotMenu onPick={insert} />
-          <button
-            type="button"
+          <TipButton
+            tip="How to write a drill"
+            label="How to write a drill"
             className="iconbtn helpbtn"
-            data-testid="drill-help-toggle"
-            aria-label="How to write a drill"
+            testId="drill-help-toggle"
             aria-expanded={help}
             aria-controls="drill-help"
-            title="How to write a drill"
             onClick={() => setHelp((h) => !h)}
           >
             <IconHelp />
-          </button>
+          </TipButton>
         </div>
-      </div>
-
+      </FieldHead>
       <textarea
         id="custom-drill"
         className="drilltext"
@@ -1197,17 +1154,6 @@ function DrillSection({ user }: { user: UserInfo }): React.ReactElement {
           ))}
         </ul>
       )}
-      <div className="drillsave">
-        <button data-testid="save-drill" disabled={!canSave} onClick={save}>
-          {editing ? "Save changes" : "Save drill"}
-        </button>
-        {editing && (
-          <button data-testid="cancel-edit" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-      </div>
-
       {help && (
         <div id="drill-help" className="drillhelp" data-testid="drill-help">
           <p>
@@ -1268,42 +1214,12 @@ function DrillSection({ user }: { user: UserInfo }): React.ReactElement {
           </p>
         </div>
       )}
-
-      {saved.length === 0 ? (
-        <p className="lede">No custom drills yet.</p>
-      ) : (
-        <ul className="callist" data-testid="drilllist">
-          {customDrills(saved).map((d) => {
-            const missing = fillDrill(d, user).missing ?? [];
-            return (
-              <li
-                key={d.id}
-                data-testid="drillrow"
-                data-id={d.id}
-                data-editing={d.id === editing}
-              >
-                <div className="calmeta">
-                  <code className="drillrowtext">{breakLines(d.text)}</code>
-                  {missing.length > 0 && (
-                    <span className="hint">
-                      Needs {missing.map((s) => SLOT_LABELS[s]).join(", ")}.
-                    </span>
-                  )}
-                </div>
-                <div className="drillrowactions">
-                  <button data-testid="edit-drill" onClick={() => edit(d)}>
-                    Edit
-                  </button>
-                  <button data-testid="delete-drill" onClick={() => remove(d.id)}>
-                    Delete
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+      <DialogButtons cancel={onCancel} cancelTestId="cancel-edit">
+        <button type="button" className="primary" data-testid="save-drill" disabled={!canSave} onClick={() => onSave(drill)}>
+          {first === null ? "Save drill" : "Save changes"}
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }
 
@@ -1318,8 +1234,7 @@ function UserField(props: {
   const { digits, onChange } = props;
   const field = useUpperField(digits ? (v) => onChange(v.replace(/\D/g, "")) : onChange);
   return (
-    <div className="userfield">
-      <label htmlFor={props.id}>{props.label}</label>
+    <Field label={props.label} htmlFor={props.id}>
       <input
         id={props.id}
         type="text"
@@ -1331,6 +1246,6 @@ function UserField(props: {
         spellCheck={false}
         autoComplete="off"
       />
-    </div>
+    </Field>
   );
 }

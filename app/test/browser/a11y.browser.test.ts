@@ -213,7 +213,7 @@ describe("the app's modal", () => {
     await mount();
     await toPage("Send");
     const opener = buttonNamed("New session")!;
-    opener.focus();
+    act(() => opener.focus());
     await key("{Enter}");
     await wait(100);
     const dialog = top()!;
@@ -230,7 +230,7 @@ describe("the app's modal", () => {
     await mount();
     await toPage("Send");
     const cog = $<HTMLButtonElement>('[data-testid="panel-toggle"]')!;
-    cog.focus();
+    act(() => cog.focus());
     await key("{Enter}");
     await wait(300);
     const drawer = top()!;
@@ -240,7 +240,7 @@ describe("the app's modal", () => {
 
     await click($('[data-testid="settings-tab"] [data-tab="system"]'));
     const reset = $<HTMLButtonElement>('[data-testid="reset-settings"]')!;
-    reset.focus();
+    act(() => reset.focus());
     await key("{Enter}");
     await wait(100);
     const over = top()!;

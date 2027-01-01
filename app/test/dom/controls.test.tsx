@@ -187,8 +187,10 @@ function about(el: Element | null): string {
   if (!el) return "";
   const tip = el.querySelector(".helpdot")?.getAttribute("aria-describedby");
   if (tip) return document.getElementById(tip)?.textContent ?? "";
-  return el.getAttribute("title") ?? "";
+  return tipOf(el);
 }
+/** The text of the app's tooltip on `el`. */
+const tipOf = (el: Element | null): string => document.getElementById(el?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
 
 
 /** The help behind the ? of the setting `el` is in: the tip the ? names. */
@@ -766,14 +768,14 @@ describe("the Audio group", () => {
     panel({ profiles: [PROFILE], profileId: "p1" }, true);
     expect(picker()).toBeDisabled();
     expect(why(picker())).toMatch(/opened from disk/i);
-    const title = screen.getByTestId("calibrate").getAttribute("title")!;
+    const title = tipOf(screen.getByTestId("calibrate"));
     expect(title).not.toMatch(/in use/i);
     expect(title).toMatch(PROFILE.nickname);
   });
 
   it("says a microphone take's calibration is in use", () => {
     panel({ profiles: [PROFILE], profileId: "p1" });
-    expect(screen.getByTestId("calibrate").getAttribute("title")).toMatch(/in use/i);
+    expect(tipOf(screen.getByTestId("calibrate"))).toMatch(/in use/i);
   });
 
   it("bars the picker while the session is re-read", () => {

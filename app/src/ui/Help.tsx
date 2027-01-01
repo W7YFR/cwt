@@ -1,6 +1,7 @@
 /* Help: the ? beside Settings on every page. It opens a drawer with the
  * page's guide and every key the page answers to. */
 
+import { TipButton } from "./Controls";
 import { useEffect, useState } from "react";
 import { useSettings } from "./SettingsDrawer";
 import { Drawer, DrawerTab, DrawerTabs } from "./Drawer";
@@ -43,18 +44,18 @@ export function PageHelp({
   }, [settings.open]);
   return (
     <>
-      <button
+      <TipButton
         className="iconbtn cornerbtn"
-        data-testid="help-open"
+        testId="help-open"
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? "help-drawer" : undefined}
-        aria-label={`Help with the ${title} page`}
-        title="Help and keys"
+        label={`Help with the ${title} page`}
+        tip="Help and keys"
         onClick={() => setOpen((o) => !o)}
       >
         <IconHelp />
-      </button>
+      </TipButton>
       <Drawer
         open={open}
         onClose={() => setOpen(false)}

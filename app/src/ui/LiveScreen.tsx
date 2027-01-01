@@ -23,17 +23,19 @@ import { Tape } from "@/live/tape";
 import { vocabulary } from "@/qso/vocabulary";
 import { encodeWav } from "@/audio/wav";
 import { micDebugOn, micTranscript } from "@/micdebug";
-import { PageHelp, type KeyGroup } from "./Help";
+import type { KeyGroup } from "./Help";
 import { IconCheck } from "./Icons";
-import { PageSwitch, type Page } from "./PageSwitch";
+import type { Page } from "./PageSwitch";
 import { LevelMeter, RecordButton, asksForMic } from "./Record";
-import { Check, SoundSection } from "./Controls";
+import { Check, SoundSection, TipButton, TipText, useTip } from "./Controls";
 import { fmtGain } from "./format";
-import { MicChip, PageSettings, SettingsButton } from "./SettingsDrawer";
-import { DownloadItem, MenuHeading, MoreMenu, QuickChip, Toolbar } from "./Toolbar";
+import { MicChip } from "./SettingsDrawer";
+import { DownloadItem, MenuHeading, MoreMenu, QuickChip } from "./Toolbar";
 import { useListen, type OpenTurn } from "./useListen";
 import { useRecorder } from "./useRecorder";
-import { HomeButton } from "./Wordmark";
+import { PageFrame } from "./kit/PageFrame";
+import { StatusHead } from "./kit/StatusHead";
+import { LineEnd, LineSpeed, LogLine } from "./kit/LogLine";
 
 /** Seconds of audio the recorder keeps. The decoder reads it as it comes,
  *  so a few seconds would do; this is room to spare. */
@@ -301,83 +303,77 @@ export function LiveScreen({
 
   return (
     <>
-      <header>
-        <HomeButton onHome={onHome} disabled={recorder !== null} />
-        <PageSwitch page="live" onPage={onPage} disabled={recorder !== null} />
-        <div className="cornergroup">
-          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />
-          <PageHelp title="Live" guide={LIVE_GUIDE} keys={LIVE_KEYS} />
-          <SettingsButton />
-        </div>
-
-        <Toolbar
-          actions={
-            <>
-              {!recorder ? (
-                <RecordButton rec={rec} testId="live-start" onGo={() => void rec.start()}>
-                  Listen
-                </RecordButton>
-              ) : (
-                <>
-                  <button data-testid="live-stop" onClick={() => void rec.discard()}>
-                    Stop
-                  </button>
-                  <LevelMeter level={rec.level} />
-                </>
-              )}
-              <button
-                data-testid="live-clear"
-                disabled={recorder !== null || (kept.turns.length === 0 && !tape.heldSec)}
-                title="Clear the log of every line and QSO"
-                onClick={clear}
-              >
-                Clear log
-              </button>
-            </>
-          }
-          chips={
-            <QuickChip id="passthru" label="Pass thru" value={hear ? fmtGain(gainDb).trim() : "Off"} widest="+42 dB" tab="sound">
-              {soundSection}
-            </QuickChip>
-          }
-          more={
-            <>
-              <MenuHeading>Download</MenuHeading>
+      <PageFrame
+        page="live"
+        onPage={onPage}
+        onHome={onHome}
+        busy={recorder !== null}
+        mic={<MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} />}
+        guide={LIVE_GUIDE}
+        keys={LIVE_KEYS}
+        actions={
+          <>
+            {!recorder ? (
+              <RecordButton rec={rec} testId="live-start" onGo={() => void rec.start()}>
+                Listen
+              </RecordButton>
+            ) : (
+              <>
+                <button data-testid="live-stop" onClick={() => void rec.discard()}>
+                  Stop
+                </button>
+                <LevelMeter level={rec.level} />
+              </>
+            )}
+            <TipButton
+              testId="live-clear"
+              disabled={recorder !== null || (kept.turns.length === 0 && !tape.heldSec)}
+              tip="Clear the log of every line and QSO"
+              onClick={clear}
+            >
+              Clear log
+            </TipButton>
+          </>
+        }
+        chips={
+          <QuickChip id="passthru" label="Pass thru" value={hear ? fmtGain(gainDb).trim() : "Off"} widest="+42 dB" tab="sound">
+            {soundSection}
+          </QuickChip>
+        }
+        more={
+          <>
+            <MenuHeading>Download</MenuHeading>
+            <DownloadItem
+              label="Text"
+              testId="live-download-text"
+              disabled={log.lines.length === 0}
+              title="Save every line as a text file"
+              onClick={() => save(transcriptText(log.lines, log.qsos), `${stem()}.txt`, "text/plain")}
+            />
+            <DownloadItem
+              label="Audio"
+              testId="live-download-audio"
+              disabled={!tape.heldSec}
+              title={`Save the latest ${TAPE_MINUTES} minutes Live heard as a WAV file`}
+              onClick={saveTape}
+            />
+            {micDebugOn() && (
               <DownloadItem
-                label="Text"
-                testId="live-download-text"
-                disabled={log.lines.length === 0}
-                title="Save every line as a text file"
-                onClick={() => save(transcriptText(log.lines, log.qsos), `${stem()}.txt`, "text/plain")}
+                label="Debug log"
+                testId="live-download-debug"
+                title="Save what Live and the microphone did, as a text file"
+                onClick={() =>
+                  save(
+                    [`cwt ${APP_VERSION}`, `page ${location.href}`, `agent ${navigator.userAgent}`, "", micTranscript(), ""].join("\n"),
+                    `${stem()}-debug.txt`,
+                    "text/plain",
+                  )
+                }
               />
-              <DownloadItem
-                label="Audio"
-                testId="live-download-audio"
-                disabled={!tape.heldSec}
-                title={`Save the latest ${TAPE_MINUTES} minutes Live heard as a WAV file`}
-                onClick={saveTape}
-              />
-              {micDebugOn() && (
-                <DownloadItem
-                  label="Debug log"
-                  testId="live-download-debug"
-                  title="Save what Live and the microphone did, as a text file"
-                  onClick={() =>
-                    save(
-                      [`cwt ${APP_VERSION}`, `page ${location.href}`, `agent ${navigator.userAgent}`, "", micTranscript(), ""].join("\n"),
-                      `${stem()}-debug.txt`,
-                      "text/plain",
-                    )
-                  }
-                />
-              )}
-            </>
-          }
-        />
-      </header>
-
-      <PageSettings
-        tabs={[
+            )}
+          </>
+        }
+        settings={[
           {
             id: "sound",
             label: "Sound",
@@ -385,20 +381,17 @@ export function LiveScreen({
             content: soundSection,
           },
         ]}
-      />
-
-      <main className="panel qso live" data-testid="live">
-        {/* The page's heading, for a screen reader: the page switch shows the name. */}
-        <h2 className="visually-hidden">Live</h2>
-        <div className="qsotop">
-          <div className="copyhead" role="status" aria-live="polite">
-            <span className="uplabel" data-testid="live-state" data-state={recorder ? "listening" : "stopped"}>
-              {recorder ? "Listening" : "Stopped"}
-            </span>
-            <span className="copysay qsostatus">{status}</span>
-          </div>
+        testId="live"
+        className="live"
+      >
+        <StatusHead
+          testId="live"
+          state={recorder ? "Listening" : "Stopped"}
+          stateKey={recorder ? "listening" : "stopped"}
+          status={status}
+        >
           {recorder && <BandStrip band={listening.band} signals={heard} range={kept.range ?? null} onRange={setRange} />}
-        </div>
+        </StatusHead>
 
         <div className="qsobody">
           <div
@@ -458,7 +451,7 @@ export function LiveScreen({
             )}
           </div>
         </div>
-      </main>
+      </PageFrame>
     </>
   );
 }
@@ -502,22 +495,26 @@ function LineItem({
   onSender(call: string | null): void;
   onConfirm(yes: boolean): void;
 }): React.ReactElement {
-  const cls = [line.mine ? "you" : "them", open ? "live" : ""].filter(Boolean).join(" ");
   return (
-    <li className={cls} data-testid="live-line" data-open={String(!!open)} data-sender={line.sender ?? ""}>
-      <WhoPicker who={line.sender} calls={calls} fixed={fixed} confirmed={confirmed} onPick={onSender} onConfirm={onConfirm} />
+    <LogLine
+      side={line.mine ? "you" : "them"}
+      className={open ? "live" : undefined}
+      testId="live-line"
+      data-open={String(!!open)}
+      data-sender={line.sender ?? ""}
+      who={<WhoPicker who={line.sender} calls={calls} fixed={fixed} confirmed={confirmed} onPick={onSender} onConfirm={onConfirm} />}
+      end={
+        <LineEnd
+          slots={{ speed: true }}
+          speed={line.turn.wpm > 0 && <LineSpeed wpm={{ charWpm: line.turn.wpm, farnsworthWpm: line.turn.wpm }} testId="live-line-wpm" />}
+        />
+      }
+    >
       <span className="text">
         {line.turn.text}
         {open?.keying && <span className="keying"> {open.keying}</span>}
       </span>
-      <span className="lend">
-        {line.turn.wpm > 0 && (
-          <span className="lwpm" data-testid="live-line-wpm">
-            {line.turn.wpm} wpm
-          </span>
-        )}
-      </span>
-    </li>
+    </LogLine>
   );
 }
 
@@ -561,16 +558,15 @@ function WhoPicker({
   };
   return (
     <span className="who livewho" ref={root}>
-      <button
-        type="button"
+      <TipButton
         className="link"
-        data-testid="live-who"
+        testId="live-who"
         aria-expanded={open}
-        title="Change who sent this line"
+        tip="Change who sent this line"
         onClick={() => setOpen((o) => !o)}
       >
         {who ?? "?"}
-      </button>
+      </TipButton>
       {open && (
         <span className="quickpop menu">
           {calls.map((c) => (
@@ -594,10 +590,9 @@ function WhoPicker({
             </button>
           )}
           {who && (
-            <button
-              type="button"
-              data-testid="live-confirm"
-              title={
+            <TipButton
+              testId="live-confirm"
+              tip={
                 confirmed
                   ? `Live goes back to reading ${who} like any other call`
                   : `Live reads calls close to ${who} as ${who}, and lines at this pitch as sent by ${who}`
@@ -608,7 +603,7 @@ function WhoPicker({
               }}
             >
               {confirmed ? `Unconfirm ${who}` : `Confirm ${who}`}
-            </button>
+            </TipButton>
           )}
         </span>
       )}
@@ -681,10 +676,10 @@ function QsoCard({
           <span key={st.call} className={st.mine ? "mine" : undefined} data-confirmed={String(st.confirmed)}>
             {st.call}
             {st.confirmed && (
-              <span className="cardsure" title={`You confirmed ${st.call}`}>
+              <TipText className="cardsure" tip={`You confirmed ${st.call}`}>
                 {" "}
                 <IconCheck />
-              </span>
+              </TipText>
             )}
           </span>
         ))}
@@ -701,25 +696,36 @@ function FreqBox({ value, onSave, onClose }: { value: string; onSave(v: string):
     if (keep && draft.trim() !== value) onSave(draft);
     onClose();
   };
+  const tip = useTip<HTMLInputElement>("Later QSOs take the same frequency until you type a new one.");
   return (
-    <input
-      type="text"
-      aria-label="The radio's frequency"
-      placeholder="Such as 14.025"
-      title="Later QSOs take the same frequency until you type a new one."
-      autoFocus
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => done(true)}
-      onKeyDown={(e) => {
-        // Enter and Escape are this box's, not the page's: they would stop
-        // listening.
-        if (e.key !== "Enter" && e.key !== "Escape") return;
-        e.preventDefault();
-        e.stopPropagation();
-        done(e.key === "Enter");
-      }}
-    />
+    <>
+      <input
+        ref={tip.anchor}
+        type="text"
+        aria-label="The radio's frequency"
+        aria-describedby={tip.id}
+        placeholder="Such as 14.025"
+        onMouseEnter={tip.on.onMouseEnter}
+        onMouseLeave={tip.on.onMouseLeave}
+        onFocus={tip.on.onFocus}
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          tip.on.onBlur();
+          done(true);
+        }}
+        onKeyDown={(e) => {
+          // Enter and Escape are this box's, not the page's: they would stop
+          // listening.
+          if (e.key !== "Enter" && e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          done(e.key === "Enter");
+        }}
+      />
+      {tip.box}
+    </>
   );
 }
 
@@ -742,6 +748,7 @@ function BandStrip({
   const height = 40;
   const top = 36;
   const box = useRef<HTMLDivElement>(null);
+  const tip = useTip<HTMLDivElement>("Drag across the band to decode only those pitches");
   /** The drag under way: where it started and where it is now, Hz. */
   const [drag, setDrag] = useState<readonly [number, number] | null>(null);
   if (!band) return <div className="livestrip" aria-hidden="true" />;
@@ -762,8 +769,13 @@ function BandStrip({
     <div className="livestrip" data-testid="live-band">
       <div
         className="livebandarea"
-        ref={box}
-        title="Drag across the band to decode only those pitches"
+        ref={(el) => {
+          box.current = el;
+          tip.anchor.current = el;
+        }}
+        aria-describedby={tip.id}
+        onMouseEnter={tip.on.onMouseEnter}
+        onMouseLeave={tip.on.onMouseLeave}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           const hz = hzAt(e.clientX);
@@ -793,11 +805,12 @@ function BandStrip({
           </>
         )}
         {signals.map((s) => (
-          <span key={s.ch} className="livesig" style={{ left: pct(s.hz) }} title={`A signal Live follows, at ${s.hz.toFixed(0)} Hz`}>
+          <TipText key={s.ch} className="livesig" style={{ left: pct(s.hz) }} focusable={false} tip={`A signal Live follows, at ${s.hz.toFixed(0)} Hz`}>
             {s.hz.toFixed(0)} Hz
-          </span>
+          </TipText>
         ))}
       </div>
+      {tip.box}
       <span className="livescale">
         <span>{Math.round(band.fromHz)} Hz</span>
         {shown && (

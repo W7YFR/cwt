@@ -375,7 +375,7 @@ describe("Space", () => {
     const cog = host.querySelector<HTMLButtonElement>("[data-testid='panel-toggle']")!;
     let pressed = 0;
     cog.addEventListener("click", () => pressed++);
-    cog.focus();
+    act(() => cog.focus());
     await act(async () => {
       await userEvent.keyboard(" ");
       await frames();

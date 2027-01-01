@@ -20,7 +20,8 @@ import type { ReviewSettings } from "@/types";
 import { settingsOf as echoSettingsOf } from "@/echo/echo";
 import { shareRows } from "./shareRows";
 import { MenuHeading } from "./Toolbar";
-import { Modal } from "./Modal";
+import { Banner } from "./kit/Banner";
+import { Dialog, DialogButtons } from "./kit/Dialog";
 import { COLOR_ROWS } from "./colorRows";
 import {
   LOOK_EVENT, backToMyColors, freeName, keepColors, loadColorsBefore, loadPalettes, sameColors, savePalette, takeColors,
@@ -140,51 +141,11 @@ function Rows({ shared }: { shared: Shared }): React.ReactElement {
   );
 }
 
-/** A sheet with the app's dialog in it, in the app's modal, closed by a
- *  click outside or Esc. `closer`: a × at the title's right closes it too. */
-function Sheet({ title, id, testId, onClose, closer = false, overdrawer = false, children, ...data }: {
-  title: string;
-  id: string;
-  testId: string;
-  onClose(): void;
-  closer?: boolean;
-  /** Opened over the Settings drawer. */
-  overdrawer?: boolean;
-  children: React.ReactNode;
-  "data-page"?: string;
-}): React.ReactElement {
-  return (
-    <Modal onClose={onClose} labelledBy={id}>
-      <div
-        className={overdrawer ? "sheet overdrawer" : "sheet"}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-      >
-        <div className="dialog" data-testid={testId} {...data}>
-          {closer ? (
-            <div className="drawerhead">
-              <h2 id={id}>{title}</h2>
-              <button className="iconbtn drawerclose" aria-label="Close" data-testid={`${testId}-close`} onClick={onClose}>
-                ×
-              </button>
-            </div>
-          ) : (
-            <h2 id={id}>{title}</h2>
-          )}
-          {children}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 /** The sheet a link opens: what it sets, and whether to use it. */
 export function ShareConfirm({ link, onClose }: { link: Decoded; onClose(): void }): React.ReactElement {
   const yes = useRef<HTMLButtonElement>(null);
-  useEffect(() => yes.current?.focus(), []);
   return (
-    <Sheet title="Shared settings" id="share-confirm-title" testId="share-confirm" data-page={link.shared.page} onClose={onClose}>
+    <Dialog title="Shared settings" testId="share-confirm" data-page={link.shared.page} focus={yes} onClose={onClose}>
       <p className="hint">Someone sent you a link with these settings:</p>
       <Rows shared={link.shared} />
       {(link.skipped > 0 || link.newer) && (
@@ -198,15 +159,12 @@ export function ShareConfirm({ link, onClose }: { link: Decoded; onClose(): void
       )}
       <p className="hint">{startOf(link.shared)}</p>
       <p className="hint">Your own settings are kept. A bar at the top of the page lets you go back to them.</p>
-      <div className="confirm stack">
-        <button type="button" data-testid="share-keep" onClick={onClose}>
-          Keep mine
-        </button>
+      <DialogButtons stack cancel={onClose} cancelLabel="Keep mine" cancelTestId="share-keep">
         <button type="button" className="primary" ref={yes} data-testid="share-use" onClick={() => use(link.shared)}>
           Use these settings
         </button>
-      </div>
-    </Sheet>
+      </DialogButtons>
+    </Dialog>
   );
 }
 
@@ -217,32 +175,33 @@ export function SharedBanner(): React.ReactElement | null {
   const [before, setBefore] = useState(loadBefore);
   if (!before) return null;
   return (
-    <p className="banner info" role="status" data-testid="share-banner">
-      <span>You are using settings from a link.</span>{" "}
-      <button
-        className="link"
-        data-testid="share-keep-these"
-        onClick={() => {
-          keepShared();
-          // The banner goes, and the focus with it: on to the page's first
-          // control, not back to the top of the page.
-          document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
-          setBefore(null);
-        }}
-      >
-        Keep these settings
-      </button>{" "}
-      <button
-        className="link"
-        data-testid="share-back"
-        onClick={() => {
-          backToMine();
-          reloader.reload();
-        }}
-      >
-        Back to my settings
-      </button>
-    </p>
+    <Banner
+      tone="info"
+      testId="share-banner"
+      actions={[
+        {
+          label: "Keep these settings",
+          testId: "share-keep-these",
+          onClick: () => {
+            keepShared();
+            // The banner goes, and the focus with it: on to the page's first
+            // control, not back to the top of the page.
+            document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
+            setBefore(null);
+          },
+        },
+        {
+          label: "Back to my settings",
+          testId: "share-back",
+          onClick: () => {
+            backToMine();
+            reloader.reload();
+          },
+        },
+      ]}
+    >
+      You are using settings from a link.
+    </Banner>
   );
 }
 
@@ -324,7 +283,7 @@ function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, o
   useEffect(() => box.current?.select(), []);
   const canShare = typeof navigator.share === "function";
   return (
-    <Sheet title={title} id={`${testId}-title`} testId={testId} closer overdrawer={overdrawer} onClose={onClose}>
+    <Dialog title={title} testId={testId} closer overdrawer={overdrawer} focus={box} onClose={onClose}>
       {children}
       <textarea ref={box} readOnly rows={3} value={link} data-testid="share-link" aria-label="Link" onFocus={(e) => e.target.select()} />
       {link.length > LINK_WARN && (
@@ -333,7 +292,7 @@ function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, o
           {LINK_WARN.toLocaleString()} characters.{tooLong ? ` ${tooLong}` : ""}
         </p>
       )}
-      <div className="confirm">
+      <DialogButtons>
         {canShare && (
           <button
             type="button"
@@ -365,13 +324,13 @@ function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, o
         >
           {copied ? "Copied" : "Copy"}
         </button>
-      </div>
+      </DialogButtons>
       {/* A screen reader does not always read the new name of the button it
           is on. */}
       <span className="visually-hidden" role="status" data-testid="share-copied">
         {copied ? "Link copied." : ""}
       </span>
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -433,12 +392,11 @@ function ColorRows({ shared }: { shared: SharedColors }): React.ReactElement {
  *  them. */
 export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(): void }): React.ReactElement {
   const yes = useRef<HTMLButtonElement>(null);
-  useEffect(() => yes.current?.focus(), []);
   const { shared } = link;
   const [saved, setSaved] = useState<string | null>(() => loadPalettes().find((p) => sameColors(p.colors, shared.colors))?.name ?? null);
   const all = COLOR_ROWS.every((r) => shared.colors[r.token]);
   return (
-    <Sheet title="Shared colors" id="colors-confirm-title" testId="colors-confirm" onClose={onClose}>
+    <Dialog title="Shared colors" testId="colors-confirm" focus={yes} onClose={onClose}>
       <p className="hint">
         Someone sent you a link with {shared.name ? <>the colors <b>{shared.name}</b></> : "these colors"}:
       </p>
@@ -457,10 +415,7 @@ export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(
         Save these colors keeps them in My colors, on the System tab of Settings. Your own colors are kept when you
         use these. A bar at the top of the page lets you go back to them.
       </p>
-      <div className="confirm stack">
-        <button type="button" data-testid="colors-keep" onClick={onClose}>
-          Keep mine
-        </button>
+      <DialogButtons stack cancel={onClose} cancelLabel="Keep mine" cancelTestId="colors-keep">
         <button
           type="button"
           data-testid="colors-save"
@@ -485,11 +440,11 @@ export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(
         >
           Use these colors
         </button>
-      </div>
+      </DialogButtons>
       <span className="visually-hidden" role="status">
         {saved ? `Saved as ${saved}.` : ""}
       </span>
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -524,21 +479,22 @@ export function ColorsBanner(): React.ReactElement | null {
   }, []);
   if (!before) return null;
   return (
-    <p className="banner info" role="status" data-testid="colors-banner">
-      <span>You are using colors from a link.</span>{" "}
-      <button
-        className="link"
-        data-testid="colors-keep-these"
-        onClick={() => {
-          document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
-          keepColors();
-        }}
-      >
-        Keep these colors
-      </button>{" "}
-      <button className="link" data-testid="colors-back" onClick={backToMyColors}>
-        Back to my colors
-      </button>
-    </p>
+    <Banner
+      tone="info"
+      testId="colors-banner"
+      actions={[
+        {
+          label: "Keep these colors",
+          testId: "colors-keep-these",
+          onClick: () => {
+            document.querySelector<HTMLElement>("header button:not(:disabled), header a[href]")?.focus();
+            keepColors();
+          },
+        },
+        { label: "Back to my colors", testId: "colors-back", onClick: backToMyColors },
+      ]}
+    >
+      You are using colors from a link.
+    </Banner>
   );
 }

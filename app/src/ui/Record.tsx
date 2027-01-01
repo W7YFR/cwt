@@ -7,6 +7,7 @@
  * screen's larger arrangement live here too, so the two cannot drift.
  */
 
+import { TipButton } from "./Controls";
 import { useEffect, useMemo, useState } from "react";
 import type { InputDevice } from "@/capture/mic";
 import { loadDrills, type Drill } from "@/drills";
@@ -170,11 +171,11 @@ export function CalibrateButton({
   onClick(): void;
 }): React.ReactElement {
   return (
-    <button
+    <TipButton
       className="cal"
-      data-testid="calibrate"
+      testId="calibrate"
       onClick={onClick}
-      title={
+      tip={
         active
           ? applied
             ? `Measure this microphone again — in use: ${active.nickname}`
@@ -183,7 +184,7 @@ export function CalibrateButton({
       }
     >
       {active ? "Recalibrate" : "Calibrate"}
-    </button>
+    </TipButton>
   );
 }
 
@@ -288,25 +289,25 @@ export function RecordBar({
             the loop. Set it up, hear the target, send it, look at it, wipe it,
             send it again. */}
         {onNewSession && (
-          <button
+          <TipButton
             onClick={onNewSession}
-            data-testid="new-session-open"
-            title="Clear the session and set a new message and speed"
+            testId="new-session-open"
+            tip="Clear the session and set a new message and speed"
           >
             New session
-          </button>
+          </TipButton>
         )}
         {onDrill && <DrillPicker drills={drills} onPick={onDrill} floating />}
         {/* Always here, as on the other pages, so the bar does not move. Off
             with nothing to clear. */}
-        <button
-          onClick={onClear}
+        <TipButton
+          onClick={() => onClear?.()}
           disabled={!onClear}
-          data-testid="clear-take"
-          title="Clear the message and every run, and send it once. Keep the speeds and the settings"
+          testId="clear-take"
+          tip="Clear the message and every run, and send it once. Keep the speeds and the settings"
         >
           Clear
-        </button>
+        </TipButton>
         {/* A long take reads for a second or more after Stop. Not hidden
             while empty, so it is announced when filled. */}
         <span className="hint" aria-live="polite" data-testid="reading-take">
@@ -357,14 +358,14 @@ export function ModeSwitch({
   return (
     <div className="modeswitch" role="group" aria-label="Recording mode" data-testid="mode">
       {RECORD_MODES.map((m) => (
-        <button
+        <TipButton
           key={m.value}
           aria-pressed={mode === m.value}
-          title={MODE_HELP[m.value]}
+          tip={MODE_HELP[m.value]}
           onClick={() => onMode(m.value)}
         >
           {m.label}
-        </button>
+        </TipButton>
       ))}
     </div>
   );

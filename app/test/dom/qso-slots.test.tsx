@@ -83,7 +83,7 @@ describe("copy in slots", () => {
     expect(locked).not.toBeNull();
     expect(locked.querySelectorAll(".yourcopy .cright")).toHaveLength(wanted().length);
     expect(locked.querySelectorAll(".cwrong")).toHaveLength(0);
-    expect($('[data-testid="qso-stop"]'), "Enter did not stop the session").not.toBeNull();
+    expect($('[data-testid="qso-stop"]:not(:disabled)'), "Enter did not stop the session").not.toBeNull();
   });
 
   it("pauses on Enter with a slot still empty, and keeps the slots open", async () => {
