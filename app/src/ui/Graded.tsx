@@ -50,7 +50,8 @@ export function Marked({
 
 /** Your copy, with a blue dot under each character you got right and a red
  *  bar under each you got wrong. A character you left out is a blank with a
- *  red ring, so a copy short of the line does not look whole. The sent
+ *  red ring, so a copy short of the line does not look whole. A word space
+ *  beside one is a space here too, so a missed word stands apart. The sent
  *  characters are not shown, so nothing says what you missed. */
 export function RightOnly({
   sent,
@@ -74,7 +75,22 @@ export function RightOnly({
   const places = columnPlaces(grade.columns);
   const marks: Mark[] = [];
   const at: (number | null)[] = [];
+  const isSpace = (side: readonly Mark[]) => side[0]?.text === " ";
+  const isMissed = (col: Column | undefined) => !!col && col.yours.length === 0 && col.sent.some((m) => m.ok === false);
+  // A space sent shows since the last character you typed. The space you
+  // typed for it is then left out.
+  let shown = false;
   grade.columns.forEach((col, c) => {
+    if (col.yours.length === 0 && isSpace(col.sent)) {
+      // Two words you ran together stay as you typed them.
+      if (!isMissed(grade.columns[c - 1]) && !isMissed(grade.columns[c + 1])) return;
+      shown = true;
+      marks.push({ text: " ", ok: null });
+      at.push(null);
+      return;
+    }
+    if (col.sent.length === 0 && isSpace(col.yours) && shown) return;
+    if (col.yours.some((m) => m.ok !== null)) shown = false;
     const more =
       col.yours.length > 0
         ? col.yours
