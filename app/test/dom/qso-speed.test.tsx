@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { loadSpeed } from "@/io/storage";
+import { TIP_OPEN_MS } from "@/ui/Controls";
 import {
   WPM,
   $,
@@ -85,6 +86,7 @@ describe("the key on the station's lines", () => {
     const tip = () => $$<HTMLElement>('[role="tooltip"]').find((t) => !t.hidden);
     expect(tip(), "hidden at first").toBeUndefined();
     fireEvent.mouseEnter(mark!);
+    await wait(TIP_OPEN_MS + 50);
     expect(tip(), "shown on hover").toBeDefined();
     // It waits a moment, so the pointer can cross onto it.
     fireEvent.mouseLeave(mark!);

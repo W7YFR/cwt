@@ -361,7 +361,18 @@ const TIP_EDGE = 12;
 const TIP_GAP = 6;
 /** How long a tip waits once the pointer leaves its anchor, so the pointer
  *  can cross the gap onto the tip and read it there. */
-const TIP_LEAVE_MS = 150;
+export const TIP_LEAVE_MS = 150;
+/** How long the pointer or the focus rests on a control before its tip
+ *  opens, as a browser's own tooltip waits. */
+export const TIP_OPEN_MS = 600;
+/** After a tip closes, how long a tip on another control opens at once. So
+ *  the pointer moving along a row of controls reads each tip with no wait. */
+export const TIP_WARM_MS = 500;
+
+/* One tip is open at a time, in the whole app. `openTip` closes the tip that
+   is open, and `warmUntil` is the time until which a new tip opens at once. */
+let openTip: { close(): void } | null = null;
+let warmUntil = 0;
 
 /** A question mark in a small circle. Hovered or focused, it shows `text`
  *  beside it; a screen reader reads it as the button's description.
@@ -408,6 +419,10 @@ export function useTip<T extends HTMLElement>(
   id: string;
   anchor: React.RefObject<T | null>;
   on: { onMouseEnter(): void; onMouseLeave(): void; onFocus(): void; onBlur(): void };
+  /** Opens the tip with no wait, as a click on a question mark does. */
+  now(): void;
+  /** Closes the tip, as a menu does when it opens over it. */
+  close(): void;
   box: React.ReactNode;
 } {
   const id = useId();
@@ -437,22 +452,50 @@ export function useTip<T extends HTMLElement>(
     setAt({ top: top - frame.top, left: left - frame.left });
   }, [open]);
   const leaving = useRef(0);
+  const opening = useRef(0);
+  const self = useRef({ close: () => {} });
+  /* Open now, in place of any other tip. */
+  const now = () => {
+    window.clearTimeout(leaving.current);
+    window.clearTimeout(opening.current);
+    if (openTip !== self.current) openTip?.close();
+    openTip = self.current;
+    setOpen(true);
+  };
+  /* Open after the wait, or at once while another tip is open or has just
+     closed. */
   const show = () => {
     window.clearTimeout(leaving.current);
-    setOpen(true);
+    if (openTip === self.current) return;
+    if (openTip || performance.now() < warmUntil) return now();
+    window.clearTimeout(opening.current);
+    opening.current = window.setTimeout(now, TIP_OPEN_MS);
   };
   const hide = () => {
     window.clearTimeout(leaving.current);
+    window.clearTimeout(opening.current);
+    if (openTip === self.current) {
+      openTip = null;
+      warmUntil = performance.now() + TIP_WARM_MS;
+    }
     setOpen(false);
     setAt(null);
   };
+  self.current.close = hide;
   /* The pointer off the anchor or off the tip: it closes unless the pointer
      comes onto the other in a moment. So a tip stays open while hovered. */
   const later = () => {
     window.clearTimeout(leaving.current);
     leaving.current = window.setTimeout(hide, TIP_LEAVE_MS);
   };
-  useEffect(() => () => window.clearTimeout(leaving.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(leaving.current);
+      window.clearTimeout(opening.current);
+      if (openTip === self.current) openTip = null;
+    },
+    [],
+  );
   /* Esc closes the tip, and goes no further: Settings around it stays open. */
   useEffect(() => {
     if (!open) return;
@@ -469,6 +512,8 @@ export function useTip<T extends HTMLElement>(
     id,
     anchor,
     on: { onMouseEnter: show, onMouseLeave: later, onFocus: show, onBlur: hide },
+    now,
+    close: hide,
     box: createPortal(
       <span
         ref={box}
@@ -499,7 +544,10 @@ export function HelpTip({ text, label = "More about this setting" }: { text: str
         className="helpdot"
         aria-label={label}
         aria-describedby={tip.id}
-        onClick={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.preventDefault();
+          tip.now();
+        }}
         {...tip.on}
       >
         ?

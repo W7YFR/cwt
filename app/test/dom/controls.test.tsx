@@ -17,11 +17,16 @@ import {
   SendSound,
   SettingsForm,
   SpeedSliders,
+  TIP_LEAVE_MS,
+  TIP_OPEN_MS,
+  TIP_WARM_MS,
+  TipButton,
   ToleranceSlider,
   paddleLabel,
   useKeyStyle,
   ViewControls,
 } from "@/ui/Controls";
+import { MoreMenu, PlayItem } from "@/ui/Toolbar";
 import { loadPrefs, savePrefs } from "@/io/storage";
 import { defaultSettings, TIMES_MAX, TIMES_MIN } from "@/timing";
 import { PACE_LEAD_MAX_SEC } from "@/render/geometry";
@@ -879,6 +884,89 @@ describe("Paddle: what the stations send with", () => {
   });
 });
 
+describe("tips", () => {
+  const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+  function two(): { a: HTMLElement; b: HTMLElement; tipOf(el: HTMLElement): HTMLElement; shown(): number } {
+    render(
+      <>
+        <TipButton tip="Tip A" onClick={() => {}}>
+          A
+        </TipButton>
+        <TipButton tip="Tip B" onClick={() => {}}>
+          B
+        </TipButton>
+      </>,
+    );
+    const tipOf = (el: HTMLElement) => document.getElementById(el.getAttribute("aria-describedby")!)!;
+    const shown = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden).length;
+    return { a: screen.getByText("A"), b: screen.getByText("B"), tipOf, shown };
+  }
+
+  it("wait before they open, then open at once along a row, one at a time", async () => {
+    const { a, b, tipOf, shown } = two();
+    await pause(TIP_WARM_MS + 50);
+    fireEvent.mouseEnter(a);
+    expect(tipOf(a).hidden, "waits").toBe(true);
+    await pause(TIP_OPEN_MS + 50);
+    expect(tipOf(a).hidden, "open after the wait").toBe(false);
+    // On to B while A is open: B opens at once, in place of A.
+    fireEvent.mouseLeave(a);
+    fireEvent.mouseEnter(b);
+    expect(tipOf(b).hidden).toBe(false);
+    expect(tipOf(a).hidden).toBe(true);
+    expect(shown()).toBe(1);
+    // Back to A just after B closes: A opens at once.
+    fireEvent.mouseLeave(b);
+    await pause(TIP_LEAVE_MS + 50);
+    expect(shown()).toBe(0);
+    fireEvent.mouseEnter(a);
+    expect(tipOf(a).hidden).toBe(false);
+    // Long after A closes, B waits again.
+    fireEvent.mouseLeave(a);
+    await pause(TIP_LEAVE_MS + TIP_WARM_MS + 100);
+    fireEvent.mouseEnter(b);
+    expect(tipOf(b).hidden).toBe(true);
+  });
+
+  it("follow the focus the same way", async () => {
+    const { a, b, tipOf, shown } = two();
+    await pause(TIP_WARM_MS + 50);
+    act(() => a.focus());
+    expect(tipOf(a).hidden).toBe(true);
+    await pause(TIP_OPEN_MS + 50);
+    expect(tipOf(a).hidden).toBe(false);
+    act(() => b.focus());
+    expect(tipOf(b).hidden).toBe(false);
+    expect(shown()).toBe(1);
+  });
+
+  it("name the ⋯ menu, and close when the menu opens", async () => {
+    render(
+      <MoreMenu label="More for this line">
+        <PlayItem label="Audio" onClick={() => {}} />
+      </MoreMenu>,
+    );
+    await pause(TIP_WARM_MS + 50);
+    const dots = screen.getByRole("button", { name: "More for this line" });
+    const tip = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].find((t) => !t.hidden);
+    fireEvent.mouseEnter(dots);
+    await pause(TIP_OPEN_MS + 50);
+    expect(tip()?.textContent).toBe("More for this line");
+    fireEvent.click(dots);
+    expect(dots.getAttribute("aria-expanded")).toBe("true");
+    expect(tip(), "no tip over the menu").toBeUndefined();
+  });
+
+  it("open at once when a ? is clicked", async () => {
+    render(<HelpTip text="What this setting does." />);
+    await pause(TIP_WARM_MS + 50);
+    const dot = document.querySelector<HTMLElement>(".helpdot")!;
+    fireEvent.mouseEnter(dot);
+    fireEvent.click(dot);
+    expect(document.getElementById(dot.getAttribute("aria-describedby")!)!.hidden).toBe(false);
+  });
+});
+
 describe("a ? tip", () => {
   it("stays open while the pointer is on it, and closes on Esc alone", () => {
     vi.useFakeTimers();
@@ -887,6 +975,7 @@ describe("a ? tip", () => {
       const dot = document.querySelector<HTMLElement>(".helpdot")!;
       const tip = () => document.getElementById(dot.getAttribute("aria-describedby")!)!;
       fireEvent.mouseEnter(dot);
+      act(() => void vi.advanceTimersByTime(TIP_OPEN_MS));
       expect(tip().hidden).toBe(false);
       // Off the ? and onto the tip, across the gap between them.
       fireEvent.mouseLeave(dot);

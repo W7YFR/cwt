@@ -13,8 +13,13 @@ nothing to the site. The next release carries them.
 - **Speed** and **Paddle** lock during a run on every page, and while a QSO plays on Copy.
 - Every saved list in Settings says **Delete** and puts its buttons in one order. Friends and drills open a dialog to add or edit one.
 - The Send page's scores show the name first, as on Echo.
-- Every tooltip is the app's own, also on menu items, log lines and locked chips.
+- Every tooltip is the app's own, also on menu items, log lines and locked chips. The ⋯ buttons have a tip too.
 - Captions, dialogs, banners and log lines look the same on every page.
+- A tip opens after the pointer or the focus rests on a control for a moment. The next control's tip then opens at once.
+
+### Fixed
+
+- Only one tip shows at a time. Tips no longer pile up as the pointer moves along the page buttons.
 
 ### Development
 

@@ -261,11 +261,12 @@ export function QuickChip({
  *  a click on one closes it.
  *  The toolbar has one, and so does each finished QSO on the QSO page. */
 export function MoreMenu({
-  label = "More",
+  label = "More for this page",
   testId = "more",
   up = false,
   children,
 }: {
+  /** Its name, for a screen reader and in its tip. */
   label?: string;
   testId?: string;
   /** Open above the button, for one that sits low on the page. */
@@ -276,7 +277,8 @@ export function MoreMenu({
   const root = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const close = useRef(() => setOpen(false)).current;
-  const button = useRef<HTMLButtonElement>(null);
+  const tip = useTip<HTMLButtonElement>(label);
+  const button = tip.anchor;
   usePopover(open, close, root, button);
   useInView(open && !up, pop);
   /* Above the button, placed against the window: a menu inside a scrolling
@@ -301,7 +303,7 @@ export function MoreMenu({
   }, [open, up, close]);
   return (
     <div className="quick more" ref={root}>
-      {/* No tooltip: ⋯ is plain enough, and its name is for a screen reader. */}
+      {/* Its tip says what the menu is for. It closes while the menu is open. */}
       <button
         ref={button}
         type="button"
@@ -309,10 +311,15 @@ export function MoreMenu({
         data-testid={testId}
         aria-label={label}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          tip.close();
+          setOpen((o) => !o);
+        }}
+        {...(open ? {} : tip.on)}
       >
         ⋯
       </button>
+      {tip.box}
       {open && (
         <div
           className={up ? "quickpop menu up" : "quickpop menu"}
