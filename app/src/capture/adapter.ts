@@ -1,4 +1,4 @@
-/* The Vail adapter, over Web MIDI.
+/* The Vail adapter, or a Morserino, over Web MIDI.
  *
  * One adapter for the whole app, held here, so every page reads the same
  * connection. Connecting asks for MIDI, then sends CC0 to each MIDI port in
@@ -9,10 +9,15 @@
  * The adapter cannot report its own settings, so the app keeps them (see
  * `VailPrefs`) and sends them on every connect. The character speed follows
  * the app's own speed.
+ *
+ * A Morserino connects in the adapter's place, one or the other at a time. It
+ * answers nothing and takes no settings, so it is found by its port's name
+ * and nothing is sent to it (see morserino.ts).
  */
 
 import { micLog } from "@/micdebug";
-import { loadPrefs, loadSpeed, onSpeedSaved, savePrefs, type VailPrefs } from "@/io/storage";
+import { morserinoOn } from "@/devtools";
+import { loadPrefs, loadSpeed, onSpeedSaved, savePrefs, type MorserinoPrefs, type VailPrefs } from "@/io/storage";
 import {
   KEYBOARD_MODE,
   MIDI_MODE,
@@ -27,6 +32,10 @@ import {
   type MidiBytes,
   type SwapValue,
 } from "./vail";
+import { isMorserinoPort, readMorserino } from "./morserino";
+
+/** What can be connected. */
+export type AdapterDevice = "vail" | "morserino";
 
 /** How long a port has to answer CC0, ms. The adapter answers in a few. */
 const PROBE_MS = 400;
@@ -50,7 +59,7 @@ export type AdapterStatus =
   /** Asking each MIDI port whether it is an adapter. */
   | "looking"
   | "connected"
-  /** No MIDI port answered as an adapter. */
+  /** No MIDI port answered as an adapter, or none is a Morserino. */
   | "none"
   /** MIDI permission was refused. */
   | "refused"
@@ -62,14 +71,18 @@ export interface AdapterState {
   /** The browser has Web MIDI. */
   readonly supported: boolean;
   readonly status: AdapterStatus;
+  /** What is connected, or what the status is about. */
+  readonly device: AdapterDevice;
   /** The port connected, by name. */
   readonly port: string | null;
   /** The adapter sent raw paddles: its keyer is set to passthrough, so it
-   *  does not time the keying. */
+   *  does not time the keying. For a Morserino, USB Keying is set to MIDI
+   *  Paddles. */
   readonly passthrough: boolean;
   /** What went wrong, for `failed`. */
   readonly error: string | null;
   readonly settings: VailPrefs;
+  readonly morserino: MorserinoPrefs;
 }
 
 type KeyListener = (down: boolean, atMs: number) => void;
@@ -81,10 +94,12 @@ function supported(): boolean {
 let state: AdapterState = {
   supported: supported(),
   status: "off",
+  device: "vail",
   port: null,
   passthrough: false,
   error: null,
   settings: loadPrefs().vail ?? {},
+  morserino: loadPrefs().morserino ?? {},
 };
 const watchers = new Set<() => void>();
 const keyListeners = new Set<KeyListener>();
@@ -129,6 +144,7 @@ export function keyIsDown(): boolean {
 
 /** The sidetone pitch, Hz: the adapter's, when the app sets it. */
 export function sidetoneHz(): number {
+  if (state.device === "morserino") return COMPUTER_TONE_HZ;
   const note = state.settings.pitch;
   return note === undefined ? COMPUTER_TONE_HZ : noteHz(note);
 }
@@ -151,6 +167,16 @@ function saveSettings(patch: { [K in keyof VailPrefs]?: VailPrefs[K] | undefined
   return next;
 }
 
+/** Change what the app keeps for the Morserino. */
+export function setMorserinoPrefs(patch: MorserinoPrefs): void {
+  const morserino = { ...(loadPrefs().morserino ?? {}), ...patch };
+  savePrefs({ ...loadPrefs(), morserino });
+  set({ morserino });
+  if (patch.computerTone === false && state.device === "morserino") toneOff();
+}
+
+/** Send to the adapter. With a Morserino there is no output, so nothing
+ *  goes. */
 function send(bytes: MidiBytes): void {
   if (!output) return;
   try {
@@ -183,7 +209,7 @@ export function sendAdapterSpeed(wpm: number): void {
 export function setAdapterSettings(patch: { [K in keyof VailPrefs]?: VailPrefs[K] | undefined }): void {
   const settings = saveSettings(patch);
   set({ settings });
-  if (state.status !== "connected") return;
+  if (state.status !== "connected" || state.device !== "vail") return;
   if (patch.keyer !== undefined) {
     send(keyerMessage(patch.keyer as KeyerProgram));
     set({ passthrough: false });
@@ -197,7 +223,12 @@ export function setAdapterSettings(patch: { [K in keyof VailPrefs]?: VailPrefs[K
 
 function onMessage(ev: MIDIMessageEvent): void {
   if (!ev.data) return;
-  const msg = readMessage(ev.data);
+  const morserino = state.device === "morserino";
+  const msg = morserino ? readMorserino(ev.data) : readMessage(ev.data);
+  if (msg.kind === "paddle") {
+    if (!state.passthrough) set({ passthrough: true });
+    return;
+  }
   if (msg.kind === "key") {
     // The time the message arrived, on the performance clock. A browser that
     // gives none, or a time on some other clock, gets now.
@@ -209,8 +240,9 @@ function onMessage(ev: MIDIMessageEvent): void {
     }
     const at = stamped ? ev.timeStamp : now;
     // Two notes down at once: a keyer never does that, so these are the
-    // paddles as they are held. The adapter is in passthrough.
-    if (msg.down && held.size > 0 && !held.has(msg.note) && !state.passthrough) {
+    // paddles as they are held. The adapter is in passthrough. A Morserino
+    // sends its two key notes as one.
+    if (!morserino && msg.down && held.size > 0 && !held.has(msg.note) && !state.passthrough) {
       micLog("vail: two notes down at once: the adapter is in passthrough");
       set({ passthrough: true });
     }
@@ -299,16 +331,33 @@ function keepFound(found: boolean): void {
   }
 }
 
+/** Listen to the Morserino's port, if there is one. Whether there was. */
+async function joinMorserino(midi: MIDIAccess, mine: number): Promise<boolean> {
+  const inp = [...midi.inputs.values()].find((i) => i.state !== "disconnected" && isMorserinoPort(i.name));
+  micLog("morserino: port", inp?.name ?? "none");
+  if (!inp) return false;
+  // A port another program holds fails here, with the browser's reason.
+  await inp.open?.();
+  if (mine !== attempt) return true;
+  input = inp;
+  input.addEventListener("midimessage", onMessage as EventListener);
+  if (loadPrefs().vail?.connected) set({ settings: saveSettings({ connected: false }) });
+  setMorserinoPrefs({ connected: true, setUp: true });
+  keepFound(true);
+  set({ status: "connected", port: inp.name ?? "Morserino" });
+  return true;
+}
+
 /** Connect to the adapter: ask for MIDI, find the adapter, put it in MIDI
  *  mode and send it the settings. `quiet` does not ask: for a reload, where
  *  a prompt nobody asked for would be out of place. */
-export async function connectAdapter(quiet = false): Promise<void> {
+export async function connectAdapter(quiet = false, device: AdapterDevice = "vail"): Promise<void> {
   if (!supported()) return;
   const mine = ++attempt;
   release();
   // Quiet and not found last time: "off" until it answers, so the page shows the microphone.
   const shown = !quiet || lastFound();
-  set({ supported: true, status: quiet ? (shown ? "looking" : "off") : "asking", error: null, passthrough: false });
+  set({ device, supported: true, status: quiet ? (shown ? "looking" : "off") : "asking", error: null, passthrough: false });
   try {
     // With MIDI already open on this page, as after an unplug, there is
     // nothing to ask.
@@ -326,6 +375,13 @@ export async function connectAdapter(quiet = false): Promise<void> {
     if (mine !== attempt) return;
     access.onstatechange = onPortChange;
     if (shown) set({ status: "looking" });
+    if (device === "morserino") {
+      if (await joinMorserino(access, mine)) return;
+      if (mine !== attempt) return;
+      keepFound(false);
+      set({ status: "none" });
+      return;
+    }
     // Connecting again on its own, only the port it connected to before is
     // asked: a CC0 to any other MIDI device was never asked for.
     const last = loadPrefs().vail?.port;
@@ -338,6 +394,7 @@ export async function connectAdapter(quiet = false): Promise<void> {
         output = pair.out;
         input.addEventListener("midimessage", onMessage as EventListener);
         const settings = saveSettings(pair.inp.name ? { connected: true, port: pair.inp.name } : { connected: true });
+        if (loadPrefs().morserino?.connected) setMorserinoPrefs({ connected: false });
         keepFound(true);
         set({ status: "connected", port: pair.inp.name ?? "Vail adapter", settings });
         micLog("vail: connected", pair.inp.name);
@@ -357,7 +414,7 @@ export async function connectAdapter(quiet = false): Promise<void> {
   }
 }
 
-/** Put the adapter back in keyboard mode and let it go. */
+/** Let the adapter go, with a Vail adapter back in keyboard mode. */
 export function disconnectAdapter(): void {
   attempt++;
   send(KEYBOARD_MODE);
@@ -365,8 +422,9 @@ export function disconnectAdapter(): void {
   // MIDI is let go too: connecting again on its own asks the browser first.
   if (access) access.onstatechange = null;
   access = null;
-  const settings = saveSettings({ connected: false });
-  set({ status: "off", port: null, passthrough: false, settings });
+  if (state.device === "morserino") setMorserinoPrefs({ connected: false });
+  else set({ settings: saveSettings({ connected: false }) });
+  set({ status: "off", port: null, passthrough: false });
   toneOff();
 }
 
@@ -378,6 +436,15 @@ function onPortChange(ev: MIDIConnectionEvent): void {
     micLog("vail: unplugged", port.name);
     release();
     set({ status: "lost" });
+  } else if (state.device === "morserino") {
+    // Its port comes and goes with CW Keyer mode, so a Connect that found
+    // none finishes when it appears.
+    const waiting = () => state.device === "morserino" && (state.status === "lost" || state.status === "none");
+    if (!waiting() || port.state !== "connected" || !isMorserinoPort(port.name)) return;
+    micLog("morserino: port is there", port.name);
+    setTimeout(() => {
+      if (waiting()) void connectAdapter(true, "morserino");
+    }, REPLUG_MS);
   } else if (state.status === "lost" && port.state === "connected" && port.name === loadPrefs().vail?.port) {
     micLog("vail: plugged in again", port.name);
     // A moment for the adapter's other port, which may come up a beat later.
@@ -394,7 +461,7 @@ let toneOsc: OscillatorNode | null = null;
 let toneGain: GainNode | null = null;
 
 function tone(on: boolean): void {
-  if (!state.settings.computerTone) return;
+  if (!(state.device === "morserino" ? state.morserino : state.settings).computerTone) return;
   if (!toneCtx) {
     const Ctor =
       window.AudioContext ??
@@ -443,5 +510,7 @@ if (typeof window !== "undefined") {
 /** Connect again after a reload, when the adapter was connected as the page
  *  closed and MIDI is already allowed. */
 export function restoreAdapter(): void {
-  if (state.status === "off" && loadPrefs().vail?.connected) void connectAdapter(true);
+  if (state.status !== "off") return;
+  if (morserinoOn() && loadPrefs().morserino?.connected) void connectAdapter(true, "morserino");
+  else if (loadPrefs().vail?.connected) void connectAdapter(true);
 }

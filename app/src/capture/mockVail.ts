@@ -37,6 +37,33 @@ export interface MockVail {
   remove(): void;
 }
 
+/** Key `text` with a dit of `ditMs`: `edge` is called at each key-down and
+ *  key-up, with the time it was meant for. Resolves when it is sent. */
+export function keyText(text: string, ditMs: number, edge: (down: boolean, atMs: number, dah: boolean) => void): Promise<void> {
+  const timing = targetTiming(1200 / ditMs, 1200 / ditMs);
+  const start = performance.now() + 20;
+  let at = 0;
+  const timers: Array<Promise<void>> = [];
+  const later = (down: boolean, atMs: number, dah: boolean) =>
+    timers.push(
+      new Promise((resolve) =>
+        setTimeout(() => {
+          edge(down, atMs, dah);
+          resolve();
+        }, atMs - performance.now()),
+      ),
+    );
+  for (const [on, sec] of keyingPlan(text, timing)) {
+    if (on) {
+      const dah = sec >= 2 * timing.unitSec;
+      later(true, start + at * 1000, dah);
+      later(false, start + (at + sec) * 1000, dah);
+    }
+    at += sec;
+  }
+  return Promise.all(timers).then(() => undefined);
+}
+
 const NAME = "Seeed XIAO M0 (mock Vail adapter)";
 
 export function installMockVail(options: { answers?: boolean } = {}): MockVail {
@@ -112,32 +139,12 @@ export function installMockVail(options: { answers?: boolean } = {}): MockVail {
     get keyer() {
       return keyer;
     },
-    key(text) {
-      const timing = targetTiming(1200 / ditMs, 1200 / ditMs);
-      const start = performance.now() + 20;
-      let at = 0;
-      const timers: Array<Promise<void>> = [];
-      for (const [on, sec] of keyingPlan(text, timing)) {
-        if (on) {
-          const down = start + at * 1000;
-          const up = start + (at + sec) * 1000;
-          // As the adapter's keyer sends them: a dit on note 1, a dah on 2.
-          const note = sec < 2 * timing.unitSec ? DIT_NOTE : DAH_NOTE;
-          timers.push(
-            new Promise((resolve) => setTimeout(() => {
-              emit([0x90, note, 0x7f], down);
-              resolve();
-            }, down - performance.now())),
-            new Promise((resolve) => setTimeout(() => {
-              emit([0x80, note, 0], up);
-              resolve();
-            }, up - performance.now())),
-          );
-        }
-        at += sec;
-      }
-      return Promise.all(timers).then(() => undefined);
-    },
+    key: (text) =>
+      // As the adapter's keyer sends them: a dit on note 1, a dah on 2.
+      keyText(text, ditMs, (down, at, dah) => {
+        const note = dah ? DAH_NOTE : DIT_NOTE;
+        emit(down ? [0x90, note, 0x7f] : [0x80, note, 0], at);
+      }),
     press(down, timeStamp) {
       emit(down ? [0x90, KEY_NOTE, 0x7f] : [0x80, KEY_NOTE, 0], timeStamp);
     },

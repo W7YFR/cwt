@@ -1472,6 +1472,7 @@ dialog.modal::backdrop { background: none; }
   .confirm.stack { flex-direction: column-reverse; align-items: stretch; }
 }
 .dialog > p { margin: 0; font-size: 13px; line-height: 1.55; }
+.dialog > .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.55; }
 /* A caution set apart: the panel's raised ground and a rule in the accent at
    its left, in the dialog's own ink. */
 /* The choice of model in the rag chew's dialog: the buttons, then what the

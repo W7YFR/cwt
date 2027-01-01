@@ -22,7 +22,7 @@ import {
 } from "@/capture/mic";
 import { startKeyedRecording } from "@/capture/keyed";
 import { micLog } from "@/micdebug";
-import { ADAPTER_SOURCE, MIC_SOURCE, type AudioClip } from "@/types";
+import { ADAPTER_SOURCE, MIC_SOURCE, MORSERINO_SOURCE, type AudioClip } from "@/types";
 import { usage } from "@/io/usage";
 import { useAdapter } from "./useAdapter";
 import { keepInputs, knownInputs, noteMicOpened, noteMicRefused, onMicChange, useMicAccessState } from "./useMicAccess";
@@ -33,7 +33,7 @@ import { oneKeysOn } from "./oneKeys";
 export interface UseRecorderOptions {
   deviceId: string | undefined;
   /** A finished recording, at the level it was captured, and where it came
-   *  from: MIC_SOURCE or ADAPTER_SOURCE. `busy` holds until a returned
+   *  from: MIC_SOURCE, ADAPTER_SOURCE or MORSERINO_SOURCE. `busy` holds until a returned
    *  promise settles. */
   onClip(clip: AudioClip, source: string): void | Promise<void>;
   /** Record from the Vail adapter while it is connected, in place of the
@@ -354,13 +354,13 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
     try {
       if (keyedNext) {
         const rec = await open(true);
-        usage.recording(true, vail.settings.keyer);
+        usage.recording(vail.device, vail.settings.keyer);
         setKeyedNow(true);
         setRecorder(rec);
         return;
       }
       const rec = await open(false);
-      usage.recording(false, undefined);
+      usage.recording("mic");
       setKeyedNow(false);
       setRecorder(rec);
       /* A device opened, which is the browser having said yes — the one
@@ -380,7 +380,7 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
       }
       onError(micError(e));
     }
-  }, [keyedNext, onError, onStart, open, refreshDevices, vail.settings.keyer]);
+  }, [keyedNext, onError, onStart, open, refreshDevices, vail.device, vail.settings.keyer]);
 
   /* The adapter connected or went during a take: with `follow`, the take
      goes on from the input in use now. The new input opens before the old
@@ -453,11 +453,11 @@ export function useRecorder(options: UseRecorderOptions): RecorderHandle {
         onError("That recording came back empty — check the input device and try again.");
         return;
       }
-      await onClip(clip, keyedNow ? ADAPTER_SOURCE : MIC_SOURCE);
+      await onClip(clip, !keyedNow ? MIC_SOURCE : vail.device === "morserino" ? MORSERINO_SOURCE : ADAPTER_SOURCE);
     } finally {
       setBusy(false);
     }
-  }, [onClip, onError, recorder, keyedNow]);
+  }, [onClip, onError, recorder, keyedNow, vail.device]);
 
   finishRef.current = finish;
 

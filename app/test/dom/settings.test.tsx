@@ -591,10 +591,11 @@ describe("Reset", () => {
       copyStopAfter: "word",
       keyStyle: "mixed",
       vail: { connected: true, port: "Vail", keyer: 1, toneChosen: true },
+      morserino: { connected: true, setUp: true },
     });
     saveProfile(PROFILE());
     for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms"]) localStorage.setItem(key, "{}");
-    for (const key of ["cwt:live-page", "cwt:debug", "cwt:debugLLM"]) localStorage.setItem(key, "1");
+    for (const key of ["cwt:live-page", "cwt:morserino", "cwt:debug", "cwt:debugLLM"]) localStorage.setItem(key, "1");
     localStorage.setItem("cwt:share-before", JSON.stringify({ page: "qso", fields: ["noiseDb"], prefs: {} }));
     localStorage.setItem("other:key", "1");
     sessionStorage.setItem("cwt:landing", "1");
@@ -637,7 +638,7 @@ describe("Reset", () => {
     // Back to my settings would undo the reset.
     expect(localStorage.getItem("cwt:share-before")).toBeNull();
     expect(loadProfiles()).toHaveLength(1);
-    for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms", "cwt:live-page", "cwt:debug", "cwt:debugLLM"]) {
+    for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms", "cwt:live-page", "cwt:morserino", "cwt:debug", "cwt:debugLLM"]) {
       expect(localStorage.getItem(key)).not.toBeNull();
     }
     expect(cwtKeys(sessionStorage).sort()).toEqual(["cwt:landing", "cwt:micdebug"]);

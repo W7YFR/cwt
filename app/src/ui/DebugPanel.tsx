@@ -19,11 +19,14 @@ import { APP_VERSION } from "@/build-info";
 import {
   debugPanelOn,
   livePageOn,
+  morserinoOn,
   onDebugPanel,
   onLivePage,
+  onMorserino,
   onSuggestedReplies,
   setDebugPanel,
   setLivePage,
+  setMorserino,
   setSuggestedReplies,
   suggestedRepliesOn,
 } from "@/devtools";
@@ -108,6 +111,7 @@ const switches = (): readonly Switch[] => [
     subscribe: onSuggestedReplies,
   },
   { id: "live", label: "Live page", on: livePageOn, set: setLivePage, subscribe: onLivePage },
+  { id: "morserino", label: "Morserino in Settings", on: morserinoOn, set: setMorserino, subscribe: onMorserino },
 ];
 
 function Panel(): React.ReactElement {

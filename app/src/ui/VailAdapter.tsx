@@ -15,7 +15,8 @@ import { useSettings } from "./SettingsDrawer";
 const ABOUT =
   "Connect a Vail adapter to record your keying from the adapter. " +
   "While the adapter is connected, the Send and QSO pages record from it.";
-const NO_MIDI = "This browser can't connect to MIDI devices. Use Chrome or Edge.";
+export const NO_MIDI = "This browser can't connect to MIDI devices. Use Chrome or Edge.";
+const MORSERINO_FIRST = "Disconnect the Morserino before you connect a Vail adapter.";
 const DISCONNECT_HELP = "Disconnecting puts the adapter back in keyboard mode.";
 /** The choice that sends nothing, so the adapter keeps its own setting. */
 const AS_IS = { value: "", label: "As the adapter has it" };
@@ -88,9 +89,9 @@ function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void
 
 /** Connected. The device's name is on the line under it, where a keyboard
  *  or a touch screen can read it too. */
-function ConnectedBadge(): React.ReactElement {
+export function ConnectedBadge({ testid }: { testid: string }): React.ReactElement {
   return (
-    <span className="calchip ok" data-testid="vail-badge">
+    <span className="calchip ok" data-testid={testid}>
       <span className="dot" aria-hidden="true" />
       Connected
     </span>
@@ -118,7 +119,7 @@ function statusText(s: AdapterState): string | null {
 }
 
 /** Your character speed, kept current as it changes. */
-function useSpeed(): number {
+export function useSpeed(): number {
   const [wpm, setWpm] = useState(appWpm);
   useEffect(() => onSpeedSaved(setWpm), []);
   return wpm;
@@ -133,12 +134,15 @@ function speedText(wpm: number): string {
 
 /** The adapter's rows, for the inside of the Input panel. */
 export function VailAdapterGroups(): React.ReactElement {
-  const s = useAdapter();
+  const adapter = useAdapter();
+  // A Morserino connected in its place: this is not connected, and can't be.
+  const taken = adapter.device === "morserino" && adapter.status === "connected";
+  const s: AdapterState = adapter.device === "morserino" ? { ...adapter, status: "off" } : adapter;
   const wpm = useSpeed();
   // A take records from the adapter: connecting or letting go now would
   // change the input under it.
   const { locked } = useSettings();
-  const busy = s.status === "asking" || s.status === "looking";
+  const busy = adapter.status === "asking" || adapter.status === "looking";
   const status = statusText(s);
   const v = s.settings;
   // Closed without a choice: asked again on the next connect.
@@ -156,11 +160,11 @@ export function VailAdapterGroups(): React.ReactElement {
       <>
         {divider}
         <div className="panelpart" inert={locked} data-locked={locked}>
-          <ActionGroup label="Vail adapter" help={s.supported ? ABOUT : `${ABOUT} ${NO_MIDI}`}>
+          <ActionGroup label="Vail adapter" help={taken ? MORSERINO_FIRST : s.supported ? ABOUT : `${ABOUT} ${NO_MIDI}`}>
             <button
               type="button"
               data-testid="vail-connect"
-              disabled={!s.supported || busy}
+              disabled={!s.supported || busy || taken}
               onClick={() => void connectAdapter()}
             >
               Connect
@@ -184,7 +188,7 @@ export function VailAdapterGroups(): React.ReactElement {
       {/* Barred while a take records: the adapter is its input. */}
       <div className="panelpart" data-testid="vail-connected" inert={locked} data-locked={locked}>
         <ActionGroup label="Vail adapter" help={DISCONNECT_HELP}>
-          <ConnectedBadge />
+          <ConnectedBadge testid="vail-badge" />
           <button type="button" data-testid="vail-disconnect" onClick={disconnectAdapter}>
             Disconnect
           </button>

@@ -115,6 +115,49 @@ addHelper(
   },
 );
 
+/* ---- the Morserino, while it is being tried out -------------------------- */
+
+/** The switch, kept across reloads and tabs until it is turned off. */
+const MORSERINO_KEY = "cwt:morserino";
+
+/** Fired on `window` when the switch changes. */
+export const MORSERINO_EVENT = "cwt-morserino";
+
+/** Whether Settings offers the Morserino, under Input. */
+export function morserinoOn(): boolean {
+  try {
+    return localStorage.getItem(MORSERINO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Call `changed` when the switch changes, for `useSyncExternalStore`. */
+export function onMorserino(changed: () => void): () => void {
+  window.addEventListener(MORSERINO_EVENT, changed);
+  return () => window.removeEventListener(MORSERINO_EVENT, changed);
+}
+
+/** Offer the Morserino in Settings, or take it away. */
+export function setMorserino(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(MORSERINO_KEY, "1");
+    else localStorage.removeItem(MORSERINO_KEY);
+  } catch {
+    /* no local storage: nothing changes */
+  }
+  window.dispatchEvent(new Event(MORSERINO_EVENT));
+}
+
+addHelper(
+  "enableMorserino",
+  "enableMorserino() adds the Morserino to Settings, under Input, kept across reloads. enableMorserino(false) takes it away.",
+  (on = true) => {
+    setMorserino(on);
+    return on ? "The Morserino is in Settings, under Input." : "The Morserino is gone from Settings.";
+  },
+);
+
 /* ---- the debug panel ------------------------------------------------------ */
 
 /** The switch, kept across reloads and tabs until it is turned off. */
@@ -169,4 +212,16 @@ addHelper(
     "It resolves to the adapter: `v = await __cwt.mockVail()`, then `v.key(\"CQ TEST\")` keys text at the app's speed, " +
     "`v.press(true)` and `v.press(false)` key by hand, and `v.unplug()` and `v.plug()` unplug it and plug it in.",
   () => import("./capture/mockVail").then((m) => m.installMockVail()),
+);
+
+addHelper(
+  "mockMorserino",
+  "mockMorserino() puts in a stand-in Morserino, for this tab, until a reload, and adds the Morserino to Settings. " +
+    "It resolves to the Morserino: `m = await __cwt.mockMorserino()`, then `m.key(\"CQ TEST\", 25)` keys text at 25 WPM, " +
+    "`m.press(true)` and `m.press(false)` key by hand, and `m.leaveKeyer()` and `m.startKeyer()` leave CW Keyer and start it.",
+  () =>
+    import("./capture/mockMorserino").then((m) => {
+      setMorserino(true);
+      return m.installMockMorserino();
+    }),
 );

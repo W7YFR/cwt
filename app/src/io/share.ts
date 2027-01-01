@@ -61,6 +61,7 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   qsoShowDownload: null,
   qsoSideGuide: null,
   vail: null,
+  morserino: null,
   // About you.
   user: null,
   friends: null,

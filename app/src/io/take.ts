@@ -14,7 +14,7 @@ import { calibrationOf, isAdjusted, type Profile } from "./profiles";
 
 // Declared in types, where `timing` can see it too; re-exported here because
 // this is where everything that builds a take already looks for it.
-export { ADAPTER_SOURCE, MIC_SOURCE, isLiveSource } from "@/types";
+export { ADAPTER_SOURCE, MIC_SOURCE, MORSERINO_SOURCE, isKeyedSource, isLiveSource } from "@/types";
 
 /** There was no keying in the audio — see dsp/presence.ts.
  *
