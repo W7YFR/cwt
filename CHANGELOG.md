@@ -7,6 +7,18 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.59.0 — 2027-01-01
+
+### Added
+
+- A `~` between two words in a script makes the gap between them longer. At the end of a line, it makes the pause before the next line longer.
+
+### Fixed
+
+- On the Copy page, the text in a box lines up with the locked lines above it.
+- The red rings for a word you missed stand apart from the words beside it, and no longer split the next word in two.
+- A `|` in a script plays as a 3 second pause, and the lines after it stay in step with the sound.
+
 ## v1.58.1 — 2026-12-28
 
 ### Changed

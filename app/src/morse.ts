@@ -134,6 +134,37 @@ export function decodePattern(pattern: string): string {
  *  here, and text comparison reads it as a word space. */
 export const BREAK = "|";
 
+/** A longer word gap, between two groups of words. It has no Morse. The gap
+ *  follows the speed, where a BREAK is a set time. Text comparison reads it
+ *  as a word space. */
+export const LONG_GAP = "~";
+
+/** What comes before a word: a word gap, a LONG_GAP or a BREAK. */
+export type WordLead = "word" | "long" | "break";
+
+/** The words of `text`, upper case, each with what comes before it. Marks at
+ *  either end count for nothing. Of marks in a row, a BREAK wins. */
+export function leadWords(text: string): { word: string; lead: WordLead }[] {
+  const out: { word: string; lead: WordLead }[] = [];
+  let lead: WordLead = "word";
+  for (const part of text.toUpperCase().match(/[|~]|[^\s|~]+/g) ?? []) {
+    if (part === BREAK) lead = "break";
+    else if (part === LONG_GAP) lead = lead === "break" ? lead : "long";
+    else {
+      out.push({ word: part, lead: out.length > 0 ? lead : "word" });
+      lead = "word";
+    }
+  }
+  return out;
+}
+
+/** What the marks at the end of `line` ask for before the next line: a
+ *  LONG_GAP, a BREAK, or null for no marks. */
+export function endLead(line: string): "long" | "break" | null {
+  const marks = /[\s|~]*$/.exec(line)![0];
+  return marks.includes(BREAK) ? "break" : marks.includes(LONG_GAP) ? "long" : null;
+}
+
 /** One message out of however it was typed or pasted: upper case with single
  *  spaces, and each line break or typed BREAK as one BREAK between words. */
 export function normalizeMessage(text: string): string {
@@ -166,6 +197,7 @@ export function tokenize(text: string): string[] {
   const collapsed = String(text ?? "")
     .toUpperCase()
     .replaceAll(BREAK, " ")
+    .replaceAll(LONG_GAP, " ")
     .trim()
     .split(/\s+/)
     .join(" ");

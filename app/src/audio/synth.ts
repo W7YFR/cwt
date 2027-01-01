@@ -14,7 +14,9 @@
  */
 
 import type { Timing } from "@/types";
+import { leadWords } from "@/morse";
 import { keyed, type Fist } from "@/timing/fist";
+import { BREAK_DEFAULT_SEC, LONG_GAP_WORDS } from "@/timing/timeline";
 
 export interface SynthOptions {
   readonly toneHz?: number;
@@ -38,10 +40,15 @@ export function keyingPlan(
   fist?: Fist,
 ): Array<readonly [boolean, number]> {
   const plan: Array<readonly [boolean, number]> = [];
-  const words = text.toUpperCase().split(/\s+/).filter((w) => w.length > 0);
+  const words = leadWords(text);
 
-  keyed(words, timing, fist).forEach((word, wi) => {
-    if (wi > 0) plan.push([false, word.gap]);
+  keyed(words.map((w) => w.word), timing, fist).forEach((word, wi) => {
+    if (wi > 0) {
+      const { lead } = words[wi]!;
+      // As the ideal timeline holds them, so the sound keeps to its answers.
+      const gap = lead === "break" ? BREAK_DEFAULT_SEC : lead === "long" ? word.gap * LONG_GAP_WORDS : word.gap;
+      plan.push([false, gap]);
+    }
     word.chars.forEach((ch, li) => {
       if (li > 0) plan.push([false, ch.gap]);
       ch.marks.forEach((mark, ei) => {

@@ -9,7 +9,7 @@
 
 import type { Block, BlockKind, Char, Segment, Timeline, Timing } from "@/types";
 import { median } from "@/dsp/segments";
-import { BREAK, decodePattern, keyableSymbols, patternOf } from "@/morse";
+import { decodePattern, keyableSymbols, leadWords, patternOf } from "@/morse";
 import { keyed, type Fist } from "./fist";
 
 /** Does this character open a word?
@@ -51,17 +51,22 @@ export const REST_OUTLIER = 3.0;
  *  pace cursor and the target audio only: a rest is never graded, so the
  *  sender can take as long as they like. */
 export const BREAK_DEFAULT_SEC = 3;
+/** Length of a LONG_GAP, in word gaps: 11 units to a word gap's 7, as the CW
+ *  Academy practice files space their groups of words. */
+export const LONG_GAP_WORDS = 11 / 7;
 export const BREAK_MIN_SEC = 1;
 export const BREAK_MAX_SEC = 30;
+
+/** A LONG_GAP at `timing`, in seconds. */
+export function longGapSec(timing: Timing): number {
+  return (timing.wordGapSec || 7 * timing.unitSec) * LONG_GAP_WORDS;
+}
 
 export interface Pauses {
   breakSec: number;
 }
 
 const DEFAULT_PAUSES: Pauses = { breakSec: BREAK_DEFAULT_SEC };
-
-/** Splits text on BREAK, and keeps each BREAK as its own part. */
-const MARKS = new RegExp(`([${BREAK}])`);
 
 function block(
   t0: number,
@@ -216,27 +221,15 @@ export function idealTimeline(
   const blocks: Block[] = [];
   let t = 0;
 
-  // Each word, and the pause before it: zero for a word gap. Markers at
-  // either end count for nothing, and markers in a row take the longest.
-  const words: { word: string; pauseSec: number }[] = [];
-  let pauseSec = 0;
-  for (const part of text.toUpperCase().split(MARKS)) {
-    if (part === BREAK) pauseSec = Math.max(pauseSec, breakSec);
-    else {
-      for (const word of part.split(/\s+/)) {
-        if (!word) continue;
-        words.push({ word, pauseSec });
-        pauseSec = 0;
-      }
-    }
-  }
-
+  const words = leadWords(text);
   const laid = keyed(words.map((w) => w.word), timing, fist);
-  words.forEach(({ word, pauseSec }, wi) => {
+  words.forEach(({ word, lead: before }, wi) => {
     let lead: Block | null = null;
     const k = laid[wi]!;
     if (wi > 0) {
-      const [kind, dur] = pauseSec > 0 ? (["pause", pauseSec] as const) : (["word-gap", k.gap] as const);
+      // A LONG_GAP is a pause too: it is never graded as a word gap.
+      const kind = before === "word" ? "word-gap" : "pause";
+      const dur = before === "break" ? breakSec : before === "long" ? k.gap * LONG_GAP_WORDS : k.gap;
       lead = block(t, t + dur, kind, dur / u, kind === "pause" ? dur / u : wordGap / u);
       blocks.push(lead);
       t += dur;

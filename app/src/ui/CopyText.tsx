@@ -118,7 +118,8 @@ export function CopyText(props: CopyTextProps): React.ReactElement {
               ? "Each line of text is a line of the QSO. You send your lines, and the station sends the rest. "
               : "Each line of text is a line to copy. "}
             A line with DE and a call is sent by that call. After K, KN, SK, a ? or E E, the other station sends. Notes
-            such as (your call) fill in from your details.
+            such as (your call) fill in from your details. A ~ between two words makes the gap between them longer.
+            A ~ at the end of a line makes the pause before the next line longer.
           </p>
 
           <div className="fieldrow">

@@ -7,10 +7,16 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { BREAK, tokenize } from "@/morse";
+import { BREAK, LONG_GAP, tokenize } from "@/morse";
+import { keyingPlan } from "@/audio/synth";
+import { overOfText } from "@/copy/lines";
+import { linesOf, stationsOf, textScript, unkeyable } from "@/copy/text";
+import { sendScript } from "@/copy/generate";
+import { EMPTY_USER } from "@/io/storage";
+import { bugFist } from "@/timing/fist";
 import { defaultSettings, reviewTake, targetText } from "@/timing";
 import { targetTiming } from "@/timing/model";
-import { BREAK_DEFAULT_SEC, idealTimeline } from "@/timing/timeline";
+import { BREAK_DEFAULT_SEC, idealTimeline, LONG_GAP_WORDS } from "@/timing/timeline";
 import { compareText } from "@/timing/align";
 import { MIC_SOURCE, type Segment, type Take, type Timeline } from "@/types";
 import { caseNamed, takeFrom, SLOPPY } from "../fixture";
@@ -43,6 +49,69 @@ describe("the ideal timeline", () => {
 
   it("drops breaks at either end and merges breaks in a row", () => {
     expect(gaps(idealTimeline(" | K | | K |", REF))).toEqual(["pause"]);
+  });
+});
+
+describe("a longer word gap", () => {
+  const gapBefore = (text: string, at: number, timing = REF) => {
+    const { chars } = idealTimeline(text, timing);
+    return chars[at]!.t0 - chars[at - 1]!.t1;
+  };
+
+  it("is longer than a word gap, by the same share at every speed", () => {
+    for (const timing of [targetTiming(20, 20), targetTiming(25, 10), targetTiming(25, 15)]) {
+      expect(gapBefore("E ~ E", 1, timing) / gapBefore("E E", 1, timing)).toBeCloseTo(LONG_GAP_WORDS);
+    }
+  });
+
+  it("matches the practice files: 2.62 s at 25/10 wpm, and 1.46 s at 25/15", () => {
+    expect(gapBefore("AS IF ~ AS IT", 4, targetTiming(25, 10))).toBeCloseTo(2.62, 1);
+    expect(gapBefore("AS IF ~ AS IT", 4, targetTiming(25, 15))).toBeCloseTo(1.46, 1);
+  });
+
+  it("needs no spaces, counts for nothing at either end, and gives way to a break", () => {
+    expect(gaps(idealTimeline("K~K", REF))).toEqual(["pause"]);
+    expect(gaps(idealTimeline("~ K K ~", REF))).toEqual(["word-gap"]);
+    expect(gapBefore("K ~ | K", 1)).toBeCloseTo(BREAK_DEFAULT_SEC);
+    expect(gapBefore("K | ~ K", 1)).toBeCloseTo(BREAK_DEFAULT_SEC);
+  });
+
+  it("is not sent, graded or reported as a symbol with no Morse", () => {
+    expect(tokenize(`CQ ${LONG_GAP} K`)).toEqual(tokenize("CQ K"));
+    expect(compareText("CQ ~ K", "CQ K").accuracy).toBe(1);
+    expect(unkeyable("AS IF ~ AS IT")).toEqual([]);
+    expect(linesOf("AS ~ IF\n~")).toEqual(["AS ~ IF"]);
+    expect(overOfText("AS IF ~ AS IT", 25, 10).text).toBe("AS IF AS IT");
+  });
+});
+
+describe("the sound and its answers", () => {
+  const total = (text: string, fist?: ReturnType<typeof bugFist>) =>
+    keyingPlan(text, REF, fist).reduce((a, [, sec]) => a + sec, 0);
+
+  it("take the same time with either mark, from a keyer and from a bug", () => {
+    for (const text of ["CQ K | DE K", "CQ K ~ DE K", "CQ ~ K | DE K"]) {
+      expect(total(text)).toBeCloseTo(idealTimeline(text, REF).duration);
+      expect(total(text, bugFist(7))).toBeCloseTo(idealTimeline(text, REF, {}, bugFist(7)).duration);
+    }
+  });
+});
+
+describe("a mark at the end of a line", () => {
+  const pause = (text: string, gapSec = 1) => {
+    const script = textScript(text, { title: "t", picks: [0, 0], speed: { charWpm: 25, farnsworthWpm: 10 }, user: EMPTY_USER })!;
+    const { overs } = sendScript(script, { gapSec }).rec;
+    return overs[1]!.t0 - overs[0]!.t1;
+  };
+
+  it("holds its pause before the next line", () => {
+    expect(pause("AS IF\nAS IT")).toBeCloseTo(0.5);
+    expect(pause("AS IF ~\nAS IT")).toBeCloseTo(2.62, 1);
+    expect(pause("AS IF |\nAS IT")).toBeCloseTo(BREAK_DEFAULT_SEC);
+  });
+
+  it("does not hide the end of a turn", () => {
+    expect(stationsOf(["CQ DE W1AW K ~", "W1AW DE N1AK"])).toEqual([0, 1]);
   });
 });
 

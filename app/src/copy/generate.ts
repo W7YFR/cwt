@@ -18,6 +18,7 @@
 import type { AgcMode } from "@/audio/agc";
 import { fadeOf, NOISE_OFF_DB, seedOf } from "@/audio/qsb";
 import { synthesize } from "@/audio/synth";
+import { endLead } from "@/morse";
 import { newQso } from "@/qso/cq";
 import { GUIDE_IDS, type GuideId } from "@/qso/examples";
 import { FORMATS } from "@/qso/formats";
@@ -39,6 +40,7 @@ import {
 } from "@/qso/station";
 import type { Length } from "@/qso/wording";
 import { targetTiming } from "@/timing";
+import { BREAK_DEFAULT_SEC, longGapSec } from "@/timing/timeline";
 import { isFist, type Fist, type KeyKind } from "@/timing/fist";
 import type { Over, Recording } from "./decode";
 import { overOfText } from "./lines";
@@ -223,9 +225,15 @@ export function sendScript(script: Script, options: SendOptions): { samples: Flo
   let t = LEAD_SEC;
   script.lines.forEach((line, i) => {
     const same = script.kind === "text" && i > 0 && script.lines[i - 1]!.station === line.station;
-    if (i > 0) t += same ? Math.min(options.gapSec, SAME_STATION_PAUSE_SEC) : options.gapSec;
     const station = script.stations[line.station]!;
     const { charWpm, farnsworthWpm } = options.speed ?? station.speed;
+    if (i > 0) {
+      const gap = same ? Math.min(options.gapSec, SAME_STATION_PAUSE_SEC) : options.gapSec;
+      // A mark at the end of the line before holds its pause here, if longer.
+      const end = endLead(script.lines[i - 1]!.text);
+      const held = end === "break" ? BREAK_DEFAULT_SEC : end === "long" ? longGapSec(targetTiming(charWpm, farnsworthWpm)) : 0;
+      t += Math.max(gap, held);
+    }
     const over = overOfText(line.text, charWpm, farnsworthWpm, station.fist);
     const sound = synthesize(line.text, targetTiming(charWpm, farnsworthWpm), {
       fist: station.fist,

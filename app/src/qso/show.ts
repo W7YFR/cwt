@@ -95,6 +95,80 @@ function tokens(text: string, gaps: boolean): Token[] {
 
 const SPACE: Column = { yours: [{ text: " ", ok: null }], sent: [{ text: " ", ok: null }] };
 
+/** One step of the way two lines line up: a character sent, one typed, or
+ *  one over the other, each by its place. With `under`, a gap typed over that
+ *  many characters sent, from `i` on. */
+interface Step {
+  readonly i: number | null;
+  readonly j: number | null;
+  readonly under?: number;
+}
+
+/** `steps` with each word you typed kept in one word sent, where it can be.
+ *
+ * With `IF IT` sent and `IT` typed, the I also matches the one in `IF`. So
+ * the word would lie across both. Such a word, with every character right,
+ * moves to the word sent that has all its characters, between what you typed
+ * before and after it. A word sent that is the same as it comes first. As
+ * many characters stay right, so the score does not change. `opensSent` and
+ * `opensTyped` say which characters start a word. */
+function wholeWords(
+  steps: readonly Step[],
+  opensSent: readonly boolean[],
+  opensTyped: readonly boolean[],
+  same: (i: number, j: number) => boolean,
+): Step[] {
+  const out = [...steps];
+  for (let p = 0; p < out.length; p++) {
+    const from = out[p]!.j;
+    if (from === null || !opensTyped[from]) continue;
+    // The word's last step, and whether each character of it is right.
+    let end = p;
+    let right = true;
+    for (let q = p; q < out.length; q++) {
+      const { i, j, under } = out[q]!;
+      if (j === null) continue;
+      if (j > from && opensTyped[j]) break;
+      end = q;
+      if (i === null || under !== undefined || !same(i, j)) right = false;
+    }
+    const to = out[end]!.j!;
+    const first = out[p]!.i;
+    const last = out[end]!.i;
+    if (!right || first === null || last === null || !opensSent.slice(first + 1, last + 1).includes(true)) continue;
+    // With the characters missed on each side, the room it has to move in.
+    let a = p;
+    while (a > 0 && out[a - 1]!.j === null) a--;
+    let b = end;
+    while (b + 1 < out.length && out[b + 1]!.j === null) b++;
+    const lo = out[a]!.i!;
+    const hi = out[b]!.i!;
+    let best: number[] | null = null;
+    for (let s = lo; s <= hi; ) {
+      let e = s + 1;
+      while (e <= hi && !opensSent[e]) e++;
+      const at: number[] = [];
+      for (let i = s; i < e && from + at.length <= to; i++) if (same(i, from + at.length)) at.push(i);
+      if (at.length === to - from + 1) {
+        best ??= at;
+        // The same word, whole.
+        if (opensSent[s] && e - s === at.length && (e === opensSent.length || opensSent[e])) {
+          best = at;
+          break;
+        }
+      }
+      s = e;
+    }
+    if (!best) continue;
+    const typedAt = new Map(best.map((i, k) => [i, from + k]));
+    const moved: Step[] = [];
+    for (let i = lo; i <= hi; i++) moved.push({ i, j: typedAt.get(i) ?? null });
+    out.splice(a, b - a + 1, ...moved);
+    p = b;
+  }
+  return out;
+}
+
 /** Your copy of `sent`, graded both ways.
  *
  * The two are lined up by edit distance: the fewest characters changed,
@@ -104,7 +178,8 @@ const SPACE: Column = { yours: [{ text: " ", ok: null }], sent: [{ text: " ", ok
  * what you left out is missed. A gap you typed stands for any number of the
  * station's characters, so what it leaves out costs nothing there, and the
  * characters around it line up with the ones they were sent next to. Of two
- * equal ways to line up, the one that matches earlier wins. Characters are
+ * equal ways to line up, the one that matches earlier wins, but a word you
+ * typed right stays in one word sent: see `wholeWords`. Characters are
  * compared by their Morse, as the practice page compares them. */
 export function gradeCopy(sent: string, typed: string): Grade {
   const a = tokens(sent, false);
@@ -169,37 +244,56 @@ export function gradeCopy(sent: string, typed: string): Grade {
   const sentMark = (i: number, ok: boolean): Mark => ({ text: a[ai[i]!]!.text, ok });
   const typedMark = (j: number, ok: boolean | null): Mark => ({ text: b[bi[j]!]!.text, ok });
 
+  // The way the two line up, a step for each column.
+  const steps: Step[] = [];
   let i = 0;
   let j = 0;
   while (i < n || j < m) {
     const here = s[i * w + j]!;
     if (j < m && gapAt(j)) {
       // The gap takes the station's characters until what follows lines up.
-      const under: Mark[] = [];
       const first = i;
-      while (i < n && here !== s[i * w + j + 1]!) {
-        if (i > first && spaced(a, ai[i - 1]!, ai[i]!)) under.push({ text: " ", ok: null });
-        under.push(sentMark(i, false));
-        i++;
-      }
-      push({ yours: [typedMark(j, null)], sent: under }, i > first ? ai[first]! : null, bi[j]!);
-      if (i > first) lastA = ai[i - 1]!;
+      while (i < n && here !== s[i * w + j + 1]!) i++;
+      steps.push({ i: first, j, under: i - first });
       j++;
     } else if (i < n && j < m && here === s[(i + 1) * w + j + 1]! + (same(i, j) ? 0 : 1)) {
+      steps.push({ i, j });
+      i++;
+      j++;
+    } else if (i < n && here === s[(i + 1) * w + j]! + 1) {
+      steps.push({ i, j: null });
+      i++;
+    } else {
+      steps.push({ i: null, j });
+      j++;
+    }
+  }
+
+  const opens = (toks: Token[], index: number[]) => index.map((at, k) => k === 0 || spaced(toks, index[k - 1]!, at));
+  let next = 0;
+  for (const { i, j, under } of wholeWords(steps, opens(a, ai), opens(b, bi), same)) {
+    if (under !== undefined) {
+      const sent: Mark[] = [];
+      for (let k = i!; k < i! + under; k++) {
+        if (k > i! && spaced(a, ai[k - 1]!, ai[k]!)) sent.push({ text: " ", ok: null });
+        sent.push(sentMark(k, false));
+      }
+      push({ yours: [typedMark(j!, null)], sent }, under > 0 ? ai[i!]! : null, bi[j!]!);
+      if (under > 0) lastA = ai[i! + under - 1]!;
+      next = i! + under;
+    } else if (i !== null && j !== null) {
       const ok = same(i, j);
       sentOk[i] = ok;
       typedOk[j] = ok;
       yourSent[bi[j]!] = i;
       push({ yours: [typedMark(j, ok)], sent: [sentMark(i, ok)] }, ai[i]!, bi[j]!);
-      i++;
-      j++;
-    } else if (i < n && here === s[(i + 1) * w + j]! + 1) {
+      next = i + 1;
+    } else if (i !== null) {
       push({ yours: [], sent: [sentMark(i, false)] }, ai[i]!, null);
-      i++;
+      next = i + 1;
     } else {
-      push({ yours: [typedMark(j, false)], sent: [] }, null, bi[j]!);
-      if (n > 0) yourSent[bi[j]!] = Math.max(0, Math.min(n - 1, i - 1));
-      j++;
+      push({ yours: [typedMark(j!, false)], sent: [] }, null, bi[j!]!);
+      if (n > 0) yourSent[bi[j!]!] = Math.max(0, Math.min(n - 1, next - 1));
     }
   }
 
