@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.59.0 — 2027-01-01
+
 ### Added
 
 - A `~` between two words in a script makes the gap between them longer. At the end of a line, it makes the pause before the next line longer.
