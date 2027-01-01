@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.61.0 — 2027-01-01
+
 ### Changed
 
 - **Stop** is always in the QSO page's toolbar. It is off when nothing runs, as on Echo.
