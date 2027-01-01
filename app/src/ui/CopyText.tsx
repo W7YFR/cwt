@@ -14,7 +14,8 @@ import { loadDrills } from "@/drills";
 import { loadUser } from "@/io/storage";
 import { breakLines } from "@/morse";
 import { DrillPicker } from "./DrillPicker";
-import { Modal } from "./Modal";
+import { TipButton } from "./Controls";
+import { Dialog, DialogButtons } from "./kit/Dialog";
 import { ownsEnter } from "./modKey";
 import {
   SlotMenu,
@@ -26,6 +27,7 @@ import {
   useInsertAtCursor,
 } from "./SlotMenu";
 import { useUpperField } from "./useUpperField";
+import { FieldHead } from "./kit/Field";
 
 /** A station set by hand, for the line at its place with its text. A line
  *  edited goes back to what the text says. */
@@ -84,10 +86,8 @@ export function CopyText(props: CopyTextProps): React.ReactElement {
     setPicks(m);
   };
 
-  useEffect(() => {
-    box.current?.focus();
-    box.current?.select();
-  }, []);
+  // Focus is the dialog's: it puts it in the box, then this selects it.
+  useEffect(() => box.current?.select(), []);
 
   const you = youPick ?? youIn(text, user.callsign);
   const start = () => {
@@ -97,126 +97,108 @@ export function CopyText(props: CopyTextProps): React.ReactElement {
   };
 
   return (
-    <Modal onClose={props.onCancel} labelledBy="copytext-title">
-      <div
-        className="sheet"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) props.onCancel();
-        }}
-      >
-        <div
-          className="dialog copytextdialog"
-          data-testid="copy-text"
-          onKeyDown={(e) => {
-            // In the box, Enter is a line break. A focused button keeps its own.
-            if (e.key === "Enter" && e.target !== box.current && !ownsEnter(e.target)) start();
+    <Dialog
+      title="Script"
+      testId="copy-text"
+      className="copytextdialog"
+      focus={box}
+      onClose={props.onCancel}
+      onKeyDown={(e) => {
+        // In the box, Enter is a line break. A focused button keeps its own.
+        if (e.key === "Enter" && e.target !== box.current && !ownsEnter(e.target)) start();
+      }}
+    >
+      <p className="hint">
+        {script
+          ? "Each line of text is a line of the QSO. You send your lines, and the station sends the rest. "
+          : "Each line of text is a line to copy. "}
+        A line with DE and a call is sent by that call. After K, KN, SK, a ? or E E, the other station sends. Notes
+        such as (your call) fill in from your details. A ~ between two words makes the gap between them longer. A ~ at
+        the end of a line makes the pause before the next line longer.
+      </p>
+
+      <FieldHead label="Text" htmlFor="ct-text">
+        <SlotMenu label="Insert" user={user} onPick={(slot) => insert(slotValue(slot, user))} />
+        <DrillPicker
+          drills={drills}
+          onPick={(d) => {
+            setText(breakLines(d.text));
+            box.current?.focus();
           }}
-        >
-          <h2 id="copytext-title">Script</h2>
-          <p className="hint">
-            {script
-              ? "Each line of text is a line of the QSO. You send your lines, and the station sends the rest. "
-              : "Each line of text is a line to copy. "}
-            A line with DE and a call is sent by that call. After K, KN, SK, a ? or E E, the other station sends. Notes
-            such as (your call) fill in from your details. A ~ between two words makes the gap between them longer.
-            A ~ at the end of a line makes the pause before the next line longer.
-          </p>
+        />
+      </FieldHead>
+      <textarea
+        id="ct-text"
+        ref={box}
+        rows={12}
+        spellCheck={false}
+        value={text}
+        placeholder={"CQ CQ DE (your call) K\n\n(your call) DE W1AW K"}
+        onChange={field.onChange}
+        onPaste={paste}
+        data-testid="copy-text-box"
+      />
+      {unset && (
+        <p className="hint warn" role="status" data-testid="unset-notes">
+          <UnsetNotesText unset={unset} onConfigure={props.onConfigureUser} />
+        </p>
+      )}
+      {noMorse.length > 0 && (
+        <p className="hint warn" role="status" data-testid="copy-text-unkeyable">
+          {noMorse.join(" ")} {noMorse.length === 1 ? "has" : "have"} no Morse and {noMorse.length === 1 ? "is" : "are"}{" "}
+          left out.
+        </p>
+      )}
 
-          <div className="fieldrow">
-            <label htmlFor="ct-text">Text</label>
-            <SlotMenu label="Insert" user={user} onPick={(slot) => insert(slotValue(slot, user))} />
-            <DrillPicker
-              drills={drills}
-              onPick={(d) => {
-                setText(breakLines(d.text));
-                box.current?.focus();
-              }}
-            />
+      {script && lines.length > 0 && (
+        <FieldHead label="You are" id="ct-you-label">
+          <div className="modeswitch" role="group" aria-labelledby="ct-you-label" data-testid="copy-text-you">
+            {([0, 1] as const).map((st) => (
+              <TipButton
+                key={st}
+                tip={`Station ${st + 1}${callOf(st) ? `, ${callOf(st)}` : ""}`}
+                aria-pressed={you === st}
+                onClick={() => setYouPick(st)}
+              >
+                {callOf(st) ?? st + 1}
+              </TipButton>
+            ))}
           </div>
-          <textarea
-            id="ct-text"
-            ref={box}
-            rows={12}
-            spellCheck={false}
-            value={text}
-            placeholder={"CQ CQ DE (your call) K\n\n(your call) DE W1AW K"}
-            onChange={field.onChange}
-            onPaste={paste}
-            data-testid="copy-text-box"
-          />
-          {unset && (
-            <p className="hint warn" role="status" data-testid="unset-notes">
-              <UnsetNotesText unset={unset} onConfigure={props.onConfigureUser} />
-            </p>
-          )}
-          {noMorse.length > 0 && (
-            <p className="hint warn" role="status" data-testid="copy-text-unkeyable">
-              {noMorse.join(" ")} {noMorse.length === 1 ? "has" : "have"} no Morse and {noMorse.length === 1 ? "is" : "are"}{" "}
-              left out.
-            </p>
-          )}
+        </FieldHead>
+      )}
 
-          {script && lines.length > 0 && (
-            <div className="fieldrow">
-              <span className="caption" id="ct-you-label">
-                You are
-              </span>
-              <div className="modeswitch" role="group" aria-labelledby="ct-you-label" data-testid="copy-text-you">
-                {([0, 1] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    aria-pressed={you === st}
-                    title={`Station ${st + 1}${callOf(st) ? `, ${callOf(st)}` : ""}`}
-                    onClick={() => setYouPick(st)}
-                  >
-                    {callOf(st) ?? st + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+      {lines.length > 0 && (
+        <>
+          <FieldHead label="Who sends each line" id="ct-lines-label" />
+          <ol className="copyturns" aria-labelledby="ct-lines-label" data-testid="copy-text-lines">
+            {lines.map((l, i) => (
+              <li key={i} data-station={stations[i]}>
+                <div className="modeswitch" role="group" aria-label={`Station of line ${i + 1}`}>
+                  {([0, 1] as const).map((st) => (
+                    <TipButton
+                      key={st}
+                      tip={`Station ${st + 1}${callOf(st) ? `, ${callOf(st)}` : ""}`}
+                      aria-pressed={stations[i] === st}
+                      onClick={() => pick(i, st)}
+                    >
+                      {callOf(st) ?? st + 1}
+                    </TipButton>
+                  ))}
+                </div>
+                <span className="turntext">{l}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
-          {lines.length > 0 && (
-            <>
-              <div className="fieldrow">
-                <span className="caption" id="ct-lines-label">
-                  Who sends each line
-                </span>
-              </div>
-              <ol className="copyturns" aria-labelledby="ct-lines-label" data-testid="copy-text-lines">
-                {lines.map((l, i) => (
-                  <li key={i} data-station={stations[i]}>
-                    <div className="modeswitch" role="group" aria-label={`Station of line ${i + 1}`}>
-                      {([0, 1] as const).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          aria-pressed={stations[i] === st}
-                          title={`Station ${st + 1}${callOf(st) ? `, ${callOf(st)}` : ""}`}
-                          onClick={() => pick(i, st)}
-                        >
-                          {callOf(st) ?? st + 1}
-                        </button>
-                      ))}
-                    </div>
-                    <span className="turntext">{l}</span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-
-          <div className="confirm">
-            <button onClick={props.onCancel}>Cancel</button>
-            {/* Says what it does: on the QSO page the script starts at once; on
-                the Copy page it is loaded, ready to play. */}
-            <button className="primary" data-testid="copy-text-start" disabled={empty} onClick={start}>
-              {script ? "Start" : "Load"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+      <DialogButtons cancel={props.onCancel}>
+        {/* Says what it does: on the QSO page the script starts at once; on
+            the Copy page it is loaded, ready to play. */}
+        <button className="primary" data-testid="copy-text-start" disabled={empty} onClick={start}>
+          {script ? "Start" : "Load"}
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }

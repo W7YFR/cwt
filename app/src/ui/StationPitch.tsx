@@ -3,14 +3,14 @@
  * range; this sets one station to the pitch you choose.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { sendScript } from "@/copy/generate";
 import type { Fist } from "@/timing/fist";
 import type { Speed } from "@/qso/speed";
 import { PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_STEP_HZ } from "@/qso/station";
 import { IconPlay, IconStop } from "./Icons";
 import { useLoop } from "./usePreview";
-import { Modal } from "./Modal";
+import { Dialog, DialogButtons } from "./kit/Dialog";
 import { ownsEnter } from "./modKey";
 
 export function StationPitchDialog({
@@ -58,68 +58,59 @@ export function StationPitchDialog({
     gainDb,
   );
   const slider = useRef<HTMLInputElement>(null);
-  // Straight onto the slider: the arrow keys move it a step at a time.
-  useEffect(() => slider.current?.focus(), []);
+  // Focus goes straight onto the slider: the arrow keys move it a step at a time.
   return (
-    <Modal onClose={onCancel} labelledBy="stationpitch-title">
-      <div
-        className="sheet"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onCancel();
-        }}
-      >
-        <div
-          className="dialog stationpitch"
-          data-testid="station-pitch"
-          onKeyDown={(e) => {
-            // A focused button keeps its own Enter: Preview plays, Cancel cancels.
-            if (e.key === "Enter" && !ownsEnter(e.target)) onSet(value);
+    <Dialog
+      title={`${call}'s pitch`}
+      testId="station-pitch"
+      className="stationpitch"
+      focus={slider}
+      onClose={onCancel}
+      onKeyDown={(e) => {
+        // A focused button keeps its own Enter: Preview plays, Cancel cancels.
+        if (e.key === "Enter" && !ownsEnter(e.target)) onSet(value);
+      }}
+    >
+      <p className="hint">{note}</p>
+      <div className="group">
+        <label htmlFor="station-pitch-hz">
+          Pitch <output aria-live="off">{value} Hz</output>
+        </label>
+        <input
+          ref={slider}
+          type="range"
+          id="station-pitch-hz"
+          min={PITCH_MIN_HZ}
+          max={PITCH_MAX_HZ}
+          step={PITCH_STEP_HZ}
+          value={value}
+          aria-valuetext={`${value} Hz`}
+          onChange={(e) => setValue(Number(e.target.value))}
+        />
+      </div>
+      <div className="previewrow">
+        <button
+          type="button"
+          data-testid="station-pitch-preview"
+          aria-pressed={preview}
+          onClick={() => {
+            // From the click itself: a browser starts audio only from one.
+            if (!preview) {
+              onPreview();
+              loop.wake();
+            }
+            setPreview(!preview);
           }}
         >
-          <h2 id="stationpitch-title">{call}'s pitch</h2>
-          <p className="hint">{note}</p>
-          <div className="group">
-            <label htmlFor="station-pitch-hz">
-              Pitch <output aria-live="off">{value} Hz</output>
-            </label>
-            <input
-              ref={slider}
-              type="range"
-              id="station-pitch-hz"
-              min={PITCH_MIN_HZ}
-              max={PITCH_MAX_HZ}
-              step={PITCH_STEP_HZ}
-              value={value}
-              aria-valuetext={`${value} Hz`}
-              onChange={(e) => setValue(Number(e.target.value))}
-            />
-          </div>
-          <div className="previewrow">
-            <button
-              type="button"
-              data-testid="station-pitch-preview"
-              aria-pressed={preview}
-              onClick={() => {
-                // From the click itself: a browser starts audio only from one.
-                if (!preview) {
-                  onPreview();
-                  loop.wake();
-                }
-                setPreview(!preview);
-              }}
-            >
-              <i className="ico">{preview ? <IconStop /> : <IconPlay />}</i>
-              Preview
-            </button>
-          </div>
-          <div className="confirm">
-            <button onClick={onCancel}>Cancel</button>
-            <button className="primary" data-testid="station-pitch-set" onClick={() => onSet(value)}>
-              Set
-            </button>
-          </div>
-        </div>
+          <i className="ico">{preview ? <IconStop /> : <IconPlay />}</i>
+          Preview
+        </button>
       </div>
-    </Modal>
+      <DialogButtons cancel={onCancel}>
+        <button className="primary" data-testid="station-pitch-set" onClick={() => onSet(value)}>
+          Set
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }

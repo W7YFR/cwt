@@ -20,6 +20,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { SLOT_LABELS, groupDrills, type Drill, type DrillGroup } from "@/drills";
 import { loadOpenDrillGroups, saveOpenDrillGroups } from "@/io/storage";
 import { IconDice } from "@/ui/Icons";
+import { TipButton, TipText } from "./Controls";
 
 export interface DrillPickerProps {
   drills: readonly Drill[];
@@ -158,13 +159,12 @@ export function DrillPicker({ drills, onPick, floating = false }: DrillPickerPro
 
   /** The die on a group or a section header. */
   const dice = (from: readonly Drill[], name: string, testId: string) => (
-    <button
-      type="button"
+    <TipButton
       className="drilldice"
       tabIndex={-1}
-      aria-label={`Random drill from ${name}`}
-      title={`Random drill from ${name}`}
-      data-testid={testId}
+      label={`Random drill from ${name}`}
+      tip={`Random drill from ${name}`}
+      testId={testId}
       disabled={!pickable(from).length}
       // Keep the focus in the list, where the keys are read.
       onMouseDown={(e) => e.preventDefault()}
@@ -174,7 +174,7 @@ export function DrillPicker({ drills, onPick, floating = false }: DrillPickerPro
       }}
     >
       <IconDice />
-    </button>
+    </TipButton>
   );
 
   const setGroupOpen = (key: string, expand: boolean) => {
@@ -341,7 +341,8 @@ export function DrillPicker({ drills, onPick, floating = false }: DrillPickerPro
                   <div role="group">
                     {g.sections.map((s) => {
                       const option = (d: Drill, level: number) => (
-                        <div
+                        <TipText
+                          as="div"
                           key={d.id}
                           id={rowId(d.id)}
                           role="treeitem"
@@ -350,13 +351,14 @@ export function DrillPicker({ drills, onPick, floating = false }: DrillPickerPro
                           aria-disabled={d.missing?.length ? true : undefined}
                           className="drill"
                           data-active={active?.key === d.id}
-                          data-testid={`drill-option-${d.id}`}
-                          title={needs(d) ?? d.text}
+                          testId={`drill-option-${d.id}`}
+                          tip={needs(d) ?? d.text}
+                          focusable={false}
                           onMouseMove={() => setActiveKey(d.id)}
                           onClick={() => pick(d)}
                         >
                           {d.text}
-                        </div>
+                        </TipText>
                       );
                       if (!s.name) return s.drills.map((d) => option(d, 2));
                       const sKey = sectionKey(g, s.name);

@@ -3,13 +3,13 @@
  * It takes no settings over MIDI, so the setup steps say what to set on the
  * Morserino itself. See capture/morserino.ts. */
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { connectAdapter, disconnectAdapter, setMorserinoPrefs, type AdapterState } from "@/capture/adapter";
 import { morserinoOn, onMorserino } from "@/devtools";
 import { ActionGroup, Check } from "./Controls";
-import { Modal } from "./Modal";
 import { useSettings } from "./SettingsDrawer";
 import { useAdapter } from "./useAdapter";
+import { Dialog, DialogButtons } from "./kit/Dialog";
 import { ConnectedBadge, NO_MIDI, useSpeed } from "./VailAdapter";
 
 const ABOUT =
@@ -45,46 +45,29 @@ function statusText(s: AdapterState): string | null {
 
 /** What to set on the Morserino, before Connect. Over the Settings drawer. */
 function SetupDialog({ wpm, onConnect, onCancel }: { wpm: number; onConnect(): void; onCancel(): void }): React.ReactElement {
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    box.current?.focus();
-  }, []);
   return (
-    <Modal onClose={onCancel} labelledBy="morserino-setup-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onCancel();
-        }}
-      >
-        <div className="dialog" data-testid="morserino-setup" tabIndex={-1} ref={box}>
-          <h2 id="morserino-setup-title">Set up your Morserino</h2>
-          <p>You need a Morserino-32 Pocket with firmware that has the USB Keying setting. Other models can&rsquo;t connect.</p>
-          <ol className="steps">
-            <li>Plug the Morserino into this computer with a USB cable.</li>
-            <li>
-              In the Morserino&rsquo;s CW Keyer settings, set <b>USB Keying</b> to <b>MIDI Keyer</b>.
-            </li>
-            <li>
-              Set the Morserino&rsquo;s speed to <b>{wpm} WPM</b>. That is your character speed here, and your sending is
-              graded at your character speed. If you change one speed, change the other to match.
-            </li>
-            <li>
-              Start <b>CW Keyer</b> on the Morserino, and stay in CW Keyer while you use this site. The Morserino
-              disconnects when you leave CW Keyer.
-            </li>
-          </ol>
-          <div className="confirm">
-            <button type="button" data-testid="morserino-setup-cancel" onClick={onCancel}>
-              Cancel
-            </button>
-            <button type="button" className="primary" data-testid="morserino-setup-connect" onClick={onConnect}>
-              Connect
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+    <Dialog title="Set up your Morserino" testId="morserino-setup" overdrawer onClose={onCancel}>
+      <p>You need a Morserino-32 Pocket with firmware that has the USB Keying setting. Other models can&rsquo;t connect.</p>
+      <ol className="steps">
+        <li>Plug the Morserino into this computer with a USB cable.</li>
+        <li>
+          In the Morserino&rsquo;s CW Keyer settings, set <b>USB Keying</b> to <b>MIDI Keyer</b>.
+        </li>
+        <li>
+          Set the Morserino&rsquo;s speed to <b>{wpm} WPM</b>. That is your character speed here, and your sending is
+          graded at your character speed. If you change one speed, change the other to match.
+        </li>
+        <li>
+          Start <b>CW Keyer</b> on the Morserino, and stay in CW Keyer while you use this site. The Morserino
+          disconnects when you leave CW Keyer.
+        </li>
+      </ol>
+      <DialogButtons cancel={onCancel} cancelTestId="morserino-setup-cancel">
+        <button type="button" className="primary" data-testid="morserino-setup-connect" onClick={onConnect}>
+          Connect
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }
 

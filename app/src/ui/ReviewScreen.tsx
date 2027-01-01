@@ -33,7 +33,7 @@ import {
   ViewControls,
   fitSpeed,
 } from "./Controls";
-import { DownloadItem, MenuHeading, OpenFileItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { DownloadItem, MenuHeading, OpenFileItem, QuickChip } from "./Toolbar";
 import { ShareItem, showsSend } from "./Share";
 import { useAdapterSpeed } from "./useAdapter";
 import { modalOpen } from "./Modal";
@@ -41,8 +41,8 @@ import { oneKeysOn } from "./oneKeys";
 import { ACCEPTED } from "@/capture/file";
 import { OPEN_FILE_CLOSED, OPEN_FILE_HELP } from "./copy";
 import { fmtGain, fmtSpeed, fmtTolerance } from "./format";
-import { MicChip, PageSettings, SettingsButton } from "./SettingsDrawer";
-import { PageHelp, type KeyGroup } from "./Help";
+import { MicChip } from "./SettingsDrawer";
+import type { KeyGroup } from "./Help";
 import { ZenMode } from "./ZenMode";
 import { pacedEnd, pacedStart, recordLimit } from "./pacing";
 import { RECORD_MODES, modeOf, modePatch } from "./mode";
@@ -50,8 +50,9 @@ import { FollowSending } from "./FollowSending";
 import { ModeSwitch, RecordBar, asksForMic } from "./Record";
 import { Report } from "./Report";
 import { Scores } from "./Scores";
-import { HomeButton } from "./Wordmark";
-import { PageSwitch, type Page } from "./PageSwitch";
+import { SpeedChip } from "./kit/chips";
+import { PageFrame } from "./kit/PageFrame";
+import type { Page } from "./PageSwitch";
 import { MIC_SOURCE, MORSERINO_SOURCE, blankTake, isBlankTake, isKeyedSource, isLiveSource } from "@/io/take";
 import { reviewTake } from "@/timing";
 import { recentCount, runOrder } from "./runOrder";
@@ -816,14 +817,14 @@ export function ReviewScreen({
 
   return (
     <>
-      <header>
-        {/* The name is the way home. Leaving mid-take would drop the
-            recording on the floor. */}
-        <HomeButton onHome={onBack} disabled={recording} />
-        {onPage && <PageSwitch page="practice" onPage={onPage} disabled={recording} />}
-        {/* The corner of the header, at the end of its first line: the
-            microphone in use, then Settings. */}
-        <div className="cornergroup">
+      {/* The name is the way home. Leaving mid-take would drop the
+          recording on the floor. */}
+      <PageFrame
+        page="practice"
+        onPage={onPage}
+        onHome={onBack}
+        busy={recording}
+        mic={
           <MicChip
             ask={asksForMic(rec)}
             devices={rec.devices}
@@ -832,160 +833,143 @@ export function ReviewScreen({
             profileId={profileId}
             keyed={rec.keyed}
           />
-          <PageHelp title="Send" guide={SEND_GUIDE} keys={SEND_KEYS} />
-          <SettingsButton />
-        </div>
-
-        <Toolbar
-          actions={
-            <>
-              <RecordBar
-                rec={rec}
-                appliesToTake={isLiveSource(loaded.take.source)}
-                leadLeft={leadLeft}
-                onClear={blank && !settings.expected && settings.times === 1 ? undefined : onClear}
-                onNewSession={() => setStarting(true)}
-                onDrill={(d) => {
-                  if (!blank) {
-                    setStartWith(d.text);
-                    setStarting(true);
-                    return;
-                  }
-                  onNewSession({
-                    expected: d.text,
-                    charWpm: settings.charWpm,
-                    farnsworthWpm: Math.min(settings.farnsworthWpm, settings.charWpm),
-                    times: settings.times,
-                  });
+        }
+        guide={SEND_GUIDE}
+        keys={SEND_KEYS}
+        actions={
+          <>
+            <RecordBar
+              rec={rec}
+              appliesToTake={isLiveSource(loaded.take.source)}
+              leadLeft={leadLeft}
+              onClear={blank && !settings.expected && settings.times === 1 ? undefined : onClear}
+              onNewSession={() => setStarting(true)}
+              onDrill={(d) => {
+                if (!blank) {
+                  setStartWith(d.text);
+                  setStarting(true);
+                  return;
+                }
+                onNewSession({
+                  expected: d.text,
+                  charWpm: settings.charWpm,
+                  farnsworthWpm: Math.min(settings.farnsworthWpm, settings.charWpm),
+                  times: settings.times,
+                });
+              }}
+              /* Drawn by the bar, on the row it shares with the note about
+                 how the file is being read. */
+              source={loaded.take.source}
+            />
+            {status && <span className="hint">{status}</span>}
+          </>
+        }
+        chips={
+          <>
+            <SpeedChip value={fmtSpeed(settings)} running={recording}>
+              <Section name="speed" title="Speed">
+                <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
+              </Section>
+            </SpeedChip>
+            <QuickChip id="mode" label="Mode" value={modeName} width={460} tab="page" locked={recording}>
+              <Section name="mode" title="Mode">
+                <div className="group">
+                  <span className="caption">Record in</span>
+                  <ModeSwitch mode={modeOf(settings)} onMode={(m) => onChange(modePatch(m))} />
+                </div>
+                <ModeOptions mode={modeOf(settings)} settings={settings} onChange={onChange} />
+              </Section>
+            </QuickChip>
+            <QuickChip id="tolerance" label="Tolerance" value={fmtTolerance(settings.tolerance).trim()} widest="60%" tab="page" locked={recording}>
+              <Section name="tolerance" title="Grading">
+                <ToleranceSlider tolerance={settings.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
+              </Section>
+            </QuickChip>
+            <QuickChip id="volume" label="Volume" value={fmtGain(settings.gainDb).trim()} widest="+42 dB" tab="sound">
+              <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
+            </QuickChip>
+          </>
+        }
+        more={
+          <>
+            {/* A recording carries its own speed, and only the attempt that
+                starts a session gets to set one — so a file can begin a
+                session but never join one. */}
+            <OpenFileItem
+              label="Open a recording…"
+              accept={ACCEPTED}
+              testId="open-file"
+              disabled={!blank || recording}
+              title={blank ? OPEN_FILE_HELP : OPEN_FILE_CLOSED}
+              onFile={onFile}
+            />
+            <MenuHeading>Download</MenuHeading>
+            <DownloadItem label="Your audio" disabled={blank} title="The recording, as made" onClick={() => void downloadYou()} />
+            <DownloadItem
+              label="Target audio"
+              title="Perfect keying of the message, rendered at the current speed"
+              onClick={() => void downloadTarget()}
+            />
+            <DownloadItem label="Chart PNG" title="The whole analysis, not just the visible part" onClick={downloadPng} />
+            <DownloadItem
+              label="JSON report"
+              disabled={blank}
+              title="Every number on this page as JSON, graded at the settings now set — so sessions stack up into a trend"
+              onClick={downloadJson}
+            />
+            <ShareItem page="practice" />
+          </>
+        }
+        settingsLocked={recording}
+        settings={[
+          { id: "page", label: "Send", scope: "Only on the Send page.", content: <SendSettings settings={settings} onChange={onChange} /> },
+          {
+            id: "sound",
+            label: "Sound",
+            scope: "Volume is the same on every page.",
+            content: (
+              <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
+            ),
+          },
+          {
+            id: "speed",
+            label: "Speed",
+            scope: "The same on the Send and QSO pages.",
+            content: (
+              <Section name="speed" title="Speed">
+                <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
+              </Section>
+            ),
+          },
+          {
+            id: "microphone",
+            label: "Input",
+            content: (
+              <MicrophoneSection
+                audio={{
+                  devices: rec.devices,
+                  deviceId,
+                  onDeviceChange,
+                  profiles,
+                  profileId,
+                  onProfileChange: chooseProfile,
+                  appliesToTake: loaded.take.source === MIC_SOURCE,
+                  keyedTake: !isKeyedSource(loaded.take.source)
+                    ? null
+                    : loaded.take.source === MORSERINO_SOURCE
+                      ? "morserino"
+                      : "vail",
+                  rereading,
+                  onCalibrate,
+                  needAccess: rec.needAccess,
+                  onAllow: () => void rec.grantAccess(),
                 }}
-                /* Drawn by the bar, on the row it shares with the note about
-                   how the file is being read. */
-                source={loaded.take.source}
               />
-              {status && <span className="hint">{status}</span>}
-            </>
-          }
-          chips={
-            <>
-              <QuickChip id="speed" label="Speed" value={fmtSpeed(settings)} widest={WIDEST_SPEED} tab="speed" locked={recording}>
-                <Section name="speed" title="Speed">
-                  <div className="panelgroups">
-                    <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="mode" label="Mode" value={modeName} width={460} tab="page" locked={recording}>
-                <Section name="mode" title="Mode">
-                  <div className="panelgroups">
-                    <div className="group">
-                      <span className="caption">Record in</span>
-                      <ModeSwitch mode={modeOf(settings)} onMode={(m) => onChange(modePatch(m))} />
-                    </div>
-                    <ModeOptions mode={modeOf(settings)} settings={settings} onChange={onChange} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="tolerance" label="Tolerance" value={fmtTolerance(settings.tolerance).trim()} widest="60%" tab="page" locked={recording}>
-                <Section name="tolerance" title="Grading">
-                  <div className="panelgroups">
-                    <ToleranceSlider tolerance={settings.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="volume" label="Volume" value={fmtGain(settings.gainDb).trim()} widest="+42 dB" tab="sound">
-                <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
-              </QuickChip>
-            </>
-          }
-          more={
-            <>
-              {/* A recording carries its own speed, and only the attempt that
-                  starts a session gets to set one — so a file can begin a
-                  session but never join one. */}
-              <OpenFileItem
-                label="Open a recording…"
-                accept={ACCEPTED}
-                testId="open-file"
-                disabled={!blank || recording}
-                title={blank ? OPEN_FILE_HELP : OPEN_FILE_CLOSED}
-                onFile={onFile}
-              />
-              <MenuHeading>Download</MenuHeading>
-              <DownloadItem label="Your audio" disabled={blank} title="The recording, as made" onClick={() => void downloadYou()} />
-              <DownloadItem
-                label="Target audio"
-                title="Perfect keying of the message, rendered at the current speed"
-                onClick={() => void downloadTarget()}
-              />
-              <DownloadItem label="Chart PNG" title="The whole analysis, not just the visible part" onClick={downloadPng} />
-              <DownloadItem
-                label="JSON report"
-                disabled={blank}
-                title="Every number on this page as JSON, graded at the settings now set — so sessions stack up into a trend"
-                onClick={downloadJson}
-              />
-              <ShareItem page="practice" />
-            </>
-          }
-        />
-      </header>
-
-      {/* The page, a landmark. Its parts stay the app's own rows, as before. */}
-      <main className="pagemain">
-          <h2 className="visually-hidden">Send</h2>
-
-        <PageSettings
-          locked={recording}
-          tabs={[
-            { id: "page", label: "Send", scope: "Only on the Send page.", content: <SendSettings settings={settings} onChange={onChange} /> },
-            {
-              id: "sound",
-              label: "Sound",
-              scope: "Volume is the same on every page.",
-              content: (
-                <SendSound gainDb={settings.gainDb} onGainDb={(gainDb) => onChange({ gainDb })} />
-              ),
-            },
-            {
-              id: "speed",
-              label: "Speed",
-              scope: "The same on the Send and QSO pages.",
-              content: (
-                <Section name="speed" title="Speed">
-                  <div className="panelgroups">
-                    <SpeedSliders charWpm={settings.charWpm} farnsworthWpm={settings.farnsworthWpm} onChange={onChange} />
-                  </div>
-                </Section>
-              ),
-            },
-            {
-              id: "microphone",
-              label: "Input",
-              content: (
-                <MicrophoneSection
-                  audio={{
-                    devices: rec.devices,
-                    deviceId,
-                    onDeviceChange,
-                    profiles,
-                    profileId,
-                    onProfileChange: chooseProfile,
-                    appliesToTake: loaded.take.source === MIC_SOURCE,
-                    keyedTake: !isKeyedSource(loaded.take.source)
-                      ? null
-                      : loaded.take.source === MORSERINO_SOURCE
-                        ? "morserino"
-                        : "vail",
-                    rereading,
-                    onCalibrate,
-                    needAccess: rec.needAccess,
-                    onAllow: () => void rec.grantAccess(),
-                  }}
-                />
-              ),
-            },
-          ]}
-        />
+            ),
+          },
+        ]}
+        main="bands"
+      >
 
         {/* Locked while a take runs, with the scores, the report, the settings
             panel and the header's corner. What is sent, how fast and against
@@ -1200,7 +1184,7 @@ export function ReviewScreen({
             onFocus={setFocus}
           />
         )}
-      </main>
+      </PageFrame>
     </>
   );
 }

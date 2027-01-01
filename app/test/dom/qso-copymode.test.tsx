@@ -97,7 +97,7 @@ describe("copy mode options", () => {
     // Spaces aside: lined up with the station's answer, which varies, your
     // copy can take a column's space between its characters.
     expect(row($(".qsolog .graded")!, "yourcopy").replace(/ /g, "")).toBe("W7YFRDE");
-    expect($('[data-testid="qso-stop"]'), "Enter did not stop the session").not.toBeNull();
+    expect($('[data-testid="qso-stop"]:not(:disabled)'), "Enter did not stop the session").not.toBeNull();
 
   });
 

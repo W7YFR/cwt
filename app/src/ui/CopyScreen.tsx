@@ -88,30 +88,34 @@ import {
   usePitchRange,
   KeyStyleGroup,
   KeyMark,
-  paddleLabel,
   STRAIGHT_SPEED_HELP,
   useKeyStyle,
   SpeedSliders,
+  TipButton,
+  TipText,
 } from "./Controls";
 import { Graded, RightOnly, SentMarks, YourCopy, YourMarks, type SentAttrs } from "./Graded";
-import { IconEdit, IconPause, IconPlay, IconStop, IconUpload } from "./Icons";
-import { PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
-import { PageHelp, type KeyGroup } from "./Help";
+import { IconPause, IconPlay, IconUpload } from "./Icons";
+import { useSettings } from "./SettingsDrawer";
+import type { KeyGroup } from "./Help";
 import { NEEDS_BAND, NEEDS_BAND_ON, NEEDS_LINES_COPY, NEEDS_SLOTS, NOT_AT_END } from "./copy";
-import { DownloadItem, MenuHeading, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { DownloadItem, MenuHeading, QuickChip } from "./Toolbar";
 import { ShareItem, showsScript, takeStartAsk } from "./Share";
 import { modalOpen } from "./Modal";
 import { oneKeysOn } from "./oneKeys";
 import { CopyText } from "./CopyText";
 import { CopyWhole } from "./CopyWhole";
-import { PageSwitch, type Page } from "./PageSwitch";
+import type { Page } from "./PageSwitch";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { StationPitchDialog } from "./StationPitch";
 import { usePreview } from "./usePreview";
 import { isRecording, readRecording } from "./readRecording";
 import { SentText, Slots, SlotsAsText, SlotsLocked, SlotsPast } from "./Slots";
 import { onPhone, useHeadphones } from "./useHeadphones";
-import { HomeButton } from "./Wordmark";
+import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
+import { PageFrame } from "./kit/PageFrame";
+import { EditLineButton, LineEnd, LineSpeed, LogLine, PlayLineButton } from "./kit/LogLine";
+import { StatusHead } from "./kit/StatusHead";
 import { ALT, MOD, modOf } from "./modKey";
 
 /** What the page calls text pasted or typed in. */
@@ -1697,16 +1701,13 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     const on =
       typeof playing === "object" && playing !== null && playing.from === over.t0 && playing.to === over.t1;
     return (
-      <button
-        type="button"
-        className="iconbtn qsoplay"
-        data-testid="copy-line-play"
-        aria-label={on ? "Stop" : `Play line ${i + 1}`}
-        title={on ? "Stop" : "Play this line"}
-        onClick={() => (on ? player.stop() : playPart(over.t0, over.t1))}
-      >
-        {on ? <IconStop /> : <IconPlay />}
-      </button>
+      <PlayLineButton
+        n={i + 1}
+        playing={on}
+        testId="copy-line-play"
+        onPlay={() => playPart(over.t0, over.t1)}
+        onStop={() => player.stop()}
+      />
     );
   };
 
@@ -1720,35 +1721,21 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       : measuredLines?.[i];
     if (!speed) return null;
     return (
-      <span
-        className="lwpm"
-        data-testid="copy-line-wpm"
-        title={sent ? undefined : "Measured from the recording"}
-      >
-        {line && <KeyMark fist={sent!.stations[line.station]!.fist} />}
-        {fmtSpeed(speed)}
-      </span>
+      <LineSpeed
+        wpm={speed}
+        testId="copy-line-wpm"
+        tip={sent ? undefined : "Measured from the recording"}
+        marks={line && <KeyMark fist={sent!.stations[line.station]!.fist} />}
+      />
     );
   };
 
+  /** Whether the lines' ends have room for Edit. */
+  const editSlot = allowEdits && linesShow === "copy" && !atTheEnd;
   /** Edit, on a locked copy of the attempt under way. */
   const lineEdit = (i: number): React.ReactElement | null => {
-    if (!allowEdits || linesShow !== "copy" || atTheEnd) return null;
-    // Its place kept on a line that cannot be edited, so every line's speed
-    // and play button line up.
-    if (!lines[i]?.locked) return <span className="lspace" aria-hidden="true" />;
-    return (
-      <button
-        type="button"
-        className="iconbtn qsoplay"
-        data-testid="copy-line-edit"
-        aria-label="Edit my copy"
-        title="Edit my copy"
-        onClick={() => setLine(i, { locked: false })}
-      >
-        <IconEdit />
-      </button>
-    );
+    if (!editSlot || !lines[i]?.locked) return null;
+    return <EditLineButton testId="copy-line-edit" onEdit={() => setLine(i, { locked: false })} />;
   };
 
   /** Option+L or Alt+L: back to the start of the line where the recording
@@ -1833,19 +1820,18 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
   const fresh = !!kept && kept.reached === 0 && pos === 0;
 
   const skip = (label: string, title: string, run: () => void, testId: string) => (
-    <button type="button" aria-label={title} title={title} data-testid={testId} disabled={!rec} onClick={run}>
+    <TipButton label={title} tip={title} testId={testId} disabled={!rec} onClick={run}>
       {label}
-    </button>
+    </TipButton>
   );
 
   /** A button that plays the selected slot's letter or word. A press keeps
    *  you in the slot. */
   const slotPlay = (label: string, title: string, run: () => void, testId: string) => (
-    <button
-      type="button"
-      aria-label={title}
-      title={title}
-      data-testid={testId}
+    <TipButton
+      label={title}
+      tip={title}
+      testId={testId}
       disabled={!rec || !selected}
       onMouseDown={(ev) => ev.preventDefault()}
       onClick={run}
@@ -1854,7 +1840,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
         <IconPlay />
       </i>
       {label}
-    </button>
+    </TipButton>
   );
 
   const current = kept ? scoreOf(kept.attempts[attempt]!) : { right: 0, total: 0 };
@@ -1869,63 +1855,59 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
      is open. */
   const makeSection = (
     <Section name="make" title="Generate QSO">
-      <div className="panelgroups">
-        <ChoiceGroup
-          id="copy-kind"
-          label="Kind"
-          help={KIND_HELP}
-          value={kind}
-          options={KINDS}
-          onChange={(v) => setKind(v as Kind)}
-        />
-        <ChoiceGroup
-          id="copy-run-qsos"
-          label="QSOs in a run"
-          help={RUN_QSOS_HELP}
-          value={String(runQsos)}
-          options={RUN_QSOS}
-          onChange={(v) => setRunQsos(Number(v))}
-        />
-        <ChoiceGroup
-          id="copy-qso-length"
-          label="How much the station sends"
-          help={QSO_LENGTH_HELP}
-          value={qsoLength}
-          options={QSO_LENGTHS}
-          onChange={(v) => setQsoLength(v as Length)}
-        />
-        <KeyStyleGroup ks={keyStyle} />
-        <ChoiceGroup
-          id="copy-gap"
-          label="Between lines"
-          help={GAP_HELP}
-          value={gap}
-          options={GAPS}
-          onChange={(v) => setGap(v as Gap)}
-        />
-      </div>
+      <ChoiceGroup
+        id="copy-kind"
+        label="Kind"
+        help={KIND_HELP}
+        value={kind}
+        options={KINDS}
+        onChange={(v) => setKind(v as Kind)}
+      />
+      <ChoiceGroup
+        id="copy-run-qsos"
+        label="QSOs in a run"
+        help={RUN_QSOS_HELP}
+        value={String(runQsos)}
+        options={RUN_QSOS}
+        onChange={(v) => setRunQsos(Number(v))}
+      />
+      <ChoiceGroup
+        id="copy-qso-length"
+        label="How much the station sends"
+        help={QSO_LENGTH_HELP}
+        value={qsoLength}
+        options={QSO_LENGTHS}
+        onChange={(v) => setQsoLength(v as Length)}
+      />
+      <KeyStyleGroup ks={keyStyle} />
+      <ChoiceGroup
+        id="copy-gap"
+        label="Between lines"
+        help={GAP_HELP}
+        value={gap}
+        options={GAPS}
+        onChange={(v) => setGap(v as Gap)}
+      />
     </Section>
   );
   const speedSection = (
     <Section name="speed" title="Speed">
-      <div className="panelgroups">
-        <ChoiceGroup
-          id="copy-speed"
-          label="Speed"
-          help={SPEED_HELP}
-          value={speedChoice}
-          options={SPEEDS}
-          onChange={(v) => setSpeedChoice(v as SpeedChoice)}
-        />
-        <SpeedSliders charWpm={mine.charWpm} farnsworthWpm={mine.farnsworthWpm} onChange={setMine} charHelp={STRAIGHT_SPEED_HELP} />
-        <Check
-          id="copy-recording-at-mine"
-          label="Play an opened recording at my speeds"
-          help={AT_MINE_HELP}
-          checked={atMine}
-          onChange={setAtMine}
-        />
-      </div>
+      <ChoiceGroup
+        id="copy-speed"
+        label="Speed"
+        help={SPEED_HELP}
+        value={speedChoice}
+        options={SPEEDS}
+        onChange={(v) => setSpeedChoice(v as SpeedChoice)}
+      />
+      <SpeedSliders charWpm={mine.charWpm} farnsworthWpm={mine.farnsworthWpm} onChange={setMine} charHelp={STRAIGHT_SPEED_HELP} />
+      <Check
+        id="copy-recording-at-mine"
+        label="Play an opened recording at my speeds"
+        help={AT_MINE_HELP}
+        checked={atMine}
+        onChange={setAtMine}
+      />
     </Section>
   );
   const soundSection = (
@@ -1940,176 +1922,158 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     </SoundSection>
   );
   const kindLabel = KINDS.find((k) => k.value === kind)!.label;
-  const bandName = anyAdded(soundShown) ? "On" : "Clean";
 
   return (
     <>
-      <header>
-        <HomeButton onHome={onHome} />
-        <PageSwitch page="copy" onPage={onPage} />
-        <div className="cornergroup">
-          <PageHelp title="Copy" guide={COPY_GUIDE} keys={atTheEnd ? WHOLE_KEYS : COPY_KEYS} />
-          <SettingsButton />
-        </div>
+      <PageFrame
+        page="copy"
+        onPage={onPage}
+        onHome={onHome}
+        guide={COPY_GUIDE}
+        keys={atTheEnd ? WHOLE_KEYS : COPY_KEYS}
+        actions={
+          <>
 
-        <Toolbar
-          actions={
-            <>
-
-              <button
-                className={rec ? undefined : "primary"}
-                data-testid="copy-new"
-                disabled={reading || playing !== null}
-                title={`Generate a new QSO to copy: ${KINDS.find((k) => k.value === kind)!.label}, as the settings have it`}
-                onClick={makeExchange}
+            <TipButton
+              className={rec ? undefined : "primary"}
+              testId="copy-new"
+              disabled={reading || playing !== null}
+              tip={`Generate a new QSO to copy: ${KINDS.find((k) => k.value === kind)!.label}, as the settings have it`}
+              onClick={makeExchange}
+            >
+              Generate QSO
+            </TipButton>
+            <TipButton
+              testId="copy-text-open"
+              disabled={reading || playing !== null}
+              tip="Paste or type a QSO of your own to copy, sent in CW"
+              onClick={editText}
+            >
+              Script
+            </TipButton>
+            {/* Always here, as on the other pages. Off while the recording plays
+                or before there is one. */}
+            <TipButton
+              testId="copy-clear"
+              disabled={!rec || reading || playing !== null}
+              tip="Close this QSO and clear every attempt"
+              onClick={clear}
+            >
+              Clear
+            </TipButton>
+            {/* What acts on your attempts. Always here, so nothing moves;
+                off until there is a copy to check. */}
+            <span className="toolsep" aria-hidden="true" />
+            <TipButton
+              testId="copy-restart"
+              disabled={!rec || !started}
+              tip="Clear every attempt and go back to the start"
+              onClick={restart}
+            >
+              Start over
+            </TipButton>
+            <div className="modeswitch" role="group" aria-label="Show answers">
+              <TipButton
+                aria-pressed={!!kept?.revealed}
+                testId="copy-reveal"
+                disabled={!rec || !started || !kept}
+                tip={kept?.revealed ? "Hide what was sent" : "Show what was sent, under your copy of each line"}
+                onClick={() => kept && setKept({ ...kept, revealed: !kept.revealed })}
               >
-                Generate QSO
-              </button>
-              <button
-                data-testid="copy-text-open"
-                disabled={reading || playing !== null}
-                title="Paste or type a QSO of your own to copy, sent in CW"
-                onClick={editText}
-              >
-                Script
-              </button>
-              {/* Always here, as on the other pages. Off while the recording plays
-                  or before there is one. */}
-              <button
-                data-testid="copy-clear"
-                disabled={!rec || reading || playing !== null}
-                title="Close this QSO and clear every attempt"
-                onClick={clear}
-              >
-                Clear
-              </button>
-              {/* What acts on your attempts. Always here, so nothing moves;
-                  off until there is a copy to check. */}
-              <span className="toolsep" aria-hidden="true" />
-              <button
-                data-testid="copy-restart"
-                disabled={!rec || !started}
-                title="Clear every attempt and go back to the start"
-                onClick={restart}
-              >
-                Start over
-              </button>
-              <div className="modeswitch" role="group" aria-label="Show answers">
-                <button
-                  aria-pressed={!!kept?.revealed}
-                  data-testid="copy-reveal"
-                  disabled={!rec || !started || !kept}
-                  title={kept?.revealed ? "Hide what was sent" : "Show what was sent, under your copy of each line"}
-                  onClick={() => kept && setKept({ ...kept, revealed: !kept.revealed })}
-                >
-                  Show answers
-                </button>
-              </div>
-              <button
-                className={rec && ((ended && locked) || perfect) ? "primary" : undefined}
-                data-testid="copy-again"
-                disabled={!rec || linesShow !== "copy" || (!locked && !ended)}
-                title={
-                  linesShow === "copy"
-                    ? "Play the whole recording again and copy it once more"
-                    : "Needs Each line shows = Copy"
-                }
-                onClick={again}
-              >
-                Copy again
-              </button>
-            </>
-          }
-          chips={
-            <>
-              <QuickChip id="make" label="Generate" value={`${kindLabel} ×${runQsos}`} tab="page">
-                {makeSection}
-              </QuickChip>
-              <QuickChip id="speed" label="Speed" value={speedChoice === "mine" ? fmtSpeed(mine) : "Format"} widest={WIDEST_SPEED} tab="speed">
-                {speedSection}
-              </QuickChip>
-              <QuickChip id="paddle" label="Paddle" value={paddleLabel(keyStyle)} tab="page">
-                <Section name="make" title="Generate QSO">
-                  <div className="panelgroups">
-                    <KeyStyleGroup ks={keyStyle} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="lines" label="Lines" value={LINES_SHOW.find((l) => l.value === linesShow)!.label} tab="page">
-                <Section name="lines" title="Playback">
-                  <div className="panelgroups">
-                    <ChoiceGroup
-                      id="copy-lines"
-                      label="Each line shows"
-                      help={LINES_SHOW_HELP}
-                      value={linesShow}
-                      options={LINES_SHOW}
-                      onChange={(v) => setLinesShow(v as LinesShow)}
-                    />
-                    <ChoiceGroup
-                      id="copy-stop-after"
-                      barred={endBar}
-                      label="Stop after"
-                      help={STOP_HELP}
-                      value={stopPref}
-                      options={STOPS}
-                      onChange={(v) => setStopAfter(v as StopAfter)}
-                    />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="band" label="Band" value={bandName} widest="Clean" tab="sound">
-                {soundSection}
-              </QuickChip>
-            </>
-          }
-          more={
-            <>
-              <button type="button" data-testid="copy-open" disabled={reading} onClick={pickFile}>
-                <IconUpload /> Open a recording or a text file…
-              </button>
-              {file?.script && (
-                <>
-                  <MenuHeading>Pitch</MenuHeading>
-                  {file.script.stations.map((st, i) => (
-                    <button key={i} type="button" data-testid="copy-station-pitch" onClick={() => setPitchOf(i)}>
-                      Set {st.call || `station ${i + 1}`}'s pitch…
-                    </button>
-                  ))}
-                </>
-              )}
-              <MenuHeading>Download</MenuHeading>
-              <DownloadItem
-                label={added ? "Audio, clean" : "Audio"}
-                testId={added ? "copy-download-clean" : "copy-download"}
-                disabled={!rec}
-                title={added ? "Save the QSO as a WAV file, with nothing added" : "Save the QSO as audio"}
-                onClick={added ? downloadClean : downloadHeard}
-              />
-              {added && (
-                <DownloadItem
-                  label="Audio, as heard"
-                  testId="copy-download-heard"
-                  disabled={!rec}
-                  title="Save the QSO as a WAV file, with the noise, QRN, QRM and QSB you hear"
-                  onClick={downloadHeard}
+                Show answers
+              </TipButton>
+            </div>
+            <TipButton
+              className={rec && ((ended && locked) || perfect) ? "primary" : undefined}
+              testId="copy-again"
+              disabled={!rec || linesShow !== "copy" || (!locked && !ended)}
+              tip={
+                linesShow === "copy"
+                  ? "Play the whole recording again and copy it once more"
+                  : "Needs Each line shows = Copy"
+              }
+              onClick={again}
+            >
+              Copy again
+            </TipButton>
+          </>
+        }
+        chips={
+          <>
+            <QuickChip id="make" label="Generate" value={`${kindLabel} ×${runQsos}`} tab="page">
+              {makeSection}
+            </QuickChip>
+            <SpeedChip value={speedChoice === "mine" ? fmtSpeed(mine) : "Format"} running={playing !== null}>
+              {speedSection}
+            </SpeedChip>
+            <PaddleChip ks={keyStyle} running={playing !== null} />
+            <QuickChip id="lines" label="Lines" value={LINES_SHOW.find((l) => l.value === linesShow)!.label} tab="page">
+              <Section name="lines" title="Playback">
+                <ChoiceGroup
+                  id="copy-lines"
+                  label="Each line shows"
+                  help={LINES_SHOW_HELP}
+                  value={linesShow}
+                  options={LINES_SHOW}
+                  onChange={(v) => setLinesShow(v as LinesShow)}
                 />
-              )}
+                <ChoiceGroup
+                  id="copy-stop-after"
+                  barred={endBar}
+                  label="Stop after"
+                  help={STOP_HELP}
+                  value={stopPref}
+                  options={STOPS}
+                  onChange={(v) => setStopAfter(v as StopAfter)}
+                />
+              </Section>
+            </QuickChip>
+            <BandChip sound={soundShown}>{soundSection}</BandChip>
+          </>
+        }
+        more={
+          <>
+            <button type="button" data-testid="copy-open" disabled={reading} onClick={pickFile}>
+              <IconUpload /> Open a recording or a text file…
+            </button>
+            {file?.script && (
+              <>
+                <MenuHeading>Pitch</MenuHeading>
+                {file.script.stations.map((st, i) => (
+                  <button key={i} type="button" data-testid="copy-station-pitch" onClick={() => setPitchOf(i)}>
+                    Set {st.call || `station ${i + 1}`}'s pitch…
+                  </button>
+                ))}
+              </>
+            )}
+            <MenuHeading>Download</MenuHeading>
+            <DownloadItem
+              label={added ? "Audio, clean" : "Audio"}
+              testId={added ? "copy-download-clean" : "copy-download"}
+              disabled={!rec}
+              title={added ? "Save the QSO as a WAV file, with nothing added" : "Save the QSO as audio"}
+              onClick={added ? downloadClean : downloadHeard}
+            />
+            {added && (
               <DownloadItem
-                label="Text"
-                testId="copy-download-text"
+                label="Audio, as heard"
+                testId="copy-download-heard"
                 disabled={!rec}
-                title="Save the QSO's lines as a text file, which Script can open"
-                onClick={downloadText}
+                title="Save the QSO as a WAV file, with the noise, QRN, QRM and QSB you hear"
+                onClick={downloadHeard}
               />
-              <ShareItem page="copy" />
-            </>
-          }
-        />
-      </header>
-
-      <PageSettings
-        tabs={[
+            )}
+            <DownloadItem
+              label="Text"
+              testId="copy-download-text"
+              disabled={!rec}
+              title="Save the QSO's lines as a text file, which Script can open"
+              onClick={downloadText}
+            />
+            <ShareItem page="copy" />
+          </>
+        }
+        settings={[
           {
             id: "page",
             label: "Copy",
@@ -2117,39 +2081,37 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
             content: (
               <>
           <Section name="lines" title="Playback">
-            <div className="panelgroups">
-              <ChoiceGroup
-                id="copy-lines"
-                label="Each line shows"
-                help={LINES_SHOW_HELP}
-                value={linesShow}
-                options={LINES_SHOW}
-                onChange={(v) => setLinesShow(v as LinesShow)}
-              />
-              <ChoiceGroup
-                id="copy-stop-after"
-                barred={endBar}
-                label="Stop after"
-                help={STOP_HELP}
-                value={stopPref}
-                options={STOPS}
-                onChange={(v) => setStopAfter(v as StopAfter)}
-              />
-              <Check
-                id="copy-hide-calls"
-                label="Hide the station's call until I copy it"
-                help={HIDE_CALLS_HELP}
-                checked={hideCalls}
-                onChange={setHideCalls}
-              />
-              <Check
-                id="copy-show-speed"
-                label="Show the station's speed on each line"
-                help={SHOW_SPEED_HELP}
-                checked={showSpeed}
-                onChange={setShowSpeed}
-              />
-            </div>
+            <ChoiceGroup
+              id="copy-lines"
+              label="Each line shows"
+              help={LINES_SHOW_HELP}
+              value={linesShow}
+              options={LINES_SHOW}
+              onChange={(v) => setLinesShow(v as LinesShow)}
+            />
+            <ChoiceGroup
+              id="copy-stop-after"
+              barred={endBar}
+              label="Stop after"
+              help={STOP_HELP}
+              value={stopPref}
+              options={STOPS}
+              onChange={(v) => setStopAfter(v as StopAfter)}
+            />
+            <Check
+              id="copy-hide-calls"
+              label="Hide the station's call until I copy it"
+              help={HIDE_CALLS_HELP}
+              checked={hideCalls}
+              onChange={setHideCalls}
+            />
+            <Check
+              id="copy-show-speed"
+              label="Show the station's speed on each line"
+              help={SHOW_SPEED_HELP}
+              checked={showSpeed}
+              onChange={setShowSpeed}
+            />
           </Section>
               {makeSection}
               </>
@@ -2157,63 +2119,61 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           },
           { id: "copy", label: "Typing", scope: "On the Copy page. The QSO page has its own.", content: (
               <Section name="copy" title="Typing">
-                <div className="panelgroups">
-                  <ChoiceGroup
-                    id="copy-input" barred={copyBar}
-                    label="Copy in"
-                    help={INPUT_HELP}
-                    value={inputPref}
-                    options={INPUTS}
-                    onChange={(v) => setInput(v as CopyInput)}
-                  />
-                  <Subgroup label="Slots">
-                    <Check
-                      id="copy-follow" barred={slotsBar}
-                      label="Highlight the active slot"
-                      help={FOLLOW_HELP}
-                      checked={follow}
-                      onChange={setFollow}
-                    />
-                    <Check
-                      id="copy-grade-typing" barred={slotsBar}
-                      label="Grade slots as I type"
-                      help={GRADE_TYPING_HELP}
-                      checked={gradeTyping}
-                      onChange={setGradeTyping}
-                    />
-                    <Check
-                      id="copy-seek-slot" barred={slotsBar}
-                      label="When paused, move to the slot I select"
-                      help={SEEK_SLOT_HELP}
-                      checked={seekSlot}
-                      onChange={setSeekSlot}
-                    />
-                  </Subgroup>
-                  <Check id="copy-lock" barred={endBar} label="Lock my copy when the next line starts" help={LOCK_HELP} checked={lock} onChange={setLock} />
-                  <ChoiceGroup
-                    id="copy-locked-shows" barred={copyBar}
-                    label="My locked copy shows"
-                    help={LOCKED_SHOWS_HELP}
-                    value={lockedShows}
-                    options={LOCKED_SHOWS}
-                    onChange={(v) => setLockedShows(v as LockedShows)}
+                <ChoiceGroup
+                  id="copy-input" barred={copyBar}
+                  label="Copy in"
+                  help={INPUT_HELP}
+                  value={inputPref}
+                  options={INPUTS}
+                  onChange={(v) => setInput(v as CopyInput)}
+                />
+                <Subgroup label="Slots">
+                  <Check
+                    id="copy-follow" barred={slotsBar}
+                    label="Highlight the active slot"
+                    help={FOLLOW_HELP}
+                    checked={follow}
+                    onChange={setFollow}
                   />
                   <Check
-                    id="copy-allow-edits" barred={endBar}
-                    label="Allow edits"
-                    help={ALLOW_EDITS_HELP}
-                    checked={allowEdits}
-                    onChange={setAllowEdits}
+                    id="copy-grade-typing" barred={slotsBar}
+                    label="Grade slots as I type"
+                    help={GRADE_TYPING_HELP}
+                    checked={gradeTyping}
+                    onChange={setGradeTyping}
                   />
-                  <ChoiceGroup
-                    id="copy-earlier" barred={copyBar}
-                    label="When I copy again, show"
-                    help={EARLIER_HELP}
-                    value={earlier}
-                    options={EARLIERS}
-                    onChange={(v) => setEarlier(v as Earlier)}
+                  <Check
+                    id="copy-seek-slot" barred={slotsBar}
+                    label="When paused, move to the slot I select"
+                    help={SEEK_SLOT_HELP}
+                    checked={seekSlot}
+                    onChange={setSeekSlot}
                   />
-                </div>
+                </Subgroup>
+                <Check id="copy-lock" barred={endBar} label="Lock my copy when the next line starts" help={LOCK_HELP} checked={lock} onChange={setLock} />
+                <ChoiceGroup
+                  id="copy-locked-shows" barred={copyBar}
+                  label="My locked copy shows"
+                  help={LOCKED_SHOWS_HELP}
+                  value={lockedShows}
+                  options={LOCKED_SHOWS}
+                  onChange={(v) => setLockedShows(v as LockedShows)}
+                />
+                <Check
+                  id="copy-allow-edits" barred={endBar}
+                  label="Allow edits"
+                  help={ALLOW_EDITS_HELP}
+                  checked={allowEdits}
+                  onChange={setAllowEdits}
+                />
+                <ChoiceGroup
+                  id="copy-earlier" barred={copyBar}
+                  label="When I copy again, show"
+                  help={EARLIER_HELP}
+                  value={earlier}
+                  options={EARLIERS}
+                  onChange={(v) => setEarlier(v as Earlier)}
+                />
               </Section>
           ) },
           {
@@ -2229,84 +2189,80 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
             content: speedSection,
           },
         ]}
-      />
-
-      <main className="panel qso copy" data-testid="copy">
-        {/* The page's heading, for a screen reader: the page switch shows the name. */}
-        <h2 className="visually-hidden">Copy</h2>
-        <div className="copytop">
-          <div className="copyhead" role="status" aria-live="polite">
-            {state && (
-              <span
-                className="uplabel"
-                data-testid="copy-state"
-                data-state={state}
-                data-held={heldLine >= 0 ? "line" : held ? "word" : undefined}
-              >
+        testId="copy"
+        className="copy"
+      >
+        <StatusHead
+          testId="copy"
+          state={
+            state && (
+              <>
                 {STATE_WORDS[state]}
                 {kept && kept.attempts.length > 1 && <span data-testid="copy-attempt"> · Attempt {kept.attempts.length}</span>}
-              </span>
-            )}
-            <span className="copysay">{status}</span>
-          </div>
-        </div>
-
-        {rec && (
-          <>
-            <div className="qsocontrols" onClick={afterControl}>
-              <button className="primary copyplay" data-testid="copy-play" onClick={toggle}>
-                <i className="ico">{playing !== null ? <IconPause /> : <IconPlay />}</i>
-                {playing !== null ? "Pause" : fresh ? "Start" : "Play"}
-              </button>
-              <span className="copyclock" data-testid="copy-clock">
-                {clock(pos)} / {clock(duration)}
-              </span>
-              <input
-                type="range"
-                className="copyscrub"
-                aria-label="Where the recording is"
-                aria-valuetext={`${clock(pos)} of ${clock(duration)}`}
-                min={0}
-                max={duration}
-                step={0.1}
-                value={Math.min(pos, duration)}
-                onChange={(e) => seek(Number(e.target.value))}
-              />
-              {speedNow && (
-                <span
-                  className="hint copyspeed"
-                  data-testid="copy-sent-speed"
-                  title={sent ? "The speed it is sent at, from the settings" : "The speed it was sent at, measured from the recording"}
-                >
-                  {speedNow}
+              </>
+            )
+          }
+          stateKey={state || undefined}
+          stateData={{ "data-held": heldLine >= 0 ? "line" : held ? "word" : undefined }}
+          status={status}
+        >
+          {rec && (
+            <>
+              <div className="qsocontrols" onClick={afterControl}>
+                <button className="primary copyplay" data-testid="copy-play" onClick={toggle}>
+                  <i className="ico">{playing !== null ? <IconPause /> : <IconPlay />}</i>
+                  {playing !== null ? "Pause" : fresh ? "Start" : "Play"}
+                </button>
+                <span className="copyclock" data-testid="copy-clock">
+                  {clock(pos)} / {clock(duration)}
                 </span>
-              )}
-              <span className="hint copyname" title={file!.name}>
-                {file!.name}
-              </span>
-            </div>
-            <div className="qsocontrols copyskips" onClick={afterControl}>
-              <div className="modeswitch" role="group" aria-label="Back">
-                {skip("‹ Line", "Back a line", () => skipBack(overs), "copy-back-line")}
-                {skip("‹ 15s", "Back 15 seconds", () => back(15), "copy-back-15")}
-                {skip("‹ 5s", "Back 5 seconds", () => back(5), "copy-back-5")}
-                {skip("‹ Word", "Back a word", () => skipBack(words), "copy-back-word")}
+                <input
+                  type="range"
+                  className="copyscrub"
+                  aria-label="Where the recording is"
+                  aria-valuetext={`${clock(pos)} of ${clock(duration)}`}
+                  min={0}
+                  max={duration}
+                  step={0.1}
+                  value={Math.min(pos, duration)}
+                  onChange={(e) => seek(Number(e.target.value))}
+                />
+                {speedNow && (
+                  <TipText
+                    className="hint copyspeed"
+                    testId="copy-sent-speed"
+                    tip={sent ? "The speed it is sent at, from the settings" : "The speed it was sent at, measured from the recording"}
+                  >
+                    {speedNow}
+                  </TipText>
+                )}
+                <TipText className="hint copyname" tip={file!.name}>
+                  {file!.name}
+                </TipText>
               </div>
-              <div className="modeswitch" role="group" aria-label="On">
-                {skip("Word ›", "On a word", () => skipOn(words), "copy-on-word")}
-                {skip("5s ›", "On 5 seconds", () => on(5), "copy-on-5")}
-                {skip("15s ›", "On 15 seconds", () => on(15), "copy-on-15")}
-                {skip("Line ›", "On a line", () => skipOn(overs), "copy-on-line")}
-              </div>
-              {input === "slots" && (
-                <div className="modeswitch" role="group" aria-label="Play the selected slot">
-                  {slotPlay("Letter", `Play the selected letter (${ALT}+C)`, playLetter, "copy-play-letter")}
-                  {slotPlay("Word", "Play the selected word", playWord, "copy-play-word")}
+              <div className="qsocontrols copyskips" onClick={afterControl}>
+                <div className="modeswitch" role="group" aria-label="Back">
+                  {skip("‹ Line", "Back a line", () => skipBack(overs), "copy-back-line")}
+                  {skip("‹ 15s", "Back 15 seconds", () => back(15), "copy-back-15")}
+                  {skip("‹ 5s", "Back 5 seconds", () => back(5), "copy-back-5")}
+                  {skip("‹ Word", "Back a word", () => skipBack(words), "copy-back-word")}
                 </div>
-              )}
-            </div>
-          </>
-        )}
+                <div className="modeswitch" role="group" aria-label="On">
+                  {skip("Word ›", "On a word", () => skipOn(words), "copy-on-word")}
+                  {skip("5s ›", "On 5 seconds", () => on(5), "copy-on-5")}
+                  {skip("15s ›", "On 15 seconds", () => on(15), "copy-on-15")}
+                  {skip("Line ›", "On a line", () => skipOn(overs), "copy-on-line")}
+                </div>
+                {input === "slots" && (
+                  <div className="modeswitch" role="group" aria-label="Play the selected slot">
+                    {slotPlay("Letter", `Play the selected letter (${ALT}+C)`, playLetter, "copy-play-letter")}
+                    {slotPlay("Word", "Play the selected word", playWord, "copy-play-word")}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </StatusHead>
 
         {!rec && !recalling && !reading && (
           <div className="qsoguide prose" data-testid="copy-guide">
@@ -2343,21 +2299,25 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
             {shown.map(({ o, i }) => {
               const label = whoOf(o.sender);
               return (
-                <li
+                <LogLine
                   key={`${attempt}-${i}`}
-                  className={i === nowLine ? "them now" : "them"}
+                  side="them"
+                  className={i === nowLine ? "now" : undefined}
+                  who={<span className="who">{label}</span>}
+                  testId="copy-line"
                   data-sender={o.sender}
                   data-line={i}
-                  data-testid="copy-line"
+                  end={
+                    <LineEnd
+                      slots={{ speed: showSpeed && !!file, edit: editSlot, play: true }}
+                      speed={lineSpeed(i)}
+                      edit={lineEdit(i)}
+                      play={linePlay(o, i)}
+                    />
+                  }
                 >
-                  <span className="who">{label}</span>
                   {textOf(o, i, label)}
-                  <span className="lend">
-                    {lineSpeed(i)}
-                  {lineEdit(i)}
-                  {linePlay(o, i)}
-                  </span>
-                </li>
+                </LogLine>
               );
             })}
           </ol>
@@ -2396,7 +2356,7 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
           }}
         />
 
-      </main>
+      </PageFrame>
       {pitchOf !== null && file?.script?.stations[pitchOf] && (
         <StationPitchDialog
           call={file.script.stations[pitchOf]!.call || `Station ${pitchOf + 1}`}

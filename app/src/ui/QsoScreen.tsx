@@ -60,10 +60,10 @@ import type { Over } from "@/copy/decode";
 import { idealTimeline } from "@/timing/timeline";
 import { sentSpeed, type Fist } from "@/timing/fist";
 import { targetTiming } from "@/timing/model";
-import { IconChevron, IconEdit, IconPlay, IconStop } from "./Icons";
-import { MicChip, PageSettings, SettingsButton, useSettings } from "./SettingsDrawer";
+import { IconChevron, IconPlay, IconStop } from "./Icons";
+import { MicChip, useSettings } from "./SettingsDrawer";
 import { modalOpen } from "./Modal";
-import { DownloadItem, MenuHeading, MoreMenu, PlayItem, QuickChip, Toolbar, WIDEST_SPEED } from "./Toolbar";
+import { DownloadItem, MenuHeading, MoreMenu, PlayItem, QuickChip } from "./Toolbar";
 import { ShareItem } from "./Share";
 import { ALT, altOf, MOD } from "./modKey";
 import { DebugDownload } from "./DebugDownload";
@@ -75,12 +75,12 @@ import { Graded, RightOnly, type SentAttrs } from "./Graded";
 import { Slots, SlotsLocked } from "./Slots";
 import { keepDebugAudio, micLog } from "@/micdebug";
 import { ExampleLines, QsoGuide } from "./QsoHelp";
-import { PageHelp, type KeyGroup } from "./Help";
-import { PageSwitch, type Page } from "./PageSwitch";
+import type { KeyGroup } from "./Help";
+import type { Page } from "./PageSwitch";
 import { useHeld, useSoundPanelOpen } from "./soundPanel";
 import { StationPitchDialog } from "./StationPitch";
 import { usePreview } from "./usePreview";
-import { LevelMeter, RecordButton, asksForMic } from "./Record";
+import { asksForMic } from "./Record";
 import {
   Check,
   ChoiceGroup,
@@ -103,17 +103,22 @@ import {
   ModelMark,
   WRITING,
   keyName,
-  paddleLabel,
   STRAIGHT_SPEED_HELP,
   useKeyStyle,
   SpeedSliders,
+  TipButton,
 } from "./Controls";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { usage } from "@/io/usage";
 import type { SentWpm } from "@/timing/live";
 import { useLiveCopy } from "./useLiveCopy";
 import { useRecorder } from "./useRecorder";
-import { HomeButton } from "./Wordmark";
+import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
+import { PageFrame } from "./kit/PageFrame";
+import { RunControls } from "./kit/RunControls";
+import { EditLineButton, LineButton, LineEnd, LineSpeed, LogLine, PlayLineButton } from "./kit/LogLine";
+import { StatusHead } from "./kit/StatusHead";
+import { Stat, StatRow } from "./kit/Stat";
 
 
 /** The kind of QSO under way, once the station has answered your CQ: a
@@ -481,10 +486,6 @@ function recallKept(): Kept | null {
 }
 
 /** A measured speed as the log writes it: 23 wpm, or 23/17 wpm. */
-function wpmOf(s: SentWpm): string {
-  return fmtSpeed({ charWpm: Math.round(s.charWpm), farnsworthWpm: Math.round(s.farnsworthWpm) });
-}
-
 const LOCK_HELP =
   "Your copy of the station's line can no longer change once you start sending. " +
   `${MOD}+Enter in the box locks it too, as does Enter once every character is copied.`;
@@ -1892,23 +1893,13 @@ export function QsoScreen({
     setLines((l) => l.map((line, i) => (i === at ? { ...line, locked: false } : line)));
 
   /** Edit, on a locked copy of a QSO still under way. */
+  /** Whether line `i`'s end has room for Edit: a QSO under way, with edits on. */
+  const editSlot = (line: Line): boolean => allowEdits && !closed.includes(line.qso);
+  /** Edit, on a locked copy of a station's line. Null on any other line:
+   *  its place is kept, so every line's speed and play button line up. */
   const lineEdit = (line: Line, i: number): React.ReactElement | null => {
-    if (!allowEdits || closed.includes(line.qso)) return null;
-    // Its place kept on a line that cannot be edited, so every line's speed
-    // and play button line up.
-    if (line.you || !line.locked || theirModeOf(line) !== "copy") return <span className="lspace" aria-hidden="true" />;
-    return (
-      <button
-        type="button"
-        className="iconbtn qsoplay"
-        data-testid="qso-line-edit"
-        aria-label="Edit my copy"
-        title="Edit my copy"
-        onClick={() => unlock(i)}
-      >
-        <IconEdit />
-      </button>
-    );
+    if (!editSlot(line) || line.you || !line.locked || theirModeOf(line) !== "copy") return null;
+    return <EditLineButton testId="qso-line-edit" onEdit={() => unlock(i)} />;
   };
 
   /** Line `i` as the tape needs it, or null when its audio is gone: your
@@ -2073,11 +2064,10 @@ export function QsoScreen({
   /** A button that plays the selected slot's letter or word, as on the Copy
    *  page. A press keeps you in the slot. */
   const slotPlay = (label: string, title: string, run: () => void, testId: string) => (
-    <button
-      type="button"
-      aria-label={title}
-      title={title}
-      data-testid={testId}
+    <TipButton
+      label={title}
+      tip={title}
+      testId={testId}
       disabled={!selectedChar() || cannotPlay() !== null}
       onMouseDown={(ev) => ev.preventDefault()}
       onClick={run}
@@ -2086,7 +2076,7 @@ export function QsoScreen({
         <IconPlay />
       </i>
       {label}
-    </button>
+    </TipButton>
   );
   /** A selection in the station's line plays that part of it. A click on
    *  one of its characters plays its word. */
@@ -2149,20 +2139,10 @@ export function QsoScreen({
     if (playback === "end" && !closed.includes(lines[i]!.qso)) return null;
     const part = tapeLineOf(i);
     const key = `line ${i}`;
-    const on = replaying === key;
-    const why = part ? cannotPlay() : "This over's recording was not kept";
+    const why = part ? cannotPlay() : "This line's recording was not kept";
+    const toggle = () => part && playClip(key, lineHeard(part));
     return (
-      <button
-        type="button"
-        className="iconbtn qsoplay"
-        data-testid="qso-line-play"
-        disabled={why !== null}
-        aria-label={on ? "Stop" : "Play this line"}
-        title={why ?? (on ? "Stop" : "Play this line")}
-        onClick={() => part && playClip(key, lineHeard(part))}
-      >
-        {on ? <IconStop /> : <IconPlay />}
-      </button>
+      <PlayLineButton n={i + 1} playing={replaying === key} why={why} testId="qso-line-play" onPlay={toggle} onStop={toggle} />
     );
   };
 
@@ -2172,7 +2152,7 @@ export function QsoScreen({
     const line = lines[i]!;
     const part = tapeLineOf(i);
     const added = anyAdded({ qsbDb, noiseDb, qrn, qrmDb });
-    const gone = part ? null : "This over's recording was not kept";
+    const gone = part ? null : "This line's recording was not kept";
     const nth = lines.filter((l) => l.qso === line.qso).indexOf(line) + 1;
     /** As heard: the station's fading and the band, made again. */
     const heard = (): Clip =>
@@ -2346,19 +2326,17 @@ export function QsoScreen({
     const end = (
         <span className="tapeend">
           {play && (
-            <button
-              type="button"
-              className="iconbtn qsoplay"
-              data-testid="qso-play"
-              disabled={why !== null}
-              aria-label={playing ? "Stop" : `Play ${name}`}
-              title={why ?? (playing ? "Stop" : added ? "Play this QSO as you heard it" : "Play this QSO")}
-              /* Stop is for whichever version is playing, clean from ⋯
-                 included; only when nothing is does it play as heard. */
+            /* Stop is for whichever version is playing, clean from ⋯
+               included. Only when nothing is does it play as heard. */
+            <LineButton
+              testId="qso-play"
+              why={why}
+              label={playing ? "Stop" : `Play ${name}`}
+              tip={playing ? "Stop" : added ? "Play this QSO as you heard it" : "Play this QSO"}
               onClick={() => (playing ? listen.stop() : playIt(added))}
             >
               {playing ? <IconStop /> : <IconPlay />}
-            </button>
+            </LineButton>
           )}
           {/* Up: the row is at the foot of a QSO, often low on the page. */}
           <MoreMenu label={`More for ${name}`} testId="qso-more" up>
@@ -2786,11 +2764,6 @@ export function QsoScreen({
   /* A run under way: its format, the QSOs made, and in an MST the serial
      number you send next. */
   const run = isRun(qso.current) && lines.length > 0 ? qso.current : null;
-  const tally = run
-    ? `${FORMATS[run.format].word}: ${run.made} ${run.made === 1 ? "QSO" : "QSOs"}` +
-      (run.format === "mst" ? `. Your next number is ${run.made + 1}.` : "")
-    : null;
-
   /** Where things are, in a word, beside the sentence that says what to do,
    *  as the Copy page shows it. */
   const state: QsoState = !recorder
@@ -2815,14 +2788,10 @@ export function QsoScreen({
       <li className="modelwait" data-testid="qso-model-wait">
         {theirs ? labelOf(theirs) : <span className="who">Station</span>}
         <span className="text" />
-        <span className="lend">
-          <span className="lwpm">
-            <ModelMark writing="reply" />
-          </span>
-          {allowEdits && <span className="lspace" aria-hidden="true" />}
-          {playback === "always" && <span className="lspace" aria-hidden="true" />}
-          <span className="lspace" aria-hidden="true" />
-        </span>
+        <LineEnd
+          slots={{ speed: true, edit: allowEdits, play: playback === "always", more: true }}
+          speed={<LineSpeed marks={<ModelMark writing="reply" />} />}
+        />
       </li>
     );
   };
@@ -2840,29 +2809,44 @@ export function QsoScreen({
             </p>
           </li>
         )}
-        <li className={line.you ? "you" : "them"} data-line={i}>
-          {labelOf(line)}
+        <LogLine
+          side={line.you ? "you" : "them"}
+          who={labelOf(line)}
+          data-line={i}
+          end={(() => {
+            const play = linePlay(i);
+            return (
+              <LineEnd
+                slots={{ speed: showSpeed || showTheirSpeed, edit: editSlot(line), play: play !== null, more: true }}
+                speed={
+                  (line.you ? showSpeed : showTheirSpeed) &&
+                  line.sentWpm && (
+                    <LineSpeed
+                      wpm={line.sentWpm}
+                      testId="qso-line-wpm"
+                      marks={
+                        !line.you && (
+                          <>
+                            {line.model && <ModelMark />}
+                            <KeyMark fist={line.fist} />
+                          </>
+                        )
+                      }
+                    />
+                  )
+                }
+                edit={lineEdit(line, i)}
+                play={play}
+                more={lineMore(i)}
+              />
+            );
+          })()}
+        >
           {/* Where your copy lets the cursor go once you are sending: Tab
               from here goes back into the box. Never a stop of Tab's own. */}
           {!line.you && <span className="focusstop" tabIndex={-1} data-testid="qso-focus-stop" />}
           {textOf(line, i)}
-          <span className="lend">
-            {(line.you ? showSpeed : showTheirSpeed) && line.sentWpm ? (
-              <span className="lwpm" data-testid="qso-line-wpm">
-                {!line.you && line.model && <ModelMark />}
-                {!line.you && <KeyMark fist={line.fist} />}
-                {wpmOf(line.sentWpm)}
-              </span>
-            ) : (
-              // The speed's room on a line without one, so every line's text
-              // ends in the same place.
-              (showSpeed || showTheirSpeed) && <span className="lwpm" aria-hidden="true" />
-            )}
-            {lineEdit(line, i)}
-            {linePlay(i)}
-            {lineMore(i)}
-          </span>
-        </li>
+        </LogLine>
       </Fragment>
     );
   };
@@ -3063,15 +3047,13 @@ export function QsoScreen({
   );
   const speedSection = (
     <Section name="speed" title="Speed">
-      <div className="panelgroups">
-        <SpeedSliders
-          charWpm={speed.charWpm}
-          farnsworthWpm={speed.farnsworthWpm}
-          onChange={(patch) => setSpeed({ ...speed, ...patch })}
-          locked={recorder !== null}
-          charHelp={STRAIGHT_SPEED_HELP}
-        />
-      </div>
+      <SpeedSliders
+        charWpm={speed.charWpm}
+        farnsworthWpm={speed.farnsworthWpm}
+        onChange={(patch) => setSpeed({ ...speed, ...patch })}
+        locked={recorder !== null}
+        charHelp={STRAIGHT_SPEED_HELP}
+      />
     </Section>
   );
   /** Why the band settings are barred: changed while recording, the band
@@ -3112,122 +3094,81 @@ export function QsoScreen({
 
   return (
     <>
-      <header>
-        <HomeButton onHome={onHome} disabled={recorder !== null} />
-        <PageSwitch page="qso" onPage={onPage} disabled={recorder !== null} />
-        <div className="cornergroup">
-          <MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />
-          <PageHelp
-            title="QSO"
-            guide={
-              <QsoGuide onSettings={showSettings} settingsOpen={settingsOpen} shown={guideKind} onShown={setGuideKind} />
-            }
-            keys={QSO_KEYS}
-          />
-          <SettingsButton />
-        </div>
+      <PageFrame
+        page="qso"
+        onPage={onPage}
+        onHome={onHome}
+        busy={recorder !== null}
+        mic={<MicChip ask={asksForMic(rec)} devices={rec.devices} deviceId={deviceId} profiles={profiles} profileId={profileId} keyed={rec.keyed} />}
+        guide={<QsoGuide onSettings={showSettings} settingsOpen={settingsOpen} shown={guideKind} onShown={setGuideKind} />}
+        keys={QSO_KEYS}
+        actions={
+          <>
+            {/* New QSO clears the log and starts a new QSO with a new
+                station, as Start does when there is nothing to go on with. */}
+            <RunControls
+              rec={rec}
+              phase={recorder ? "running" : open ? "paused" : "idle"}
+              starting={starting}
+              onStart={start}
+              onContinue={resume}
+              newLabel="New QSO"
+              onNew={start}
+              onPause={pause}
+              onStop={() => void rec.discard()}
+              ids={{ start: "qso-start", continue: "qso-continue", new: "qso-restart", pause: "qso-pause", stop: "qso-stop" }}
+            />
 
-        <Toolbar
-          actions={
-            <>
-              {!recorder ? (
-                <>
-                  <RecordButton rec={rec} testId={open ? "qso-continue" : "qso-start"} disabled={starting} onGo={open ? resume : start}>
-                    {starting ? "Starting…" : open ? "Continue" : "Start"}
-                  </RecordButton>
-                  {/* New QSO clears the log and starts a new QSO with a new
-                      station, as Start does when there is nothing to go on with. */}
-                  {open && !starting && !rec.needAccess && (
-                    <button
-                      data-testid="qso-restart"
-                      disabled={rec.probing || rec.blocked || rec.busy}
-                      onClick={start}
-                    >
-                      New QSO
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <button data-testid="qso-pause" onClick={pause}>
-                    Pause
-                  </button>
-                  <button data-testid="qso-stop" onClick={() => void rec.discard()}>
-                    Stop
-                  </button>
-                  <LevelMeter level={rec.level} />
-                </>
-              )}
-
-              {/* A QSO of your own, as on the Copy page. Off while a
-                  session runs. */}
-              <button
-                data-testid="qso-script"
-                disabled={recorder !== null || starting}
-                title="Paste or type a whole QSO, both sides, and work it line by line"
-                onClick={editScript}
-              >
-                Script
-              </button>
-              {/* Always here, as on the other pages. Off while a session runs or
-                  with nothing in the log. */}
-              <button
-                data-testid="qso-clear"
-                disabled={recorder !== null || starting || lines.length === 0}
-                title="Clear the log of every QSO"
-                onClick={clear}
-              >
-                Clear log
-              </button>
-            </>
-          }
-          chips={
-            <>
-              <QuickChip id="speed" label="Speed" value={fmtSpeed(speed)} widest={WIDEST_SPEED} tab="speed" locked={recorder !== null}>
-                {speedSection}
-              </QuickChip>
-              <QuickChip id="paddle" label="Paddle" value={paddleLabel(keyStyle)} tab="page">
-                <Section name="station" title="The other station">
-                  <div className="panelgroups">
-                    <KeyStyleGroup ks={keyStyle} />
-                  </div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="kind" label="Preferred mode" value={KINDS.find((k) => k.value === guideKind)!.label} tab="page">
-                <Section name="you" title="You">
-                  <div className="panelgroups">{kindChoice}</div>
-                  <ExampleLines shown={guideKind} testId="qso-kind-example" />
-                </Section>
-              </QuickChip>
-              <QuickChip id="station" label="Station" value={LENGTHS.find((l) => l.value === length)!.label} tab="page">
-                <Section name="station" title="The other station">
-                  <div className="panelgroups">{lengthChoice}</div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="lines" label="Lines" value={THEIR_TEXTS.find((t) => t.value === theirText)!.label} tab="page">
-                <Section name="lines" title="The other station">
-                  <div className="panelgroups">{theirTextChoice}</div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="hints" label="Reply hint" value={HINTS.find((h) => h.value === hints)!.label} tab="page">
-                <Section name="you" title="You">
-                  <div className="panelgroups">{hintsChoice}</div>
-                </Section>
-              </QuickChip>
-              <QuickChip id="band" label="Band" value={anyAdded(soundShown) ? "On" : "Clean"} widest="Clean" tab="sound">
-                {soundSection}
-              </QuickChip>
-            </>
-          }
-          more={<ShareItem page="qso" />}
-        />
-      </header>
-
-      {/* The page's own settings, then the ones Copy shares, then sound and
-          speed. Audio and Speed lock while a session runs: your copy is read
-          at this speed, through this microphone. */}
-      <PageSettings
-        tabs={[
+            {/* A QSO of your own, as on the Copy page. Off while a
+                session runs. */}
+            <TipButton
+              testId="qso-script"
+              disabled={recorder !== null || starting}
+              tip="Paste or type a whole QSO, both sides, and work it line by line"
+              onClick={editScript}
+            >
+              Script
+            </TipButton>
+            {/* Always here, as on the other pages. Off while a session runs or
+                with nothing in the log. */}
+            <TipButton
+              testId="qso-clear"
+              disabled={recorder !== null || starting || lines.length === 0}
+              tip="Clear the log of every QSO"
+              onClick={clear}
+            >
+              Clear log
+            </TipButton>
+          </>
+        }
+        chips={
+          <>
+            <SpeedChip value={fmtSpeed(speed)} running={recorder !== null}>
+              {speedSection}
+            </SpeedChip>
+            <PaddleChip ks={keyStyle} running={recorder !== null} />
+            <QuickChip id="kind" label="Preferred mode" value={KINDS.find((k) => k.value === guideKind)!.label} tab="page">
+              <Section name="you" title="You" after={<ExampleLines shown={guideKind} testId="qso-kind-example" />}>
+                {kindChoice}
+              </Section>
+            </QuickChip>
+            <QuickChip id="station" label="Station" value={LENGTHS.find((l) => l.value === length)!.label} tab="page">
+              <Section name="station" title="The other station">{lengthChoice}</Section>
+            </QuickChip>
+            <QuickChip id="lines" label="Lines" value={THEIR_TEXTS.find((t) => t.value === theirText)!.label} tab="page">
+              <Section name="lines" title="The other station">{theirTextChoice}</Section>
+            </QuickChip>
+            <QuickChip id="hints" label="Reply hint" value={HINTS.find((h) => h.value === hints)!.label} tab="page">
+              <Section name="you" title="You">{hintsChoice}</Section>
+            </QuickChip>
+            <BandChip sound={soundShown}>{soundSection}</BandChip>
+          </>
+        }
+        more={<ShareItem page="qso" />}
+        /* The page's own settings, then the ones Copy shares, then sound and
+           speed. Audio and Speed lock while a session runs: your copy is read
+           at this speed, through this microphone. */
+        settings={[
           {
             id: "page",
             label: "QSO",
@@ -3235,91 +3176,85 @@ export function QsoScreen({
             content: (
               <>
               <Section name="station" title="The other station">
-                <div className="panelgroups">
-                  {lengthChoice}
-                  {theirTextChoice}
-                  <ChoiceGroup
-                    id="qso-next-caller"
-                    label="When the next station calls"
-                    help={NEXT_CALLER_HELP}
-                    value={nextCaller}
-                    options={NEXT_CALLERS}
-                    onChange={(v) => setNextCaller(v as NextCaller)}
-                  />
-                  <NextWaitSlider when={nextCaller} wait={nextWaitSet} onChange={setNextWait} />
-                  <KeyStyleGroup ks={keyStyle} />
-                  <Check
-                    id="qso-blur-call"
-                    label="Hide the station's call until I copy it"
-                    help={BLUR_CALL_HELP}
-                    checked={blurCall}
-                    onChange={setBlurCall}
-                  />
-                  <Check
-                    id="qso-show-their-speed"
-                    label="Show the station's speed on each line"
-                    help={SHOW_THEIR_SPEED_HELP}
-                    checked={showTheirSpeed}
-                    onChange={setShowTheirSpeed}
-                  />
-                  <RagChewGroup on={ragChew} onChange={setRagChew} hints={modelHints} onHints={setModelHints} />
-                </div>
+                {lengthChoice}
+                {theirTextChoice}
+                <ChoiceGroup
+                  id="qso-next-caller"
+                  label="When the next station calls"
+                  help={NEXT_CALLER_HELP}
+                  value={nextCaller}
+                  options={NEXT_CALLERS}
+                  onChange={(v) => setNextCaller(v as NextCaller)}
+                />
+                <NextWaitSlider when={nextCaller} wait={nextWaitSet} onChange={setNextWait} />
+                <KeyStyleGroup ks={keyStyle} />
+                <Check
+                  id="qso-blur-call"
+                  label="Hide the station's call until I copy it"
+                  help={BLUR_CALL_HELP}
+                  checked={blurCall}
+                  onChange={setBlurCall}
+                />
+                <Check
+                  id="qso-show-their-speed"
+                  label="Show the station's speed on each line"
+                  help={SHOW_THEIR_SPEED_HELP}
+                  checked={showTheirSpeed}
+                  onChange={setShowTheirSpeed}
+                />
+                <RagChewGroup on={ragChew} onChange={setRagChew} hints={modelHints} onHints={setModelHints} />
               </Section>
                 <Section name="you" title="You">
-                  <div className="panelgroups">
-                    <ChoiceGroup
-                      id="qso-copy"
-                      label="The station reads my sending"
-                      help={COPY_HELP}
-                      value={copyMode}
-                      options={COPY_MODES}
-                      onChange={(v) => setCopyMode(v as CopyMode)}
-                    />
-                    <ChoiceGroup
-                      id="qso-your-text"
-                      label="My lines show"
-                      help={YOUR_TEXT_HELP}
-                      barred={theirText === "exchange" ? NOT_WITH_EXCHANGE : null}
-                      value={yourText}
-                      options={YOUR_TEXTS}
-                      onChange={(v) => setYourText(v as YourText)}
-                    />
-                    {hintsChoice}
-                    {kindChoice}
-                    <Check
-                      id="qso-show-speed"
-                      label="Show my speed on each line"
-                      help={SHOW_SPEED_HELP}
-                      checked={showSpeed}
-                      onChange={setShowSpeed}
-                    />
-                  </div>
+                  <ChoiceGroup
+                    id="qso-copy"
+                    label="The station reads my sending"
+                    help={COPY_HELP}
+                    value={copyMode}
+                    options={COPY_MODES}
+                    onChange={(v) => setCopyMode(v as CopyMode)}
+                  />
+                  <ChoiceGroup
+                    id="qso-your-text"
+                    label="My lines show"
+                    help={YOUR_TEXT_HELP}
+                    barred={theirText === "exchange" ? NOT_WITH_EXCHANGE : null}
+                    value={yourText}
+                    options={YOUR_TEXTS}
+                    onChange={(v) => setYourText(v as YourText)}
+                  />
+                  {hintsChoice}
+                  {kindChoice}
+                  <Check
+                    id="qso-show-speed"
+                    label="Show my speed on each line"
+                    help={SHOW_SPEED_HELP}
+                    checked={showSpeed}
+                    onChange={setShowSpeed}
+                  />
                 </Section>
                 <Section name="after" title="After a QSO">
-                  <div className="panelgroups">
-                    <ChoiceGroup
-                      id="qso-playback"
-                      label="Play buttons"
-                      help={playbackHelp(!keyed)}
-                      value={playback}
-                      options={PLAYBACKS}
-                      onChange={(v) => setPlayback(v as Playback)}
-                    />
-                    <Check
-                      id="qso-script-report"
-                      label="Show a report after a script"
-                      help={SCRIPT_REPORT_HELP}
-                      checked={scriptReportOn}
-                      onChange={setScriptReportOn}
-                    />
-                    <Check
-                      id="qso-replay"
-                      label="Continue plays the station's last line again"
-                      help={REPLAY_HELP}
-                      checked={replayOnContinue}
-                      onChange={setReplayOnContinue}
-                    />
-                  </div>
+                  <ChoiceGroup
+                    id="qso-playback"
+                    label="Play buttons"
+                    help={playbackHelp(!keyed)}
+                    value={playback}
+                    options={PLAYBACKS}
+                    onChange={(v) => setPlayback(v as Playback)}
+                  />
+                  <Check
+                    id="qso-script-report"
+                    label="Show a report after a script"
+                    help={SCRIPT_REPORT_HELP}
+                    checked={scriptReportOn}
+                    onChange={setScriptReportOn}
+                  />
+                  <Check
+                    id="qso-replay"
+                    label="Continue plays the station's last line again"
+                    help={REPLAY_HELP}
+                    checked={replayOnContinue}
+                    onChange={setReplayOnContinue}
+                  />
                 </Section>
               </>
             ),
@@ -3330,45 +3265,43 @@ export function QsoScreen({
             scope: "On the QSO page. The Copy page has its own.",
             content: (
               <Section name="copy" title="Typing">
-                <div className="panelgroups">
-                  <ChoiceGroup
-                    id="qso-copy-input" barred={copyBar}
-                    label="Copy in"
-                    help={COPY_INPUT_HELP}
-                    value={copyInput}
-                    options={COPY_INPUTS}
-                    onChange={(v) => setCopyInput(v as CopyInput)}
-                  />
-                  <Check
-                    id="qso-grade-typing" barred={slotsBar}
-                    label="Grade slots as I type"
-                    help={GRADE_TYPING_HELP}
-                    checked={gradeTyping}
-                    onChange={setGradeTyping}
-                  />
-                  <Check
-                    id="qso-lock-copy" barred={copyBar}
-                    label="Lock my copy when I start sending"
-                    help={LOCK_HELP}
-                    checked={lockCopy}
-                    onChange={setLockCopy}
-                  />
-                  <ChoiceGroup
-                    id="qso-locked-shows" barred={copyBar}
-                    label="My locked copy shows"
-                    help={LOCKED_SHOWS_HELP}
-                    value={lockedShows}
-                    options={LOCKED_SHOWS}
-                    onChange={(v) => setLockedShows(v as LockedShows)}
-                  />
-                  <Check
-                    id="qso-allow-edits" barred={copyBar}
-                    label="Allow edits"
-                    help={ALLOW_EDITS_HELP}
-                    checked={allowEdits}
-                    onChange={setAllowEdits}
-                  />
-                </div>
+                <ChoiceGroup
+                  id="qso-copy-input" barred={copyBar}
+                  label="Copy in"
+                  help={COPY_INPUT_HELP}
+                  value={copyInput}
+                  options={COPY_INPUTS}
+                  onChange={(v) => setCopyInput(v as CopyInput)}
+                />
+                <Check
+                  id="qso-grade-typing" barred={slotsBar}
+                  label="Grade slots as I type"
+                  help={GRADE_TYPING_HELP}
+                  checked={gradeTyping}
+                  onChange={setGradeTyping}
+                />
+                <Check
+                  id="qso-lock-copy" barred={copyBar}
+                  label="Lock my copy when I start sending"
+                  help={LOCK_HELP}
+                  checked={lockCopy}
+                  onChange={setLockCopy}
+                />
+                <ChoiceGroup
+                  id="qso-locked-shows" barred={copyBar}
+                  label="My locked copy shows"
+                  help={LOCKED_SHOWS_HELP}
+                  value={lockedShows}
+                  options={LOCKED_SHOWS}
+                  onChange={(v) => setLockedShows(v as LockedShows)}
+                />
+                <Check
+                  id="qso-allow-edits" barred={copyBar}
+                  label="Allow edits"
+                  help={ALLOW_EDITS_HELP}
+                  checked={allowEdits}
+                  onChange={setAllowEdits}
+                />
               </Section>
             ),
           },
@@ -3405,27 +3338,27 @@ export function QsoScreen({
             ),
           },
         ]}
-      />
-
-      <main className="panel qso" data-testid="qso">
-        {/* The page's heading, for a screen reader: the page switch shows the name. */}
-        <h2 className="visually-hidden">QSO</h2>
-        <div className="qsotop">
-          <div className="copyhead" role="status" aria-live="polite">
-            <span className="uplabel" data-testid="qso-state" data-state={state}>
-              {STATE_WORDS[state]}
-            </span>
-            <span className="copysay qsostatus">{status}</span>
+        testId="qso"
+      >
+        <StatusHead
+          testId="qso"
+          state={STATE_WORDS[state]}
+          stateKey={state}
+          status={status}
+          live={
             <span className="visually-hidden" data-testid="qso-logged">
               {loggedSay}
             </span>
-            {run && tally && (
-              <span className="hint qsotally" data-testid="qso-tally" data-format={run.format} data-made={run.made}>
-                {tally}
-              </span>
-            )}
-          </div>
-
+          }
+          aside={
+            run && (
+              <StatRow className="qsotally" testId="qso-tally" data-format={run.format} data-made={run.made}>
+                <Stat label={`${FORMATS[run.format].word} QSOs`} value={run.made} />
+                {run.format === "mst" && <Stat label="Next number" value={run.made + 1} />}
+              </StatRow>
+            )
+          }
+        >
           <div className="qsocontrols">
             <DebugDownload session={debugSession} current={debugCurrent} />
             <DebugTools>
@@ -3453,7 +3386,7 @@ export function QsoScreen({
               </span>
             )}
           </div>
-        </div>
+        </StatusHead>
 
         {guideShown && (
           <div className="qsoguide prose" data-testid="qso-guide">
@@ -3516,12 +3449,11 @@ export function QsoScreen({
                   {/* The room the line's end takes once it is sent, kept
                       empty while you send, so the text wraps where it will
                       stay: the speed at your set speed until it is read. */}
-                  <span className="lend reserve" aria-hidden="true">
-                    {(showSpeed || showTheirSpeed) && <span className="lwpm">{showSpeed && wpmOf(copy.sentWpm ?? speed)}</span>}
-                    {allowEdits && <span className="lspace" />}
-                    {playback === "always" && <span className="lspace" />}
-                    <span className="lspace" />
-                  </span>
+                  <LineEnd
+                    reserve
+                    slots={{ speed: showSpeed || showTheirSpeed, edit: allowEdits, play: playback === "always", more: true }}
+                    speed={showSpeed && <LineSpeed wpm={copy.sentWpm ?? speed} />}
+                  />
                 </li>
               )}
             </ol>
@@ -3557,7 +3489,7 @@ export function QsoScreen({
 
           </div>
         </div>
-      </main>
+      </PageFrame>
       {pitchDialog && (
         <StationPitchDialog
           call={qso.current.them.call}

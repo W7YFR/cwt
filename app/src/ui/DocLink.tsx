@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "./Modal";
+import { Dialog } from "./kit/Dialog";
 
 /** The pages this opens. */
 export type Doc = "terms.html" | "privacy.html";
@@ -85,7 +85,6 @@ function DocDialog({ doc: first, onClose }: { doc: Doc; onClose(): void }): Reac
   const [doc, setDoc] = useState(first);
   const [html, setHtml] = useState<string | null>(null);
   const prose = useRef<HTMLDivElement>(null);
-  const id = `doc-${doc.replace(".html", "")}-title`;
   useEffect(() => {
     let live = true;
     setHtml(null);
@@ -104,40 +103,31 @@ function DocDialog({ doc: first, onClose }: { doc: Doc; onClose(): void }): Reac
     };
   }, [doc]);
   return (
-    <Modal onClose={onClose} labelledBy={id}>
+    <Dialog
+      title={doc === "terms.html" ? "Terms of use" : "Privacy"}
+      testId={`doc-${doc.replace(".html", "")}`}
+      className="soundpath docpage"
+      closer
+      onClose={onClose}
+    >
+      {/* The page's own <main>, from this site. Its heading is the
+          dialog's, so the page's is hidden. A link to the other page
+          shows that page here. Any other link opens in a new tab, so the
+          app stays open. */}
       <div
-        className="sheet"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onClose();
+        ref={prose}
+        className="prose"
+        aria-busy={html === null}
+        dangerouslySetInnerHTML={{ __html: html ?? "" }}
+        onClick={(e) => {
+          const a = (e.target as Element).closest("a");
+          if (!a || !plain(e)) return;
+          const href = a.getAttribute("href") ?? "";
+          e.preventDefault();
+          if (href === "terms.html" || href === "privacy.html") setDoc(href);
+          else window.open(a.href, "_blank", "noopener,noreferrer");
         }}
-      >
-        <div className="dialog soundpath docpage" data-testid={`doc-${doc.replace(".html", "")}`}>
-          <div className="drawerhead">
-            <h2 id={id}>{doc === "terms.html" ? "Terms of use" : "Privacy"}</h2>
-            <button className="iconbtn drawerclose" aria-label="Close" data-testid="doc-close" onClick={onClose}>
-              ×
-            </button>
-          </div>
-          {/* The page's own <main>, from this site. Its heading is the
-              dialog's, so the page's is hidden. A link to the other page
-              shows that page here. Any other link opens in a new tab, so the
-              app stays open. */}
-          <div
-            ref={prose}
-            className="prose"
-            aria-busy={html === null}
-            dangerouslySetInnerHTML={{ __html: html ?? "" }}
-            onClick={(e) => {
-              const a = (e.target as Element).closest("a");
-              if (!a || !plain(e)) return;
-              const href = a.getAttribute("href") ?? "";
-              e.preventDefault();
-              if (href === "terms.html" || href === "privacy.html") setDoc(href);
-              else window.open(a.href, "_blank", "noopener,noreferrer");
-            }}
-          />
-        </div>
-      </div>
-    </Modal>
+      />
+    </Dialog>
   );
 }

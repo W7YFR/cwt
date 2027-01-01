@@ -72,7 +72,7 @@ describe("anatomy of a QSO", () => {
     await wait(200);
     expect($('[data-testid="help"]')).toBeNull();
     // Help's Esc is Help's: the session goes on.
-    expect($('[data-testid="qso-stop"]')).not.toBeNull();
+    expect($('[data-testid="qso-stop"]:not(:disabled)')).not.toBeNull();
   });
 
   it("changes the page in one step on Start", async () => {
@@ -82,7 +82,7 @@ describe("anatomy of a QSO", () => {
     const parts = () =>
       [
         $('[data-testid="qso-guide"]') ? "guide" : "",
-        $('[data-testid="qso-stop"]') ? "stop" : "",
+        $('[data-testid="qso-stop"]:not(:disabled)') ? "stop" : "",
       ]
         .filter(Boolean)
         .join("+");
@@ -118,7 +118,7 @@ describe("pausing and going on", () => {
     const before = lines();
 
     await click($('[data-testid="qso-pause"]'));
-    expect($('[data-testid="qso-stop"]')).toBeNull();
+    expect($('[data-testid="qso-stop"]:not(:disabled)')).toBeNull();
     expect($('[data-testid="qso-continue"]')).not.toBeNull();
     expect($('[data-testid="qso-restart"]')).not.toBeNull();
     // Paused, the QSO is not over: the station's call stays as it was.

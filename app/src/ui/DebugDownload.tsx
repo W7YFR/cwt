@@ -7,6 +7,7 @@
  * what was kept before then is saved too.
  */
 
+import { TipButton } from "./Controls";
 import { APP_VERSION } from "@/build-info";
 import { encodeWav, encodeWavBuffer } from "@/audio/wav";
 import { useContext, useSyncExternalStore } from "react";
@@ -116,14 +117,13 @@ export function DebugDownload({
   return (
     <>
       {session && (
-        <button
-          type="button"
-          data-testid="debug-session"
-          title="Every line, the suggested reply before each of yours, the settings and the clean audio, in one file"
+        <TipButton
+          testId="debug-session"
+          tip="Every line, the suggested reply before each of yours, the settings and the clean audio, in one file"
           onClick={() => void saveSession(session())}
         >
           Save session
-        </button>
+        </TipButton>
       )}
       <button type="button" data-testid="debug-log" onClick={() => saveLog(current())}>
         Save log

@@ -7,6 +7,29 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.61.0 — 2027-01-01
+
+### Changed
+
+- **Stop** is always in the QSO page's toolbar. It is off when nothing runs, as on Echo.
+- **Speed** and **Paddle** lock during a run on every page, and while a QSO plays on Copy.
+- Every saved list in Settings says **Delete** and puts its buttons in one order. Friends and drills open a dialog to add or edit one.
+- The Send page's scores show the name first, as on Echo.
+- Every tooltip is the app's own, also on menu items, log lines, locked chips and the ⋯ buttons.
+- Captions, dialogs, banners and log lines look the same on every page.
+
+### Fixed
+
+- Only one tip shows at a time, and it opens once the pointer or the focus rests on a control for a moment. The next control's tip then opens at once.
+
+### Development
+
+- `app/src/ui/kit/` holds the parts every page shares: the page frame, status line, run buttons, log lines, dialogs, banners, saved lists, scores, fields and chips.
+- `base.css` has size tokens for type, spacing and corners.
+- Tests fail when a page draws a kit part by hand, opens `Modal` without `Dialog`, or `base.css` gets a new px size.
+- `CLAUDE.md` says to build pages from the kit, and to add a missing part to the kit.
+- jsdom is 30.1.3.
+
 ## v1.60.0 — 2027-01-01
 
 ### Added

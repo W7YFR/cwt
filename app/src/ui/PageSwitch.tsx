@@ -4,6 +4,7 @@
  * had a name of its own. Live shows only once `__cwt.enableLive()` turns it
  * on, while it is being tried out. */
 
+import { TipButton } from "./Controls";
 import { useSyncExternalStore } from "react";
 import { livePageOn, onLivePage } from "@/devtools";
 
@@ -16,6 +17,11 @@ const PAGES: ReadonlyArray<{ value: Page; label: string; help: string }> = [
   { value: "echo", label: "Echo", help: "Copy a word in your head and send it back" },
   { value: "live", label: "Live", help: "Decode any CW that comes in, from your key or your radio" },
 ];
+
+/** A page's name, as the switch shows it: "Send" for practice. */
+export function pageName(page: Page): string {
+  return PAGES.find((p) => p.value === page)!.label;
+}
 
 export function PageSwitch({
   page,
@@ -30,16 +36,16 @@ export function PageSwitch({
   return (
     <div className="modeswitch pageswitch" role="group" aria-label="Page" data-testid="page">
       {PAGES.filter((p) => p.value !== "live" || live).map((p) => (
-        <button
+        <TipButton
           key={p.value}
           data-page={p.value}
           aria-pressed={page === p.value}
-          title={p.help}
+          tip={p.help}
           disabled={disabled}
           onClick={() => onPage(p.value)}
         >
           {p.label}
-        </button>
+        </TipButton>
       ))}
     </div>
   );

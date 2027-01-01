@@ -57,6 +57,31 @@
   /* Height of a full-width band — the header, and anything that appears in
      place of it or above it. */
   --band-h: 60px;
+
+  /* The type sizes. A rule picks one of these by its role, never a px of its
+     own. The display sizes, such as the Echo ring's letters, stay in px. */
+  --fs-caption: 11px; /* the small upper-case caption over a control or a section */
+  --fs-small: 12px;   /* a note, a hint in a dialog, a menu */
+  --fs-body: 13px;    /* the text of a control, a log line */
+  --fs-ui: 14px;      /* the page's own text */
+  --fs-lead: 15px;    /* a status line, a page's title */
+  --fs-title: 18px;   /* a heading in a dialog or a result */
+  /* The spacing steps, for gaps between things. */
+  --sp-0: 2px;
+  --sp-1: 4px;
+  --sp-2: 6px;
+  --sp-3: 8px;
+  --sp-4: 10px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 24px;
+  /* Corners, by what has them. */
+  --r-small: 3px;    /* a swatch, a thin bar */
+  --r-control: 6px;  /* a button, a box, a select */
+  --r-box: 8px;      /* a box inside a panel or a dialog */
+  --r-card: 10px;    /* a card in a list, a popover */
+  --r-panel: 12px;   /* a panel, a dialog */
+  --r-pill: 999px;
 }
 /* A theme picked in Settings, in place of the system's. */
 :root[data-theme="light"] { color-scheme: light; }
@@ -136,7 +161,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: var(--fs-ui)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 header {
@@ -158,7 +183,7 @@ header {
   margin: 0 20px;
   border: var(--border-w) solid var(--line);
   border-top: 0;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--r-panel) var(--r-panel);
   background: var(--panel);
   /* Pinned to the top as the page scrolls, so the way to record, start a
      session or open the settings is always in reach. Under the chart's
@@ -170,7 +195,7 @@ header {
      squeezed header leaves its last row of buttons hanging below it. */
   flex-shrink: 0;
 }
-h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+h1 { margin: 0; font-size: var(--fs-lead); font-weight: 600; letter-spacing: .01em; }
 /* The foot of the header: what the recording is called, and how it is being
    read. A full-width row, so no length of name can move anything above it —
    that claim used to belong to the name alone, and the note it now shares the
@@ -190,7 +215,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   color: var(--ink-dim);
   font-weight: 400;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   margin: 0;
   /* A name with no spaces still has to wrap rather than widen the page. */
   min-width: 0;
@@ -207,7 +232,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-4);
   align-self: flex-start;
   min-height: var(--control-h);
 }
@@ -252,7 +277,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .recordbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-4);
   min-height: var(--control-h);
   /* Wraps rather than overflows. Nothing in this row has a width the app
      controls — the buttons are words and the row is as long as the words are
@@ -277,7 +302,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .recordbar button { white-space: nowrap; flex: 0 0 auto; }
 /* The three transport buttons, kept together. Its gap is the row's, so with
    room for one line this is invisible; without it, they move as a block. */
-.recbtns { display: flex; align-items: center; gap: 10px; }
+.recbtns { display: flex; align-items: center; gap: var(--sp-4); }
 /* The drawn icons — see Icons.tsx, which replaced the characters these used
    to be. Sized in `em` there, so they follow whatever font size the control
    around them sets and nothing here has to name a pixel.
@@ -303,7 +328,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   width: var(--control-h);
   height: var(--control-h);
   padding: 0;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1;
 }
 .recordbar .iconbtn { padding: 0; }
@@ -312,7 +337,9 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    This one flattens instead: no longer standing proud of the band, its glyph
    dropped to the faintest ink, and `not-allowed` under the pointer — which is
    also the cursor that invites the hover the explanation is waiting behind. */
-.iconbtn:disabled {
+.iconbtn:disabled,
+.iconbtn[aria-disabled="true"],
+.iconbtn[aria-disabled="true"]:hover {
   opacity: 1;
   /* Flush with the band it sits in rather than sunk below it: an available
      button stands a shade proud of the header, and taking that away is enough
@@ -328,14 +355,14 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .iconbtn:disabled .recdot { opacity: .35; }
 /* The landing screen stacks these; here they sit in a header row. */
 .recordbar.recording { flex-direction: row; }
-.recordbar .reclight { font-size: 14px; }
+.recordbar .reclight { font-size: var(--fs-ui); }
 .recordbar .reclight .dot { width: 9px; height: 9px; }
 /* The lead-in count. Blue while you wait, green once the cursor is moving —
    the same pair the calibration wizard uses, and for the same reason. */
 .recordbar .reclight[data-state="waiting"] { color: var(--you); }
 .recordbar .reclight[data-state="sending"] { color: var(--ok); }
 .recordbar .meter { width: 90px; height: 6px; }
-.recordbar select { font-size: 12px; padding: 4px 26px 4px 6px; background-position: right 9px center; }
+.recordbar select { font-size: var(--fs-small); padding: 4px 26px 4px 6px; background-position: right 9px center; }
 
 /* The review header on a narrow screen.
  *
@@ -357,7 +384,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 
   /* The name and its note stack rather than sharing a line. Beside each other
      they are two short things on a row too narrow for either. */
-  .srcrow { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .srcrow { flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
 
   /* The calibration picker belongs to a microphone take, which has no name to
      sit beside — so it stays in the control row and takes a line there. */
@@ -394,7 +421,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   /* A panel, like the bands above it. */
   margin: 12px 20px 0;
   border: var(--border-w) solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   background: var(--panel);
 }
 /* Two rows, not one that wraps.
@@ -409,7 +436,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--sp-3);
   width: 100%;
 }
 .scorehead,
@@ -419,7 +446,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   align-items: center;
   gap: 18px;
 }
-.score { display: flex; align-items: baseline; gap: 6px; }
+.score { display: flex; align-items: baseline; gap: var(--sp-2); }
 /* Square and icon-only — see `.iconbtn`, which it wears — so it reads as one
    action at the end of a row of readings rather than as a sentence competing
    with them. Quiet until it is under the pointer: it throws a recording away,
@@ -430,7 +457,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 .droprun { color: var(--ink-dim); position: relative; }
 /* The 1 or the A at the trash can's top right, like a superscript. */
@@ -447,7 +474,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    for passing over it. */
 .droprun:hover:not(:disabled) { border-color: var(--bad); }
 .score b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.score span { color: var(--ink-dim); font-size: 12px; }
+.score span { color: var(--ink-dim); font-size: var(--fs-small); }
 .score.ok b { color: var(--ok); }
 .score.warn b { color: var(--warn); }
 .score.bad b { color: var(--bad); }
@@ -493,7 +520,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
      against the rest of the set inside its own grid (see Icons.tsx), so the
      compensation was left applying to something that no longer needed it and
      the corner ended up with the largest thing on the screen in it. */
-  font-size: 14px;
+  font-size: var(--fs-ui);
   color: var(--ink-dim);
 }
 /* Open reads as held down rather than as colored in: it is a place you are,
@@ -511,7 +538,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .cornergroup {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
   margin-left: auto;
   align-self: flex-start;
   order: 1;
@@ -526,7 +553,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   .recordbar { order: 1; }
   /* Closer, so the brand, the page switch and the corner fit on one line
      on a phone. */
-  header { column-gap: 12px; }
+  header { column-gap: var(--sp-5); }
 }
 /* Too narrow for the brand, the page switch and the corner on one line: the
    brand and the corner share the first line, the page switch has the second
@@ -583,7 +610,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    one line in two columns. Fixed widths for the two selects: a select is as
    wide as its longest option, and a long microphone name pushed the
    calibration onto a line of its own. */
-.viewpanel [data-panel="audio"] .panelgroups { column-gap: 12px; }
+.viewpanel [data-panel="audio"] .panelgroups { column-gap: var(--sp-5); }
 .viewpanel [data-panel="audio"] select { width: 140px; text-overflow: ellipsis; }
 /* Out of the flow while empty, so it takes no gap. Not hidden: a live region
    that is not rendered does not announce what is written into it. */
@@ -598,17 +625,11 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .viewpanel .panelrow:not([data-panel="audio"]) .panelgroups {
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--sp-0);
 }
 /* Each section named. Without the names this is one heap of checkboxes, and
    the name is what says which question a setting answers. */
-.viewpanel .panelrow { display: flex; flex-direction: column; gap: 4px; }
-.viewpanel .uplabel {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
+.viewpanel .panelrow { display: flex; flex-direction: column; gap: var(--sp-1); }
 .viewpanel .panelgroups {
   display: flex;
   flex-wrap: wrap;
@@ -622,13 +643,40 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
    label happened to be. */
 .viewpanel .group { min-width: 0; }
 /* A section's settings as one column. */
-.viewpanel .aid { display: flex; flex-direction: column; gap: 2px; }
+.viewpanel .aid { display: flex; flex-direction: column; gap: var(--sp-0); }
 /* Checkboxes in a column, closer than the control band's full height. */
 .viewpanel .panelrow:not([data-panel="audio"]) .group > label.check { min-height: 24px; }
 /* A section on more than one line, such as Audio: the lines apart by the
    same gap a line of groups keeps within itself. */
 .viewpanel .panelgroups + .panelgroups { margin-top: 8px; }
 
+
+/* The caption: the small upper-case name over a control, a section, a field
+   or a figure. One rule, so every caption on every page is the same size,
+   spacing and color. A context sets only its own weight or margin. */
+.uplabel,
+.viewpanel .uplabel,
+.group label,
+.card h2,
+.panelsec > h3,
+.panelfield > .fieldname,
+.fieldrow > .fieldname,
+.dialog > label,
+.calibrate .upnext .uplabel,
+.calibrate .readout dt,
+.texts dt,
+.slottable th,
+.calchart .uplabel,
+.copyhead .uplabel,
+.menuhead,
+.score .scorebadge,
+.echoreveal .echok,
+.echosub {
+  font-size: var(--fs-caption);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--ink-dim);
+}
 
 /* ---- controls ---------------------------------------------------------- */
 .controls {
@@ -639,7 +687,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
   /* A panel, like the header above it and the scores below. */
   margin: 12px 20px 0;
   border: var(--border-w) solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   background: var(--panel);
 }
 /* Two bands, and that is the whole of the alignment scheme.
@@ -650,7 +698,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
  * naturally is. Left to their own heights they do not: a text input is half
  * again the height of a slider, and a row that mixes them ends up with
  * everything at a slightly different level and no single thing to blame. */
-.group { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+.group { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 130px; }
 /* Its own line, always. It is the only control here whose content is a
    sentence somebody typed, it is the widest thing on the row, and sharing a
    line it was what everything else's width was negotiated against. */
@@ -678,12 +726,8 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 }
 .group .caption,
 .group label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--ink-dim);
   display: flex;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: baseline;
 }
 /* The caption band. A span as well as a label: a group of buttons has no one
@@ -720,7 +764,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
 .group output {
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   white-space: pre;
   flex: 0 0 auto;
@@ -783,7 +827,7 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
   top: 50%;
   height: 6px;
   margin-top: -3px;
-  border-radius: 3px;
+  border-radius: var(--r-small);
   pointer-events: none;
 }
 .pitchrange::before { left: 0; right: 0; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--ink-faint); }
@@ -832,16 +876,16 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
 .pitchrange input[type=range]:disabled::-moz-range-thumb { cursor: default; }
 .pitchrange input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--you); outline-offset: 2px; }
 .pitchrange input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--you); outline-offset: 2px; }
-.sliderow { display: flex; gap: 8px; align-items: center; min-height: var(--control-h); }
+.sliderow { display: flex; gap: var(--sp-3); align-items: center; min-height: var(--control-h); }
 .sliderow input[type=range] { flex: 1 1 auto; min-width: 0; }
-.sliderow button { flex: 0 0 auto; padding: 3px 8px; font-size: 11px; }
+.sliderow button { flex: 0 0 auto; padding: 3px 8px; font-size: var(--fs-caption); }
 /* A custom color: the swatch, its contrast, then Reset at the end of the row. */
 .colorgroup input[type=color] {
   width: 48px;
   height: var(--control-h);
   padding: 2px;
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: var(--panel-2);
   cursor: pointer;
 }
@@ -849,7 +893,7 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
 /* An outline on the swatch, so a color the same as the box around it still shows. */
 .colorgroup input[type=color]::-webkit-color-swatch { border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 4px; }
 .colorgroup input[type=color]::-moz-color-swatch { border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 4px; }
-.colorgroup .contrast { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.colorgroup .contrast { font-size: var(--fs-small); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .colorgroup .contrast[data-low="true"] { color: var(--bad); font-weight: 600; }
 .colorgroup .colorreset { margin-left: auto; }
 /* A color shown as a small square: in a saved set's row, and in the sheet a
@@ -858,15 +902,15 @@ input[type=range] { width: 100%; accent-color: var(--you); margin: 0; height: va
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--r-small);
   border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
   vertical-align: middle;
   flex: none;
 }
 .paletteswatches { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
-.colorrows dd { display: flex; align-items: center; gap: 8px; }
+.colorrows dd { display: flex; align-items: center; gap: var(--sp-3); }
 /* My colors: a name and Save, then Share, on one line. */
-.mycolors .actionrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mycolors .actionrow { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; }
 .mycolors .actionrow input[type=text] { flex: 1 1 200px; min-width: 0; }
 /* Every box that takes typing, including the number ones — which this selector
    used to miss, so they came out in the platform's own chrome and font in the
@@ -875,10 +919,10 @@ input[type=text], input[type=number], select {
   background: var(--bg);
   color: var(--ink);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   padding: 6px 8px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 input[type=text]:focus, input[type=number]:focus, select:focus {
   outline: 2px solid var(--you);
@@ -889,7 +933,7 @@ input[type=text]:focus, input[type=number]:focus, select:focus {
    a sentence where the monospace one would run out of room. */
 input[type=text]::placeholder {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--ink-faint);
 }
 
@@ -948,7 +992,7 @@ select {
 
 /* A column of two bands like every other group; the row is inside it. */
 .transport { min-width: 0; }
-.transportrow { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+.transportrow { display: flex; flex-direction: row; align-items: center; gap: var(--sp-3); min-width: 0; }
 .controls, .viewcontrols { align-items: stretch; }
 /* One height for every button on the page, the same one the inputs, selects
    and sliders are given. Left to their own devices a word button, an icon
@@ -959,11 +1003,11 @@ button {
   background: var(--panel-2);
   color: var(--ink);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   height: var(--control-h);
   padding: 0 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--you); }
@@ -1008,7 +1052,7 @@ button.alt.on { background: var(--tgt); border-color: var(--tgt); }
 .plot {
   background: var(--panel);
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   overflow: hidden;
 }
 /* `pan-y`, not `none`.
@@ -1035,10 +1079,10 @@ canvas.resizing { cursor: ew-resize; }
   pointer-events: none;
   background: var(--panel-2);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   padding: 6px 9px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   line-height: 1.45;
   box-shadow: 0 6px 20px var(--shadow);
   max-width: 280px;
@@ -1048,22 +1092,22 @@ canvas.resizing { cursor: ew-resize; }
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 8px 0 0;
 }
 .legend {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--ink-dim);
-  font-size: 12px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 /* The how-to, under the key rather than run on from it. Quieter, because it
    is read once and the key is read every time. */
 .legend.howto { color: var(--ink-faint); }
-.legend.keys { color: var(--ink-faint); gap: 4px; }
+.legend.keys { color: var(--ink-faint); gap: var(--sp-1); }
 /* Keystrokes, on a screen that has none, as in the header. */
 @media (max-width: 700px) {
   .legend.keys { display: none; }
@@ -1074,7 +1118,7 @@ canvas.resizing { cursor: ew-resize; }
 .legend kbd,
 .keylist kbd {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   line-height: 1;
   color: var(--ink-dim);
   background: var(--panel-2);
@@ -1087,13 +1131,13 @@ canvas.resizing { cursor: ew-resize; }
    so the page has one margin rather than three. */
 .downloads {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
   align-items: center;
   padding: 10px 20px;
   border-bottom: var(--border-w) solid var(--line);
 }
-.downloads button { padding: 5px 10px; font-size: 12px; }
+.downloads button { padding: 5px 10px; font-size: var(--fs-small); }
 .sw {
   display: inline-block;
   width: 11px;
@@ -1121,29 +1165,25 @@ canvas.resizing { cursor: ew-resize; }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   /* 12 above and between, the gap every panel on this screen keeps. */
-  gap: 12px;
+  gap: var(--sp-5);
   padding: 12px 20px 28px;
   align-items: start;
 }
 .card {
   background: var(--panel);
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   padding: 12px 14px;
   overflow-x: auto;
 }
 .card h2 {
   margin: 0 0 10px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--ink-dim);
   font-weight: 600;
 }
 /* What to do with an empty session, in the blue of your sending: it is about
    the recording you are about to make. */
 .note.blank { color: var(--you); }
-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: var(--fs-body); }
 th, td {
   text-align: right;
   padding: 4px 6px;
@@ -1151,7 +1191,7 @@ th, td {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-th { color: var(--ink-dim); font-weight: 500; font-size: 11px; }
+th { color: var(--ink-dim); font-weight: 500; font-size: var(--fs-caption); }
 td:first-child, th:first-child { text-align: left; font-family: var(--mono); }
 tr:last-child td { border-bottom: 0; }
 .ok { color: var(--ok); }
@@ -1170,15 +1210,15 @@ td.play:hover {
 td.play[data-side="you"]:hover { box-shadow: inset 0 0 0 1px var(--you); }
 td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 
-.diff { font-family: var(--mono); font-size: 13px; line-height: 1.8; word-break: break-word; }
+.diff { font-family: var(--mono); font-size: var(--fs-body); line-height: 1.8; word-break: break-word; }
 .diff .eq { color: var(--ink); }
 .diff .er {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 16%, transparent);
-  border-radius: 3px;
+  border-radius: var(--r-small);
   padding: 1px 3px;
 }
-.note { color: var(--ink-dim); font-size: 12px; margin: 8px 0 0; }
+.note { color: var(--ink-dim); font-size: var(--fs-small); margin: 8px 0 0; }
 .empty { color: var(--ok); }
 
 /* ---- app shell ---------------------------------------------------------- */
@@ -1277,7 +1317,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   --wm-w: min(90vw, 640px);
   --wm-h: clamp(64px, 17vh, 176px);
   /* Part of the box, so they are named where the box height adds them on. */
-  --wm-morse-gap: 16px;
+  --wm-morse-gap: var(--sp-6);
   --wm-morse-line: 20px;
 }
 
@@ -1317,7 +1357,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .landing .wordmark .morse {
   font-family: var(--mono);
   /* Sized and spaced to read as keying rather than as debris under the art. */
-  font-size: 15px;
+  font-size: var(--fs-lead);
   font-weight: 400;
   /* Pinned, because the reserve arithmetic counts on it. */
   line-height: var(--wm-morse-line);
@@ -1330,7 +1370,7 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   color: var(--ink-dim);
   max-width: 52ch;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lead);
   line-height: 1.6;
 }
 .landing .lede + .start { margin-top: 6px; }
@@ -1341,16 +1381,16 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
   max-width: 320px;
   height: auto;
   padding: 13px 22px;
-  border-radius: 8px;
+  border-radius: var(--r-box);
   font-size: 16px;
 }
-.landing .openfile { font-size: 13px; }
+.landing .openfile { font-size: var(--fs-body); }
 
 /* The calibration wizard's steps. One width between them, so the buttons
    that move it on read as one kind of thing. */
 .calibrate .big {
-  font-size: 14px;
-  border-radius: 8px;
+  font-size: var(--fs-ui);
+  border-radius: var(--r-box);
   width: 100%;
   max-width: 320px;
 }
@@ -1364,14 +1404,14 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-6);
   width: 100%;
   max-width: 600px;
   box-sizing: border-box;
   padding: 28px 32px;
   background: var(--panel);
   border: var(--border-w) solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   text-align: left;
 }
 .panel > h2 { margin: 0; font-size: 20px; }
@@ -1384,32 +1424,22 @@ td.play[data-side="tgt"]:hover { box-shadow: inset 0 0 0 1px var(--tgt); }
 .panelsec {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-4);
   padding-top: 18px;
   border-top: var(--border-w) solid var(--line);
 }
 .panelsec > .uplabel,
 .panelsec > h3 {
   margin: 0;
-  font-size: 11px;
   font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
 }
 /* A labeled control in a panel: the name above it, small and uppercase. */
-.panelfield { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.panelfield .fieldname {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--ink-dim);
-}
+.panelfield { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 /* The way on at the right, the other way at the left. */
 .panelfoot {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-4);
   padding-top: 18px;
   border-top: var(--border-w) solid var(--line);
 }
@@ -1456,14 +1486,14 @@ dialog.modal::backdrop { background: none; }
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-4);
   padding: 20px;
   border: var(--border-w) solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   background: var(--panel);
   box-shadow: 0 18px 48px var(--shadow-strong);
 }
-.dialog h2 { margin: 0; font-size: 18px; }
+.dialog h2 { margin: 0; font-size: var(--fs-title); }
 /* A dialog opened from Settings: over the drawer. */
 .sheet.overdrawer { z-index: 60; }
 /* On a phone, a long confirm and Cancel one over the other, each as wide as
@@ -1471,31 +1501,25 @@ dialog.modal::backdrop { background: none; }
 @media (max-width: 560px) {
   .confirm.stack { flex-direction: column-reverse; align-items: stretch; }
 }
-.dialog > p { margin: 0; font-size: 13px; line-height: 1.55; }
-.dialog > .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.55; }
+.dialog > p { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
+.dialog > .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-body); line-height: 1.55; }
 /* A caution set apart: the panel's raised ground and a rule in the accent at
    its left, in the dialog's own ink. */
 /* The choice of model in the rag chew's dialog: the buttons, then what the
    chosen one is good for. */
-.dialog > .pick { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dialog > .pick { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
 /* Each model's version of a part, in one cell, only the chosen one seen: as
    tall as the longest, whichever is chosen. */
 .dialog > .permodel { display: grid; }
-.dialog > .permodel > div { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; }
+.dialog > .permodel > div { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--sp-4); }
 .dialog > .permodel > div[data-on="false"] { visibility: hidden; }
-.dialog > .permodel p { margin: 0; font-size: 13px; line-height: 1.55; }
-.dialog > .permodel .note { font-size: 12px; color: var(--ink-dim); margin-top: -4px; }
-.dialog > .caution p { margin: 0; font-size: 13px; line-height: 1.55; }
+.dialog > .permodel p { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
+.dialog > .permodel .note { font-size: var(--fs-small); color: var(--ink-dim); margin-top: -4px; }
+.dialog > .caution p { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
 .dialog > .caution p + p { margin-top: 8px; }
-.dialog > .caution { padding: 8px 12px; border: var(--border-w) solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: 8px; background: var(--panel-2); }
-.dialog > label.check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink); }
-.dialog > .hint { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
-.dialog > label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
+.dialog > .caution { padding: 8px 12px; border: var(--border-w) solid var(--line); border-left: 3px solid var(--you-quiet); border-radius: var(--r-box); background: var(--panel-2); }
+.dialog > label.check { display: flex; align-items: center; gap: var(--sp-3); margin-top: 4px; font-size: var(--fs-body); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.dialog > .hint { margin: 0 0 4px; font-size: var(--fs-small); line-height: 1.5; }
 .dialog textarea {
   flex-shrink: 0;
   width: 100%;
@@ -1504,10 +1528,10 @@ dialog.modal::backdrop { background: none; }
   background: var(--bg);
   color: var(--ink);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   padding: 8px;
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 .dialog textarea:focus {
@@ -1516,54 +1540,42 @@ dialog.modal::backdrop { background: none; }
 }
 .dialog textarea::placeholder {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--ink-faint);
 }
 /* The row of numbers a session is fixed at: both speeds and the pass count.
    Wraps rather than shrinking, so a narrow dialog drops one onto its own line
    instead of squeezing three steppers down to nothing. */
-.dialog .numbers { display: flex; gap: 16px; flex-wrap: wrap; }
+.dialog .numbers { display: flex; gap: var(--sp-6); flex-wrap: wrap; }
 .dialog .numbers .group { flex: 1 1 120px; }
 .dialog .numbers input { width: 100%; }
 .dialog .confirm { margin-top: 6px; }
 /* Three big choices, one click each: where the Vail adapter's sidetone plays. */
-.dialog .tonepick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.dialog .tonepick { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); margin-top: 12px; }
 .dialog .tonepick button {
   height: auto;
   padding: 16px 8px 14px;
-  font-size: 15px;
+  font-size: var(--fs-lead);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-4);
 }
-.dialog .tonepick .toneicons { display: flex; gap: 6px; font-size: 34px; color: var(--you); }
+.dialog .tonepick .toneicons { display: flex; gap: var(--sp-2); font-size: 34px; color: var(--you); }
 .dialog .tonepick button:hover .toneicons { transform: scale(1.08); }
 .dialog .tonepick .toneicons { transition: transform .12s ease; }
 @media (max-width: 480px) { .dialog .tonepick { grid-template-columns: 1fr; } }
-.dialog .fieldrow {
+.fieldrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-}
-.dialog .fieldrow > label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
+  gap: var(--sp-3);
 }
 
 /* Right-aligned beside the drill picker's button. */
-.dialog .fieldrow .slotmenu { margin-left: auto; }
-.dialog .fieldrow .caption {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
-.dialog .fieldrow .hint { font-size: 12px; }
+.fieldrow .slotmenu { margin-left: auto; }
+.fieldrow .hint { font-size: var(--fs-small); }
 
 /* Script, on the Copy and QSO pages: wider and taller than other dialogs, for
    a whole QSO and who sends each line. */
@@ -1578,12 +1590,12 @@ dialog.modal::backdrop { background: none; }
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
-.copyturns li { display: flex; align-items: center; gap: 10px; }
+.copyturns li { display: flex; align-items: center; gap: var(--sp-4); }
 .copyturns .modeswitch { flex-shrink: 0; }
-.copyturns .modeswitch button { padding: 2px 9px; font-size: 12px; font-family: var(--mono); }
-.copyturns .turntext { font-family: var(--mono); font-size: 13px; }
+.copyturns .modeswitch button { padding: 2px 9px; font-size: var(--fs-small); font-family: var(--mono); }
+.copyturns .turntext { font-family: var(--mono); font-size: var(--fs-body); }
 .copyturns li[data-station="1"] .turntext { color: var(--rest); }
 
 /* ---- drill picker --------------------------------------------------------- */
@@ -1592,7 +1604,7 @@ dialog.modal::backdrop { background: none; }
    a floating list would overflow it. `display: contents` makes the list a
    full-width item of the field row, below the label and the button. */
 .drillpicker { display: contents; }
-.drillpicker button { font-size: 12px; padding: 0 10px; }
+.drillpicker button { font-size: var(--fs-small); padding: 0 10px; }
 .drillpicker.floating { display: block; position: relative; }
 .drillpicker.floating .drilllist {
   position: absolute;
@@ -1608,7 +1620,7 @@ dialog.modal::backdrop { background: none; }
   overflow-y: auto;
   padding-bottom: 4px;
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--bg);
 }
 .drilllist:focus { outline: 2px solid var(--you); outline-offset: -1px; }
@@ -1618,7 +1630,7 @@ dialog.modal::backdrop { background: none; }
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   height: 28px;
   padding: 0 10px 0 7px;
   border-left: 3px solid transparent;
@@ -1647,11 +1659,11 @@ dialog.modal::backdrop { background: none; }
 .drillsection {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   height: 24px;
   padding: 0 10px 0 23px;
   border-left: 3px solid transparent;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--ink-faint);
   cursor: pointer;
   user-select: none;
@@ -1661,7 +1673,7 @@ dialog.modal::backdrop { background: none; }
   padding: 4px 10px 4px 26px;
   border-left: 3px solid transparent;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
@@ -1671,7 +1683,7 @@ dialog.modal::backdrop { background: none; }
 .drilllist .drill[aria-level="3"] { padding-left: 39px; }
 /* Random drill: a header row, but it scrolls away with the rest. */
 .drillgroup.drillrandom { position: static; }
-.drillrandom .icon { font-size: 12px; }
+.drillrandom .icon { font-size: var(--fs-small); }
 /* The die at the end of a header. Quiet until pointed at. */
 .drillpicker .drilldice {
   margin-left: auto;
@@ -1682,7 +1694,7 @@ dialog.modal::backdrop { background: none; }
   border: none;
   background: none;
   color: var(--ink-faint);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .drillpicker .drilldice:hover:not(:disabled) { color: var(--you); }
 .drillpicker .drilldice:disabled { opacity: .35; }
@@ -1702,13 +1714,13 @@ dialog.modal::backdrop { background: none; }
 .soundpath, .qsohelp {
   width: min(620px, 100%);
   gap: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   text-align: left;
 }
 .soundpath h3, .qsohelp h3 {
   margin: 20px 0 6px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--you);
 }
@@ -1732,12 +1744,12 @@ dialog.modal::backdrop { background: none; }
 .docpage .prose > h2, .docpage .helptip { display: none; }
 /* The close button sits as far in from the right as the title from the left. */
 .dialog.docpage > .drawerhead { padding-right: 14px; }
-.docpage .dated { margin: 4px 0 8px; font-size: 12px; color: var(--ink-faint); }
+.docpage .dated { margin: 4px 0 8px; font-size: var(--fs-small); color: var(--ink-faint); }
 .docpage .prose a { color: var(--you); }
 .soundpath .confirm, .qsohelp .confirm { margin-top: 12px; padding-top: 12px; border-top: var(--border-w) solid var(--line); }
 /* Focus goes here on open so Escape has somewhere to land, and a ring around
    the whole sheet reads as an error rather than as a place to type. */
-.soundpath:focus, .qsohelp:focus { outline: none; }
+.dialog:focus, .qsohelp:focus { outline: none; }
 
 /* ---- zen mode ------------------------------------------------------------ */
 
@@ -1752,7 +1764,7 @@ dialog.modal::backdrop { background: none; }
   height: 100%;
   padding: 24px;
   box-sizing: border-box;
-  gap: 24px;
+  gap: var(--sp-7);
 }
 .zen:focus { outline: none; }
 
@@ -1812,7 +1824,7 @@ dialog.modal::backdrop { background: none; }
 .zenwrong::after { background: var(--bad); }
 .zennothing {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lead);
   font-weight: 400;
   letter-spacing: normal;
   word-spacing: normal;
@@ -1826,7 +1838,7 @@ dialog.modal::backdrop { background: none; }
   justify-content: center;
   gap: 12px 20px;
 }
-.zenbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.zenbuttons { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 .zen .meter { width: 120px; height: 6px; }
 
 /* ---- recording ---------------------------------------------------------- */
@@ -1834,12 +1846,12 @@ dialog.modal::backdrop { background: none; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: var(--sp-6);
 }
 .reclight {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-4);
   font-family: var(--mono);
   font-size: 22px;
   font-variant-numeric: tabular-nums;
@@ -1878,7 +1890,7 @@ dialog.modal::backdrop { background: none; }
 }
 .meter i.hot { background: var(--bad); }
 
-.rowbuttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.rowbuttons { display: flex; gap: var(--sp-4); flex-wrap: wrap; justify-content: center; }
 
 /* ---- messages ----------------------------------------------------------- */
 /* The same band as the header, and the same height.
@@ -1895,8 +1907,8 @@ dialog.modal::backdrop { background: none; }
   min-height: var(--band-h);
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
+  gap: var(--sp-4);
+  font-size: var(--fs-body);
   border-bottom: var(--border-w) solid var(--line);
 }
 /* Inside the wizard it is a notice in a column, not a band across a page. */
@@ -1916,7 +1928,7 @@ dialog.modal::backdrop { background: none; }
   border: var(--border-w) solid var(--line);
   border-top: 0;
 }
-.app > .banner:not(:has(~ header)) { border-radius: 0 0 12px 12px; }
+.app > .banner:not(:has(~ header)) { border-radius: 0 0 var(--r-panel) var(--r-panel); }
 .unsetnotes button.link { color: var(--you); padding: 0; font: inherit; vertical-align: baseline; }
 .unsetnotes button.link:hover { color: var(--ink); }
 
@@ -1938,11 +1950,11 @@ dialog.modal::backdrop { background: none; }
 .dropveil p {
   margin: 0;
   padding: 14px 22px;
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
   border: 1px solid var(--you);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--fs-lead);
   max-width: 42ch;
   text-align: center;
   line-height: 1.5;
@@ -1962,7 +1974,7 @@ dialog.modal::backdrop { background: none; }
   justify-content: center;
   color: var(--ink-dim);
   font-family: var(--mono);
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 /* A quiet link-shaped button, for "start over" and the like. */
@@ -2010,7 +2022,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 16px;
+  gap: var(--sp-6);
   padding: 32px 20px;
   text-align: center;
 }
@@ -2022,20 +2034,20 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 /* A labeled control. `row` puts the name beside the input rather than above
    it, which is what a single short field wants — "Keyer speed" stacked over a
    two-character box is three lines of screen for one number. */
-.field { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.field { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
 /* The unit belongs to the number and the name does not, so they do not get the
    same gap. Set to the tighter one and the name pushed back out: "2" and "s"
    ten pixels apart read as two things on a row rather than as one reading. */
-.field.row { flex-direction: row; align-items: center; gap: 4px; }
+.field.row { flex-direction: row; align-items: center; gap: var(--sp-1); }
 .field.row .fieldname { margin-right: 6px; }
-.field .fieldname { font-size: 13px; color: var(--ink-dim); }
+.field .fieldname { font-size: var(--fs-body); color: var(--ink-dim); }
 .field.row input { width: 5em; text-align: center; }
 
 
 /* What the sequence is, before any of it is asked for. Left-aligned inside a
    centered column: a numbered list you read down wants a straight left edge,
    and centering the items makes the order hard to follow. */
-.calibrate .preamble { display: flex; flex-direction: column; gap: 12px; }
+.calibrate .preamble { display: flex; flex-direction: column; gap: var(--sp-5); }
 .calibrate .preamble p { margin: 0; }
 /* A list you read down, so its own left edge, inset from the box it is in. */
 .calibrate .calsteps {
@@ -2045,9 +2057,9 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   align-self: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--bg);
 }
 .calibrate .calsteps .hint { display: block; }
@@ -2065,9 +2077,9 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   grid-template-columns: auto 1fr;
   gap: 16px 32px;
 }
-.calibrate .calinput { display: flex; align-items: center; gap: 6px; }
+.calibrate .calinput { display: flex; align-items: center; gap: var(--sp-2); }
 .calibrate .calinput input { width: 5em; text-align: center; }
-.calibrate .calinput .unit { font-size: 13px; color: var(--ink-dim); }
+.calibrate .calinput .unit { font-size: var(--fs-body); color: var(--ink-dim); }
 .calibrate .calmic select { width: 100%; }
 /* As tall as the picker it stands in for, so the two fields line up. */
 .calibrate .calmic .micname {
@@ -2083,7 +2095,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 @media (max-width: 480px) {
   .calibrate .calsetup { grid-template-columns: 1fr; }
 }
-.calibrate .banner { border: var(--border-w) solid var(--line); border-radius: 8px; max-width: 52ch; }
+.calibrate .banner { border: var(--border-w) solid var(--line); border-radius: var(--r-box); max-width: 52ch; }
 
 .calibrate .prompt {
   font-size: clamp(22px, 4vw, 34px);
@@ -2107,7 +2119,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   grid-template-rows: minmax(86px, auto) minmax(148px, auto) minmax(62px, auto);
   align-items: center;
   justify-items: center;
-  gap: 12px;
+  gap: var(--sp-5);
 }
 
 .calibrate .countdown {
@@ -2132,7 +2144,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
    it says which. */
 .calibrate .cdlabel {
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   color: var(--ink-dim);
 }
 
@@ -2143,21 +2155,15 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   padding: 14px 18px;
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
   max-width: 46ch;
 }
-.calibrate .upnext .uplabel {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
 .calibrate .upnext strong { font-size: clamp(17px, 2.4vw, 22px); line-height: 1.25; }
-.calibrate .upnext .lede { font-size: 14px; }
+.calibrate .upnext .lede { font-size: var(--fs-ui); }
 .calibrate .meter { width: min(60vw, 320px); }
 
 /* The answer, in one block, at the top.
@@ -2171,7 +2177,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
    top edge rather than off the text: a whole block of colored words is harder
    to read than plain ones, and a rule above the headline is seen before the
    headline is. */
-.calibrate .outcome { display: flex; flex-direction: column; gap: 8px; }
+.calibrate .outcome { display: flex; flex-direction: column; gap: var(--sp-3); }
 .panel[data-tone="ok"] { border-top: 3px solid var(--ok); }
 .panel[data-tone="warn"] { border-top: 3px solid var(--warn); }
 .panel[data-tone="bad"] { border-top: 3px solid var(--bad); }
@@ -2191,13 +2197,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   margin: 0;
 }
 .calibrate .readout > div { display: flex; flex-direction: column; gap: 3px; }
-.calibrate .readout dt {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--ink-dim);
-}
-.calibrate .readout dd { margin: 0; font-size: 15px; }
+.calibrate .readout dd { margin: 0; font-size: var(--fs-lead); }
 
 .calibrate .panelsec .panelfield input[type="text"] { width: 100%; max-width: 420px; text-align: left; }
 
@@ -2214,7 +2214,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 .calibrate .sections .rowbuttons { justify-content: flex-start; }
 .calibrate .sections .ico { margin-right: 6px; font-style: normal; }
 
-.calibrate .readback { gap: 4px; }
+.calibrate .readback { gap: var(--sp-1); }
 .calibrate .readback strong {
   font-family: var(--mono);
   font-size: clamp(16px, 2.6vw, 22px);
@@ -2224,7 +2224,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 
 /* The advice, which is the point of the screen — see dsp/quality.ts, where
    placement outranks every number this page prints. */
-.privacy { font-size: 12px; color: var(--ink-faint); margin: 4px 0 0; }
+.privacy { font-size: var(--fs-small); color: var(--ink-faint); margin: 4px 0 0; }
 
 /* Last line on every screen. Pushed to the bottom by the app's own column, so
    it sits under short pages rather than floating in the middle of them. */
@@ -2232,7 +2232,7 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   margin-top: auto;
   padding: 16px 20px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--ink-faint);
 }
 
@@ -2264,41 +2264,28 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 }
 /* The wrappers exist for the markup's sake; the grid wants the dt and dd. */
 .texts > div { display: contents; }
-.texts dt {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--ink-dim);
-}
 .texts dd {
   margin: 0;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-body);
   word-break: break-word;
 }
 /* The tally is prose, not a message to be compared character by character. */
-.texts dd.plain { font-family: inherit; font-size: 12px; color: var(--ink-dim); }
+.texts dd.plain { font-family: inherit; font-size: var(--fs-small); color: var(--ink-dim); }
 
 /* The drawer's own tabs: You, Drills and the calibrations under
    Microphone. Sections under rules, as the calibration screens have. */
 .configpanel { display: flex; flex-direction: column; gap: 22px; }
-.configpanel .lede { color: var(--ink-dim); margin: 0 0 10px; line-height: 1.6; max-width: 60ch; }
-.configpanel .callist > li { background: var(--bg); }
+.lede { color: var(--ink-dim); margin: 0 0 10px; line-height: 1.6; max-width: 60ch; }
+.savedlist .callist > li { background: var(--bg); }
 /* Rows sit a shade darker than the panel they are on, the way the calibration
    steps do, or they vanish into it. */
 .userfields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px 16px;
+  gap: var(--sp-5) var(--sp-6);
 }
-.userfield { display: flex; flex-direction: column; gap: 4px; }
-.userfield label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
-.userfield input { width: 100%; }
+.userfields .panelfield input { width: 100%; }
 /* A row of its own, laid out on the same columns as the fields around it. */
 .usergroup {
   grid-column: 1 / -1;
@@ -2315,11 +2302,11 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
 .usergroup legend {
   padding: 0;
   margin: 6px 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--ink);
 }
-.callist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.callist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
 .callist > li {
   display: flex;
   align-items: center;
@@ -2327,25 +2314,20 @@ button.primary { border-color: var(--you-quiet); color: var(--ink); }
   gap: 14px;
   padding: 10px 14px;
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
 }
-.calmeta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.calmeta .hint { font-size: 12px; }
-.confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.calmeta { display: flex; flex-direction: column; gap: var(--sp-0); min-width: 0; }
+.calmeta .hint { font-size: var(--fs-small); }
+.confirm { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; justify-content: flex-end; }
+/* A third action, such as Delete, apart from Cancel and the main button. */
+.confirm .confirmextra { margin-right: auto; display: flex; gap: var(--sp-3); }
 .confirm .hint { max-width: 30ch; text-align: right; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 
 /* Custom drills: the text box, its help panel, and the saved list. */
 .drillsettings .lede { margin-bottom: 0; }
-.drillsettings .fieldrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.drillsettings .fieldrow label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
-.drilltools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.drilltools { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
 .helpbtn { font-size: 16px; }
 .helpbtn[aria-expanded="true"],
 .helpbtn[aria-pressed="true"] { border-color: var(--you); color: var(--you); }
@@ -2356,10 +2338,10 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   background: var(--bg);
   color: var(--ink);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   padding: 8px;
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 .drilltext:focus { outline: 2px solid var(--you); outline-offset: -1px; }
@@ -2367,50 +2349,49 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .drillhelp {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
   padding: 12px 14px;
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   color: var(--ink-dim);
 }
 .drillhelp p { margin: 0; max-width: 60ch; }
 .drillhelp code, .drillrowtext { font-family: var(--mono); color: var(--ink); }
-.slottable { width: auto; font-size: 12px; }
+.slottable { width: auto; font-size: var(--fs-small); }
 .slottable th, .slottable td { text-align: left; }
 .slottable th {
   font-weight: 600;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
   padding: 0 14px 4px 0;
 }
 .slottable td { padding: 3px 14px 3px 0; }
 .slottable td.slotvalue { white-space: normal; }
-.slotbtn { font-family: var(--mono); font-size: 12px; padding: 1px 8px; }
+.slotbtn { font-family: var(--mono); font-size: var(--fs-small); padding: 1px 8px; }
 .slotvalue { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
 .slotvalue.unset { font-family: inherit; color: var(--ink-faint); font-style: italic; }
-.drillproblems { margin: 0; padding-left: 18px; font-size: 12px; color: var(--bad); }
-.drillsave { display: flex; justify-content: flex-end; gap: 8px; }
-.drillrowactions { display: flex; gap: 8px; flex-shrink: 0; }
+.drillproblems { margin: 0; padding-left: 18px; font-size: var(--fs-small); color: var(--bad); }
+
+.rowactions { display: flex; gap: var(--sp-3); flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .callist li[data-editing="true"] { border-color: var(--you); }
-.drillrowtext { font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; }
+.drillrowtext { font-size: var(--fs-body); overflow-wrap: anywhere; white-space: pre-line; }
 
 /* Friends: a row of their own, opened into the form of You when edited. */
 .callist li.friendrow[data-editing="true"] { flex-direction: column; align-items: stretch; }
-.friendform { display: flex; flex-direction: column; gap: 12px; }
+.friendform { display: flex; flex-direction: column; gap: var(--sp-5); }
 /* A checkbox for each key, all on one row: a friend's keys, and Paddle's. */
 .keyrow { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 /* A key and the ? with its reason, kept together when the row wraps. */
-.keyrow .keycheck { display: inline-flex; align-items: center; gap: 6px; }
+.keyrow .keycheck { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .friendcall { font-family: var(--mono); font-weight: 600; }
-.friendsadd, .resetact { display: flex; }
+.savedadd { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+.savedadd > .actionrow { flex: 1 1 auto; }
+.resetact { display: flex; }
 
 /* Overriding the measurement. Below the preview, because a slider whose
    effect you cannot see is guesswork with extra steps. */
-.advanced { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.advanced { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .panel .advanced { align-items: flex-start; }
 .panel .advanced .advbody { align-items: flex-start; max-width: none; }
 .panel .advanced .sliderow { justify-content: flex-start; }
@@ -2418,21 +2399,21 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
   padding: 14px 18px;
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
   max-width: 46ch;
 }
 .advanced .advbody input[type="range"] { width: 180px; }
-.advanced .sliderow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.advanced .sliderow { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; justify-content: center; }
 /* The typed value and its unit read as one control, so the unit sits inside
    the field's frame rather than floating beside it. */
-.numfield { display: inline-flex; align-items: baseline; gap: 4px; }
+.numfield { display: inline-flex; align-items: baseline; gap: var(--sp-1); }
 .numfield input { width: 5.5em; text-align: right; }
-.numfield .unit { font-size: 12px; color: var(--ink-dim); }
-.field.row .unit { font-size: 12px; color: var(--ink-dim); }
+.numfield .unit { font-size: var(--fs-small); color: var(--ink-dim); }
+.field.row .unit { font-size: var(--fs-small); color: var(--ink-dim); }
 .viewcontrols .field.row input { width: 4.5em; }
 .viewcontrols .group { min-width: 0; }
 .advanced .hint { margin: 0; }
@@ -2446,13 +2427,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   width: 100%;
   max-width: 900px;
 }
-.calchart { display: flex; flex-direction: column; gap: 4px; text-align: left; }
-.calchart .uplabel {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--ink-dim);
-}
+.calchart { display: flex; flex-direction: column; gap: var(--sp-1); text-align: left; }
 .calchart .plot { overflow-x: auto; }
 .calibrate .field input { min-width: 2ch; text-align: center; }
 
@@ -2464,16 +2439,16 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: var(--sp-1);
+  font-size: var(--fs-body);
   color: var(--ink-dim);
 }
 .calline p { margin: 0; }
-.calline .calstate { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 8px; }
+.calline .calstate { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: var(--sp-3); }
 .calline .calstate b { font-weight: 600; color: var(--ink); }
 .calline .calnum { font-variant-numeric: tabular-nums; }
-.calline .hint { font-size: 12px; }
-.calline .calstate .link { font-size: 13px; }
+.calline .hint { font-size: var(--fs-small); }
+.calline .calstate .link { font-size: var(--fs-body); }
 /* The picker sets the width the line under it is read against, so it is not
    left to size itself to the longest device name. */
 .calline select { width: 100%; max-width: 320px; margin-bottom: 4px; }
@@ -2497,8 +2472,8 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .calchip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--sp-2);
+  font-size: var(--fs-small);
   color: var(--ink-dim);
   white-space: nowrap;
 }
@@ -2515,13 +2490,13 @@ button.danger { border-color: var(--bad); color: var(--bad); }
      about it reads as a group — it is a select and a button, sitting among
      other selects and buttons — so a tighter gap here just made one pair of
      neighbors closer than the rest for no reason anybody could see. */
-  gap: 10px;
-  font-size: 12px;
+  gap: var(--sp-4);
+  font-size: var(--fs-small);
   color: var(--ink-dim);
   white-space: nowrap;
 }
-.calpick select { font-size: 12px; padding: 4px 28px 4px 8px; max-width: 22ch; }
-.calpick .hint { font-size: 11px; }
+.calpick select { font-size: var(--fs-small); padding: 4px 28px 4px 8px; max-width: 22ch; }
+.calpick .hint { font-size: var(--fs-caption); }
 /* Out of the flow while empty, so it adds no gap before the next control.
    Not hidden: a live region that is not rendered does not announce what is
    written into it. */
@@ -2532,7 +2507,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
    thing of the same weight. The same size wherever it appears: beside the
    calibration picker on a microphone take, and beside the device picker on one
    opened from a file. */
-button.cal { font-size: 11px; padding: 3px 8px; }
+button.cal { font-size: var(--fs-caption); padding: 3px 8px; }
 
 /* ---- the microphone readout --------------------------------------------- */
 
@@ -2557,17 +2532,17 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   overflow: auto;
   padding: 8px 10px;
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--panel);
   color: var(--ink);
-  font: 12px/1.45 var(--mono);
+  font: var(--fs-small)/1.45 var(--mono);
   box-shadow: 0 2px 12px var(--shadow);
 }
 .micdebug .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-3);
   margin-bottom: 4px;
 }
 /* The key half of each line, dimmed so the values are what the eye lands on —
@@ -2586,10 +2561,10 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   z-index: 60;
   padding: 6px 10px;
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--panel);
   color: var(--ink);
-  font: 12px/1 var(--mono);
+  font: var(--fs-small)/1 var(--mono);
   box-shadow: 0 2px 12px var(--shadow);
 }
 
@@ -2606,19 +2581,19 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   bottom: 12px;
   max-height: 60vh;
   padding: 28px 32px;
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   display: grid;
-  gap: 12px;
+  gap: var(--sp-5);
 }
 .debugpanel section { border-top: var(--border-w) solid var(--line); padding-top: 12px; }
-.debugpanel .debugbar { display: flex; gap: 6px; }
-.debugpanel label.check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.debugpanel .debugbar { display: flex; gap: var(--sp-2); }
+.debugpanel label.check { display: flex; align-items: center; gap: var(--sp-3); min-height: 32px; cursor: pointer; }
 .debugevent { padding: 4px 0; overflow-wrap: anywhere; }
 .debugevent + .debugevent { border-top: var(--border-w) dashed var(--line); }
-.debugtools { display: flex; flex-wrap: wrap; gap: 6px; }
+.debugtools { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .debugtools > div { flex-basis: 100%; }
 .debugsave:has(.debugtools:empty) { display: none; }
-.micdebug-tab.debugtab { left: 20px; right: auto; bottom: 12px; min-height: 40px; padding: 10px 14px; font-size: 13px; }
+.micdebug-tab.debugtab { left: 20px; right: auto; bottom: 12px; min-height: 40px; padding: 10px 14px; font-size: var(--fs-body); }
 @media (max-width: 700px) {
   .micdebug.debugpanel { left: 16px; right: 16px; bottom: 16px; padding: 20px 16px; }
   .micdebug-tab.debugtab { left: 16px; bottom: 16px; }
@@ -2636,10 +2611,10 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 /* Joined by sharing borders, not by overlapping: each keeps its own box. */
 .modeswitch button { border-radius: 0; min-width: 32px; }
 .modeswitch button + button { border-left-width: 0; }
-.modeswitch button:first-child { border-radius: 6px 0 0 6px; }
-.modeswitch button:last-child { border-radius: 0 6px 6px 0; }
+.modeswitch button:first-child { border-radius: var(--r-control) 0 0 var(--r-control); }
+.modeswitch button:last-child { border-radius: 0 var(--r-control) var(--r-control) 0; }
 /* A choice with one button, such as Show answers: round on both sides. */
-.modeswitch button:only-child { border-radius: 6px; }
+.modeswitch button:only-child { border-radius: var(--r-control); }
 .modeswitch button[aria-pressed="true"] {
   background: var(--you);
   border-color: var(--you);
@@ -2658,7 +2633,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 /* Under the controls, at their width, as the chart is on the practice page. */
 .panel.qso { margin: 12px 20px; max-width: none; width: auto; }
 .qsostatus { margin: 0; font-size: 16px; }
-.qsocontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.qsocontrols { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); }
 /* The QSO page fits the window: the panel stays where it starts, and the
    log scrolls inside it, under the heading and controls. With the settings
    open, or in a short window, the panel keeps room for a few lines and the
@@ -2666,7 +2641,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
    so the page scrolls. */
 .app:has(> .panel.qso:not(.copy)) { height: 100vh; height: 100dvh; }
 .panel.qso { flex: 1 1 auto; min-height: 320px; }
-.qsotop { display: flex; flex-direction: column; gap: 16px; }
+.qsotop { display: flex; flex-direction: column; gap: var(--sp-6); }
 .qsoguide { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 /* In a short or narrow window the guide shows whole, and the page scrolls:
    a box that scrolls inside the page is hard to reach from the keyboard. */
@@ -2679,7 +2654,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
    its own. */
 .qsobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .qsobody.side { grid-template-columns: minmax(0, 1fr) minmax(300px, 60ch); gap: 32px; }
-.qsomain { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow-y: auto; }
+.qsomain { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; min-height: 0; overflow-y: auto; }
 /* Room on every side for a blurred call or line to fade out, which the
    scroll would otherwise cut off sharp. The margin keeps the text where it
    was. */
@@ -2689,7 +2664,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   overflow-y: auto;
   padding-left: 24px;
   border-left: var(--border-w) solid var(--line);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 .qsoside p { color: var(--ink-dim); }
@@ -2697,11 +2672,11 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 .qsomain { padding-right: 16px; }
 .qsoside { padding-right: 8px; }
 /* The suggested reply, under the log. */
-.qsohint { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.qsohint { margin: 0; font-size: var(--fs-body); color: var(--ink-dim); }
 /* One space of the reply's own font after the label, so the gap matches the
    gaps between its words. */
-.qsohint code { margin-left: 1ch; font-family: var(--mono); font-size: 14px; color: var(--you); }
-.qsoside h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--you); }
+.qsohint code { margin-left: 1ch; font-family: var(--mono); font-size: var(--fs-ui); color: var(--you); }
+.qsoside h3 { margin: 0 0 6px; font-size: var(--fs-body); font-weight: 600; color: var(--you); }
 .qsocontrols .meter { flex: 0 0 120px; }
 /* The ? at the right end of the row, where it stays put whatever is left of it. */
 .qsocontrols .qsohelpbtn { margin-left: auto; }
@@ -2711,11 +2686,11 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
   font-family: var(--mono);
-  font-size: 15px;
+  font-size: var(--fs-lead);
 }
-.qsolog li { display: flex; gap: 12px; min-width: 0; }
+.qsolog li { display: flex; gap: var(--sp-5); min-width: 0; }
 /* Where your copy lets the cursor go while you send: out of the row, unseen. */
 .qsolog .focusstop { position: absolute; width: 0; height: 0; overflow: hidden; outline: none; }
 .qsolog .who { flex: 0 0 8ch; color: var(--ink-dim); }
@@ -2723,11 +2698,11 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 .qsolog .you .text { color: var(--you); }
 /* The reply suggested before one of yours, as the suggested reply under the
    log shows it: the page's font, not the log's. */
-.qsolog .pasthint { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.qsolog .pasthint { font: var(--fs-ui)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .qsolog .live .keying { color: var(--ink-faint); }
 .qsonote { margin: 0; }
 /* The guide on the page, before the first QSO: read as the help reads. */
-.qsoguide { font-size: 13px; line-height: 1.6; }
+.qsoguide { font-size: var(--fs-body); line-height: 1.6; }
 /* What to send on the left, the examples on the right; one column on a
    narrow screen. In the help dialog, always one column. */
 .qsoguide .qsoguidecols {
@@ -2745,20 +2720,20 @@ button.cal { font-size: 11px; padding: 3px 8px; }
 .qsointro code { font-family: var(--mono); }
 .qsoguide p, .qsoguide ul { color: var(--ink-dim); }
 .qsoguide ul { padding-left: 18px; }
-.qsoguide h3, .qsohelp .qsoexamples h3 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--you); }
+.qsoguide h3, .qsohelp .qsoexamples h3 { margin: 16px 0 6px; font-size: var(--fs-body); font-weight: 600; color: var(--you); }
 /* The settings link in the guide: the theme's blue, inline in its sentence. */
 .qsoguide button.link,
 .qsohelp button.link { color: var(--you); padding: 0; font: inherit; vertical-align: baseline; }
 .qsoguide button.link:hover,
 .qsohelp button.link:hover { color: var(--ink); }
 /* How a QSO goes: the example, one line each, your side in your blue. */
-.qsoexample { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.qsoexample li { display: flex; gap: 12px; min-width: 0; }
-.qsoexample .who { flex: 0 0 5ch; color: var(--ink-dim); font-family: var(--mono); font-size: 13px; }
+.qsoexample { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.qsoexample li { display: flex; gap: var(--sp-5); min-width: 0; }
+.qsoexample .who { flex: 0 0 5ch; color: var(--ink-dim); font-family: var(--mono); font-size: var(--fs-body); }
 .qsoexample .text { display: flex; flex-direction: column; min-width: 0; }
 .qsoexample code { font-family: var(--mono); overflow-wrap: anywhere; }
 .qsoexample .you code { color: var(--you); }
-.qsoexample .note { color: var(--ink-faint); font-size: 12px; }
+.qsoexample .note { color: var(--ink-faint); font-size: var(--fs-small); }
 .qsosend code { font-family: var(--mono); }
 /* Blurred enough that only the number of characters can be told. Not
    selectable, so a drag cannot read it either. */
@@ -2770,7 +2745,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   font: inherit;
   text-transform: uppercase;
 }
-.qsolog .graded { display: flex; flex-direction: column; gap: 6px; }
+.qsolog .graded { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* A graded copy keeps the text's own color, with a mark under each
    character: a blue dot if you copied it right, a red bar if you copied it
    wrong, and a red ring if you missed it. A shape each, so a mark reads
@@ -2813,7 +2788,7 @@ button.cal { font-size: 11px; padding: 3px 8px; }
   border-radius: 50%;
   background: transparent;
 }
-.qsolog .copied { color: var(--ink-dim); font-size: 13px; }
+.qsolog .copied { color: var(--ink-dim); font-size: var(--fs-body); }
 /* Your copy is of the station's line, so it is grey as a locked copy is,
    not your blue: blue in this log is your own sending. The dots under it
    say what is right. */
@@ -2824,9 +2799,9 @@ button.cal { font-size: 11px; padding: 3px 8px; }
    typed character sits over the one it was graded against. A word's
    columns stay on one line; a long line breaks between words, both rows
    together. */
-.qsolog .aligned { display: flex; flex-wrap: wrap; column-gap: 1ch; row-gap: 10px; }
+.qsolog .aligned { display: flex; flex-wrap: wrap; column-gap: 1ch; row-gap: var(--sp-4); }
 .qsolog .cword { display: inline-flex; white-space: pre; }
-.qsolog .ccol { display: inline-flex; flex-direction: column; gap: 6px; }
+.qsolog .ccol { display: inline-flex; flex-direction: column; gap: var(--sp-2); }
 /* Every row one height, set here rather than by its text: a word you did
    not copy has nothing over it, and an empty row as tall as its text left
    that word lower than the rest. */
@@ -2839,12 +2814,12 @@ header .modeswitch button { white-space: nowrap; }
   header .modeswitch button { padding-left: 9px; padding-right: 9px; }
 }
 /* The speed you sent a line at, after it, quiet. */
-.qsolog .lwpm { margin-left: auto; padding-left: 12px; color: var(--ink-faint); font-size: 12px; white-space: nowrap; }
+.qsolog .lwpm { margin-left: auto; padding-left: 12px; color: var(--ink-faint); font-size: var(--fs-small); white-space: nowrap; }
 /* Your speed in your blue, so whose speed is whose reads at a glance. */
 .qsolog .you .lwpm { color: var(--you); }
 /* The key a line was sent on, before its speed: the speed's own ink, a size
    up so the drawing reads. */
-.qsolog .lwpm .lkey { display: inline-flex; vertical-align: -2px; margin-right: 5px; font-size: 14px; }
+.qsolog .lwpm .lkey { display: inline-flex; vertical-align: -2px; margin-right: 5px; font-size: var(--fs-ui); }
 /* The robot while the model writes a line: it pulses as the record light
    does, and with less motion it stays dim instead. */
 .lkey.busy { animation: pulse 1.4s ease-in-out infinite; }
@@ -2853,7 +2828,7 @@ header .modeswitch button { white-space: nowrap; }
 }
 /* In the suggested reply, the robot sits before the reply, in the label's
    ink. */
-.qsohint .lkey { display: inline-flex; vertical-align: -2px; margin-left: 1ch; font-size: 14px; color: var(--ink-faint); }
+.qsohint .lkey { display: inline-flex; vertical-align: -2px; margin-left: 1ch; font-size: var(--fs-ui); color: var(--ink-faint); }
 /* The end of a row: the speed and the play button, centered together on the
    row's first line of text, whatever the text below it wraps to. */
 .qsolog .lend {
@@ -2861,7 +2836,7 @@ header .modeswitch button { white-space: nowrap; }
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
   height: 1.5em;
   padding-left: 12px;
 }
@@ -2876,20 +2851,20 @@ header .modeswitch button { white-space: nowrap; }
 /* The end of the line you are sending: there, so the text wraps short of it,
    and not seen. */
 .qsolog .lend.reserve { visibility: hidden; }
-.qsolog .qsoplay { width: 24px; height: 24px; font-size: 11px; }
+.qsolog .qsoplay { width: 24px; height: 24px; font-size: var(--fs-caption); }
 /* The place of a button a line does not have, so the rest line up. */
 .qsolog .lspace { flex: 0 0 24px; width: 24px; height: 24px; }
 /* Play QSO and Download, under the last line of a QSO that is over, lined up
    with the text. */
 /* Set off from the lines by a dashed rule from the text on, so it reads
    as the QSO's summary. A solid rule is where one QSO ends. */
-.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: 8px; margin-top: 6px; padding-top: 12px; border-top: var(--border-w) dashed var(--line); }
+.qsolog .qsotape { margin-left: calc(8ch + 12px); gap: var(--sp-3); margin-top: 6px; padding-top: 12px; border-top: var(--border-w) dashed var(--line); }
 /* Where one QSO ends and the next begins. */
 .qsolog .qsodivider { height: 0; margin: 6px 0; border-top: var(--border-w) solid var(--line); }
 /* A QSO in the log: its lines across the whole width. Under them, its
    report's two halves side by side, lined up with the text. */
-.qsolog > li.qsogroup { display: flex; flex-direction: column; gap: 12px; }
-.qsolog .qsoreport { display: flex; flex-wrap: wrap; gap: 12px 24px; min-width: 0; margin-top: 4px; }
+.qsolog > li.qsogroup { display: flex; flex-direction: column; gap: var(--sp-5); }
+.qsolog .qsoreport { display: flex; flex-wrap: wrap; gap: var(--sp-5) var(--sp-7); min-width: 0; margin-top: 4px; }
 .qsolog .qsoreport table + table { padding-left: 24px; border-left: var(--border-w) solid var(--line); }
 .qsolines {
   min-width: 0;
@@ -2898,24 +2873,24 @@ header .modeswitch button { white-space: nowrap; }
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 /* The exchange at the end of a QSO, both ways. A wrong copy in red. Its
    place, under the lines or beside them, is set with the QSO's above. */
 .qsoreport tr.side:first-child th { padding-top: 0; }
 /* Not the practice page's tables: sized to its words, no rules between rows. */
-.qsoreport table { width: auto; border-collapse: collapse; font-size: 13px; }
+.qsoreport table { width: auto; border-collapse: collapse; font-size: var(--fs-body); }
 .qsoreport th, .qsoreport td {
   padding: 2px 16px 2px 0;
   border-bottom: 0;
   text-align: left;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 400;
 }
 /* A heading may take two lines, as K5RAY copied, so the table fits its
    column without scrolling. */
-.qsoreport tr.side th { padding-top: 8px; color: var(--ink-faint); font-size: 12px; white-space: normal; vertical-align: bottom; }
+.qsoreport tr.side th { padding-top: 8px; color: var(--ink-faint); font-size: var(--fs-small); white-space: normal; vertical-align: bottom; }
 .qsoreport tbody th[scope="row"] { color: var(--ink-dim); }
 .qsoreport td { font-family: var(--mono); color: var(--ink); }
 .qsoreport tr.bad td:last-child { color: var(--bad); }
@@ -2928,23 +2903,23 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .bookline {
   display: grid;
   grid-template-columns: 2.5rem repeat(var(--items, 3), minmax(0, 11rem)) minmax(0, 1fr) auto;
-  column-gap: 16px;
+  column-gap: var(--sp-6);
   align-items: start;
   padding: 10px 0;
   border-bottom: var(--border-w) solid var(--line);
   font: 16px var(--mono);
 }
-.qsolog .bookhead .bookline { padding: 0 0 8px; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
-.qsolog .bookn { color: var(--ink-faint); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; padding-top: 2px; }
+.qsolog .bookhead .bookline { padding: 0 0 8px; font: var(--fs-small) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
+.qsolog .bookn { color: var(--ink-faint); font: var(--fs-body) system-ui, -apple-system, "Segoe UI", sans-serif; padding-top: 2px; }
 .qsolog .bookcell { min-width: 0; overflow-wrap: anywhere; }
 .qsolog .bookcell.bad { color: var(--bad); }
-.qsolog .bookcell .missed { color: var(--bad); font-size: 13px; }
-.qsolog .booksent { display: block; margin-top: 3px; color: var(--ink-faint); font-size: 12px; }
-.qsolog .bookend { grid-column: -2; display: flex; align-items: center; gap: 6px; justify-self: end; }
-.qsolog .bookscore { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); margin-right: 4px; }
+.qsolog .bookcell .missed { color: var(--bad); font-size: var(--fs-body); }
+.qsolog .booksent { display: block; margin-top: 3px; color: var(--ink-faint); font-size: var(--fs-small); }
+.qsolog .bookend { grid-column: -2; display: flex; align-items: center; gap: var(--sp-2); justify-self: end; }
+.qsolog .bookscore { font: var(--fs-small) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); margin-right: 4px; }
 .qsolog .bookscore.all { color: var(--ok); }
-.qsolog .bookend .tapeend { display: flex; align-items: center; gap: 6px; }
-.qsolog .bookend .more .iconbtn { width: 24px; height: 24px; font-size: 13px; }
+.qsolog .bookend .tapeend { display: flex; align-items: center; gap: var(--sp-2); }
+.qsolog .bookend .more .iconbtn { width: 24px; height: 24px; font-size: var(--fs-body); }
 .qsolog .booktoggle { width: 24px; height: 24px; }
 .qsolog .booktoggle .ico { display: inline-flex; width: auto; transition: transform 200ms ease; }
 .qsolog .bookrow.open .booktoggle .ico { transform: rotate(180deg); }
@@ -2956,16 +2931,16 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .bookbox {
   box-sizing: border-box;
   width: 100%;
-  font: 18px var(--mono);
+  font: var(--fs-title) var(--mono);
   text-transform: uppercase;
   color: var(--ink);
   background: var(--bg);
   border: var(--border-w) solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   padding: 6px 10px;
 }
 .qsolog .bookbox:focus { outline: none; border-color: var(--you); box-shadow: 0 0 0 2px color-mix(in srgb, var(--you) 25%, transparent); }
-.qsolog .bookstatus { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); padding-top: 9px; }
+.qsolog .bookstatus { font: var(--fs-body) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); padding-top: 9px; }
 .qsolog .bookstatus[data-state="receiving"]::before, .qsolog .bookstatus[data-state="waiting"]::before {
   content: "";
   display: inline-block;
@@ -2995,26 +2970,26 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .bookbody .qsoreport { padding: 0 16px 0 0; border-left: 0; }
 /* Narrow: the cells share the width, and the row's end goes under them. */
 @container (max-width: 34rem) {
-  .qsolog .bookline { grid-template-columns: 1.75rem repeat(var(--items, 3), minmax(0, 1fr)); column-gap: 10px; }
+  .qsolog .bookline { grid-template-columns: 1.75rem repeat(var(--items, 3), minmax(0, 1fr)); column-gap: var(--sp-4); }
   .qsolog .bookend { grid-column: 2 / -1; justify-self: start; margin-top: 6px; }
   .qsolog .bookend:empty { display: none; }
-  .qsolog .bookbody { grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding-left: 12px; }
+  .qsolog .bookbody { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-5); padding-left: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .qsolog .bookmore, .qsolog .booktoggle .ico { transition: none; }
   .qsolog .bookstatus::before { animation: none; }
 }
 /* The Copy page's downloads, under the QSO, as the QSO page's are. */
-.copydownloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.copydownloads button { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.copydownloads { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: 8px; }
+.copydownloads button { font: var(--fs-body) system-ui, -apple-system, "Segoe UI", sans-serif; }
 .copydownloads .ico { margin-right: 6px; font-style: normal; }
 /* The Copy page: the QSO page's panel and log, with a transport over the
    log. */
 .copy button .ico, .copyopen .ico { margin-right: 6px; font-style: normal; }
 .copy .copyplay { min-width: 96px; }
-.copyclock { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); white-space: nowrap; }
+.copyclock { font-family: var(--mono); font-size: var(--fs-body); color: var(--ink-dim); white-space: nowrap; }
 .copy .copyscrub { flex: 1 1 200px; width: auto; min-width: 120px; }
-.copyskips .modeswitch button { white-space: nowrap; font-size: 13px; }
+.copyskips .modeswitch button { white-space: nowrap; font-size: var(--fs-body); }
 /* Room for Station 1 and Station 2, which a call is shorter than. */
 .copylog .who { flex-basis: 10ch; }
 /* On a phone the slider has a line of its own, with the speed and the name
@@ -3043,12 +3018,12 @@ header .modeswitch button { white-space: nowrap; }
 .qsolog .them [data-t0] { cursor: pointer; }
 .qsolog .them .text > [data-t0]:hover, .qsolog .them .sentcopy [data-t0]:hover { color: var(--you); }
 /* A line's cell: earlier attempts over this one's copy. */
-.copylog .copycell { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.copylog .copycell { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
 /* On a phone, too narrow for the station, the copy and the line's end side
    by side: the station and the end share the first line, and the copy has
    the width of the line under them. */
 @media (max-width: 560px) {
-  .copylog li { flex-wrap: wrap; row-gap: 6px; }
+  .copylog li { flex-wrap: wrap; row-gap: var(--sp-2); }
   .copylog .copycell { order: 1; flex-basis: 100%; }
 }
 /* The box starts left of its column by its border and padding. So its text
@@ -3064,10 +3039,10 @@ header .modeswitch button { white-space: nowrap; }
   line-height: 1.4em;
 }
 .copylog .qsotype:focus { outline: none; border-color: var(--you); }
-.copylog .pastcopies { display: flex; flex-direction: column; gap: 10px; }
+.copylog .pastcopies { display: flex; flex-direction: column; gap: var(--sp-4); }
 /* A row of the cell, earlier or this attempt, with its score in one column
    at the right, so each score sits on its row. */
-.copylog .copyrow { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.copylog .copyrow { display: flex; align-items: flex-start; gap: var(--sp-5); min-width: 0; }
 .copylog .copyrow > .text, .copylog .copyrow > input { flex: 1; min-width: 0; }
 /* Wide enough for any score, and on every row, the one you type in too, so
    every row wraps at the same place and its slots sit under each other. */
@@ -3077,7 +3052,7 @@ header .modeswitch button { white-space: nowrap; }
   text-align: right;
   line-height: 1.5em;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 .copylog .pastcopy .yourmarks { white-space: pre; color: var(--ink-dim); }
@@ -3088,17 +3063,14 @@ header .modeswitch button { white-space: nowrap; }
    do next, quiet. */
 /* The page's state on the left, and what acts on your attempts on the
    right of the same line. */
-.copytop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-.copyattempt { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.copyhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 18px; }
-.copyhead .uplabel { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); }
-.copyhead .copysay { font-size: 13px; color: var(--ink-faint); }
-/* A run's tally, at the right end of the QSO page's heading. */
-.copyhead .qsotally { margin-left: auto; font-size: 12px; }
-.copyafter { display: flex; flex-direction: column; gap: 12px; }
+.statusrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.copyattempt { display: flex; align-items: center; gap: var(--sp-3); margin-left: auto; }
+.copyhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); min-height: 18px; }
+.copyhead .copysay { font-size: var(--fs-body); color: var(--ink-faint); }
+.copyafter { display: flex; flex-direction: column; gap: var(--sp-5); }
 /* Copying at the end: one text area for the whole QSO, in the log's font,
    bordered as a line's box is. */
-.copywhole { display: flex; flex-direction: column; gap: 8px; }
+.copywhole { display: flex; flex-direction: column; gap: var(--sp-3); }
 .copywhole .qsotype {
   box-sizing: border-box;
   width: 100%;
@@ -3109,26 +3081,26 @@ header .modeswitch button { white-space: nowrap; }
   background: var(--panel);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 15px;
+  font-size: var(--fs-lead);
   line-height: 1.5;
 }
 .copywhole .qsotype:focus { outline: none; border-color: var(--you); }
 .copywhole .qsotype::placeholder {
   text-transform: none;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--ink-faint);
 }
-.copywholebar { display: flex; gap: 8px; align-items: center; }
+.copywholebar { display: flex; gap: var(--sp-3); align-items: center; }
 .copy .copyname { margin-left: 4px; }
 .copy .copyspeed { font-family: var(--mono); white-space: nowrap; }
 /* The page's keys, then a box's, a line each. */
-.copykeys { display: flex; flex-direction: column; gap: 4px; }
+.copykeys { display: flex; flex-direction: column; gap: var(--sp-1); }
 .copykeys .legend { margin: 0; }
 /* A slot per character: a line under each, the width of a character, with
    a space between words. */
-.qsolog .slots { display: flex; flex-wrap: wrap; column-gap: 1.5ch; row-gap: 8px; }
-.qsolog .slotword { display: inline-flex; gap: 2px; }
+.qsolog .slots { display: flex; flex-wrap: wrap; column-gap: 1.5ch; row-gap: var(--sp-3); }
+.qsolog .slotword { display: inline-flex; gap: var(--sp-0); }
 .qsolog .slot {
   width: 1.6ch;
   padding: 0;
@@ -3186,7 +3158,7 @@ header .modeswitch button { white-space: nowrap; }
 }
 .viewpanel.formpanel [data-panel="audio"] { grid-column: auto; }
 .viewpanel.formpanel .uplabel {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
@@ -3197,7 +3169,7 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .panelrow:not([data-panel="audio"]) .panelgroups {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 .viewpanel.formpanel .panelgroups + .panelgroups { margin-top: 8px; }
 /* A row: the name, then the control. A checkbox's name is beside its box, so
@@ -3233,11 +3205,11 @@ header .modeswitch button { white-space: nowrap; }
    so it is seen. Its row has no ? to hold the help column open, so it keeps
    that column's width, the ? and the gap, clear on its own. */
 .viewpanel.formpanel .group > .progressbox { grid-column: 2; margin-right: calc(15px + 14px); }
-.progressbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: var(--border-w) solid var(--line); border-radius: 8px; background: var(--panel-2); }
-.progressbox .progresshead { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.progressbox { display: flex; flex-direction: column; gap: var(--sp-3); padding: 10px 12px; border: var(--border-w) solid var(--line); border-radius: var(--r-box); background: var(--panel-2); }
+.progressbox .progresshead { display: flex; justify-content: space-between; gap: var(--sp-5); font-size: var(--fs-body); }
 .progressbox .progresshead span { color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .progressbox .progressfoot { display: flex; justify-content: flex-end; }
-.progressbox .progressbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progressbox .progressbar { height: 6px; border-radius: var(--r-small); background: var(--line); overflow: hidden; }
 .progressbox .progressbar span { display: block; height: 100%; background: var(--you); transition: width .3s ease-out; }
 /* Before the first part has come: a short bar that moves, so it is seen to be
    under way. */
@@ -3246,7 +3218,7 @@ header .modeswitch button { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .progressbox .progressbar[data-waiting="true"] span { animation: none; transform: none; }
 }
-.viewpanel.formpanel .group > .actionrow { grid-column: 2; min-height: 0; margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+.viewpanel.formpanel .group > .actionrow { grid-column: 2; min-height: 0; margin-top: 4px; display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 /* What the choices do, under them, in view rather than in a tooltip. */
 .viewpanel.formpanel .group > .note {
   grid-column: 2;
@@ -3255,7 +3227,7 @@ header .modeswitch button { white-space: nowrap; }
   min-height: 0;
   height: auto;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-small);
   line-height: 1.4;
   color: var(--ink-faint);
 }
@@ -3265,16 +3237,16 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .group > .caption,
 .viewpanel.formpanel .group > label:not(.check) {
   height: auto;
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-transform: none;
   letter-spacing: 0;
   color: var(--ink-dim);
 }
-.viewpanel.formpanel label.check { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.viewpanel.formpanel label.check { font-size: var(--fs-body); text-transform: none; letter-spacing: 0; color: var(--ink); }
 .viewpanel.formpanel [data-panel="speed"] input[type="range"] { width: 200px; }
 /* A choice with its options in view, the buttons small, so each fits its
    column. */
-.viewpanel .choicegroup .modeswitch button { padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+.viewpanel .choicegroup .modeswitch button { padding: 3px 9px; font-size: var(--fs-small); white-space: nowrap; }
 /* Closer on the smallest phones, so the longest row still fits. */
 @media (max-width: 400px) {
   .viewpanel .choicegroup .modeswitch button { padding-left: 7px; padding-right: 7px; }
@@ -3283,7 +3255,7 @@ header .modeswitch button { white-space: nowrap; }
    one line. */
 @media (max-width: 560px) {
   .viewpanel.formpanel, .viewpanel.formpanel .pagerow { grid-template-columns: 1fr; }
-  .viewpanel.formpanel .group { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .viewpanel.formpanel .group { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); }
   .viewpanel.formpanel .group > .helptip { grid-column: 2; }
   .viewpanel.formpanel .group > .checkaction { grid-column: 1; }
   .viewpanel.formpanel .group:has(> .checkaction) > .modeswitch { grid-row: 2; grid-column: 1; }
@@ -3299,7 +3271,7 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .panelrow > .panelgroups {
   background: var(--panel-2);
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   padding: 0 14px;
   gap: 0;
 }
@@ -3318,7 +3290,7 @@ header .modeswitch button { white-space: nowrap; }
   position: relative;
   padding: 4px 8px;
   margin: 4px -8px;
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
 /* The group's name, in the name column beside its first setting. */
@@ -3328,7 +3300,7 @@ header .modeswitch button { white-space: nowrap; }
   top: 13px;
   width: var(--namecol);
   line-height: 22px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--ink);
 }
@@ -3350,7 +3322,7 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel [data-panel="audio"] select,
 .viewpanel.formpanel .group > input[type="range"],
 .viewpanel.formpanel [data-panel="speed"] input[type="range"] { width: 100%; min-width: 0; }
-.viewpanel.formpanel .group > .sliderow { display: flex; gap: 8px; min-width: 0; }
+.viewpanel.formpanel .group > .sliderow { display: flex; gap: var(--sp-3); min-width: 0; }
 .viewpanel.formpanel .group > .sliderow > select { flex: 1; }
 /* A number box carries its name: the name in the name column, the box and
    its unit in the control column. */
@@ -3363,7 +3335,7 @@ header .modeswitch button { white-space: nowrap; }
   column-gap: 14px;
 }
 .viewpanel.formpanel .group > label.field .fieldname {
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-transform: none;
   letter-spacing: 0;
   color: var(--ink-dim);
@@ -3372,7 +3344,7 @@ header .modeswitch button { white-space: nowrap; }
 @media (max-width: 560px) {
   /* A number box is small: its name, the box and its unit share one line,
      with its question mark at the end as on every row. */
-  .viewpanel.formpanel .group > label.field { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .viewpanel.formpanel .group > label.field { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
   .viewpanel.formpanel .group > label.field .fieldname { margin-right: 6px; }
   .viewpanel.formpanel .group > label.field .unit { margin-left: 0; }
 }
@@ -3392,7 +3364,7 @@ header .modeswitch button { white-space: nowrap; }
   grid-template-columns: auto auto;
   justify-content: start;
   align-items: center;
-  column-gap: 6px;
+  column-gap: var(--sp-2);
 }
 .group:not(.formpanel .group):has(> .helptip) > * { grid-column: 1 / -1; }
 .group:not(.formpanel .group):has(> .helptip) > :first-child { grid-column: 1; grid-row: 1; }
@@ -3407,7 +3379,7 @@ header .modeswitch button { white-space: nowrap; }
   overflow: visible;
   transform: translateY(-1px);
 }
-.group:not(.formpanel .group):has(> .helptip) { row-gap: 4px; }
+.group:not(.formpanel .group):has(> .helptip) { row-gap: var(--sp-1); }
 /* A 24px target, the least a finger or a shaky hand needs, drawn as a 15px
    ring. The margin gives back the extra, so the ring takes the room it
    always has. */
@@ -3433,11 +3405,11 @@ header .modeswitch button { white-space: nowrap; }
   max-width: min(300px, calc(100vw - 24px));
   padding: 8px 10px;
   border: var(--border-w) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--panel);
   box-shadow: 0 6px 18px var(--shadow);
   color: var(--ink);
-  font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: var(--fs-small)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   white-space: pre-line;
   pointer-events: none;
 }
@@ -3447,7 +3419,7 @@ header .modeswitch button { white-space: nowrap; }
 
 /* Sections stacked in one column of the page's row, as You over After a QSO,
    so a short section does not sit alone beside a tall one. */
-.viewpanel .sectioncol { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.viewpanel .sectioncol { display: flex; flex-direction: column; gap: var(--sp-7); min-width: 0; }
 
 /* Sections side by side are one height: each box grows to match the one
    beside it, so a row of the settings reads as a row. The settings in a box
@@ -3501,14 +3473,14 @@ header .modeswitch button { white-space: nowrap; }
   padding: 14px 20px 6px;
 }
 .drawerhead h2 { margin: 0; font-size: 17px; }
-.drawerclose { font-size: 18px; line-height: 1; }
+.drawerclose { font-size: var(--fs-title); line-height: 1; }
 /* A dialog's title with its × at the right: the dialog has its own padding. */
 .dialog > .drawerhead { padding: 0; }
 /* The tabs, as a row of words under a rule: the one on show underlined in
    the app's blue. They scroll sideways where they do not fit. */
 .drawertabs {
   display: flex;
-  gap: 2px;
+  gap: var(--sp-0);
   padding: 0 14px;
   border-bottom: var(--border-w) solid var(--line);
   overflow-x: auto;
@@ -3541,14 +3513,14 @@ header .modeswitch button { white-space: nowrap; }
 .drawerslot:empty { display: none; }
 /* The app's tabs head their sections as the page's tabs do. */
 .drawer .panelsec > h3 {
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
   color: var(--ink);
 }
 .drawerslot[data-locked="true"] { opacity: .55; }
-.drawerlock { margin: 0; font-size: 13px; color: var(--warn); }
+.drawerlock { margin: 0; font-size: var(--fs-body); color: var(--warn); }
 /* One column in the drawer, whatever the window: the names on the left, the
    controls on the right, as wide as the drawer allows. */
 .drawer .viewpanel.formpanel { grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -3567,7 +3539,7 @@ header .modeswitch button { white-space: nowrap; }
    the calibration chip but opens Settings at Input. */
 .micchip {
   border: var(--border-w) solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--panel);
   height: auto;
   padding: 4px 10px;
@@ -3589,35 +3561,35 @@ header .modeswitch button { white-space: nowrap; }
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: var(--sp-3) var(--sp-4);
   padding-top: 10px;
   margin-top: 2px;
   border-top: var(--border-w) solid var(--line);
 }
-.toolactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; flex: 1 1 auto; min-width: 0; }
+.toolactions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); flex: 1 1 auto; min-width: 0; }
 .toolactions > .recordbar { flex: 0 1 auto; }
 /* A file's name and how it is read, on a line of its own under the actions. */
 .toolactions > .srcrow { flex-basis: 100%; }
-.toolchips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; flex-basis: 100%; }
+.toolchips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; flex-basis: 100%; }
 /* A quick setting: its name, then its value, as one rounded button. */
 .quick { position: relative; }
 .quick .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   height: var(--control-h);
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--panel);
   white-space: nowrap;
 }
 .quick .chipname { color: var(--ink-dim); font-size: 12.5px; }
-.quick .chipvalue { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ink); text-align: left; }
+.quick .chipvalue { font-family: var(--mono); font-size: var(--fs-small); font-weight: 600; color: var(--ink); text-align: left; }
 .quick .chipcaret { color: var(--ink-faint); font-size: 9px; }
 .quick .chip[aria-expanded="true"] { border-color: var(--you); }
 /* The setting itself, under its chip: the same form as in Settings. */
 .quickpop {
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: var(--fs-ui)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -3627,13 +3599,13 @@ header .modeswitch button { white-space: nowrap; }
   max-width: min(640px, calc(100vw - 32px));
   padding: 12px 16px 12px;
   border: var(--border-w) solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--panel);
   box-shadow: 0 12px 32px var(--shadow);
 }
 /* As wide as the setting needs, up to a limit, so a row of choices or a
    checkbox's words stay on one line. No inner panel: the popover is one. */
-.quickpop .viewpanel.formpanel { --namecol: 0px; gap: 10px; grid-template-columns: minmax(max-content, 1fr); }
+.quickpop .viewpanel.formpanel { --namecol: 0px; gap: var(--sp-4); grid-template-columns: minmax(max-content, 1fr); }
 /* No names in the popover: its controls start at the left edge. */
 .quickpop .viewpanel.formpanel[data-names="false"] .group { column-gap: 0; }
 /* Once its width is held, its settings fit inside it and wrap. */
@@ -3645,7 +3617,7 @@ header .modeswitch button { white-space: nowrap; }
 .quickpop .viewpanel.formpanel .group > .note { max-width: 300px; }
 .quickpop .viewpanel.formpanel .panelrow > .uplabel { display: none; }
 /* A slider in a popover takes the whole width under its name and reading. */
-.quickpop .viewpanel.formpanel .group:has(> input[type="range"], > .pitchrange) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+.quickpop .viewpanel.formpanel .group:has(> input[type="range"], > .pitchrange) { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); }
 .quickpop .viewpanel.formpanel .group > :is(input[type="range"], .pitchrange) { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 .quickpop .viewpanel.formpanel .group:has(> input[type="range"], > .pitchrange) > .helptip { grid-column: 2; }
 /* A checkbox in a popover starts at the left edge, as the names do: its
@@ -3653,7 +3625,7 @@ header .modeswitch button { white-space: nowrap; }
 /* Every column but the question mark's: three wide, two on a phone. */
 .quickpop .viewpanel.formpanel .group > label.check { grid-column: 1 / -2; }
 /* Preview's All, Pitch and Band, side by side. */
-.previewrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.previewrow { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 .quickpop .viewpanel.formpanel [data-panel="speed"] .group { grid-template-columns: var(--namecol) minmax(0, 1fr) auto; }
 .quickpop .viewpanel.formpanel [data-panel="speed"] .group:has(> input[type="range"]) { grid-template-columns: minmax(0, 1fr) auto; }
 .quickpop .viewpanel.formpanel [data-panel="speed"] input[type="range"] { width: 100%; }
@@ -3663,10 +3635,10 @@ header .modeswitch button { white-space: nowrap; }
 .quick.more { margin-left: auto; }
 .qsolog .qsotape .quick.more { margin-left: 0; }
 .quickpop.menu.up { position: fixed; top: 0; left: 0; }
-.quickpop.menu { width: max-content; min-width: 220px; padding: 6px; display: flex; flex-direction: column; gap: 2px; left: auto; }
+.quickpop.menu { width: max-content; min-width: 220px; padding: 6px; display: flex; flex-direction: column; gap: var(--sp-0); left: auto; }
 .quickpop.menu > button {
   justify-content: flex-start;
-  gap: 8px;
+  gap: var(--sp-3);
   border: 0;
   background: none;
   text-align: left;
@@ -3675,9 +3647,6 @@ header .modeswitch button { white-space: nowrap; }
 .quickpop.menu > button:hover:not(:disabled) { background: var(--panel-2); }
 .menuhead {
   padding: 8px 10px 2px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
   color: var(--ink-faint);
 }
 @media (max-width: 560px) {
@@ -3719,7 +3688,7 @@ header .modeswitch button { white-space: nowrap; }
 /* On the narrowest phones, the bar's buttons all fit on its line. */
 @media (max-width: 360px) {
   .toolactions { padding-left: 10px; padding-right: 10px; }
-  .toolactions > .recordbar { gap: 6px; }
+  .toolactions > .recordbar { gap: var(--sp-2); }
 }
 /* With touch-sized controls, the bar is taller. */
 @media (max-width: 560px) and (pointer: coarse) {
@@ -3747,17 +3716,17 @@ header .modeswitch button { white-space: nowrap; }
 .viewpanel.formpanel .subgroup:not(:has(input:not(:disabled), button:not(:disabled):not(.helpdot))) > .subhead { opacity: .45; }
 
 /* Help: the page's guide, then its keys in a list. */
-.helpguide { font-size: 14px; line-height: 1.6; color: var(--ink); }
+.helpguide { font-size: var(--fs-ui); line-height: 1.6; color: var(--ink); }
 .helpguide p, .helpguide ul { margin: 0 0 10px; }
 .keylist { display: flex; flex-direction: column; gap: 18px; }
-.keylist h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
-.keylist dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.keylist h3 { margin: 0 0 6px; font-size: var(--fs-body); font-weight: 600; }
+.keylist dl { margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .keylist .keyrow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: baseline; }
-.keylist dt { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.keylist dt { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 .keylist .combo { display: inline-flex; gap: 3px; align-items: baseline; }
-.keylist .or { color: var(--ink-faint); font-size: 12px; margin-right: 3px; }
-.keylist .times { color: var(--ink-dim); font-size: 12px; }
-.keylist dd { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.keylist .or { color: var(--ink-faint); font-size: var(--fs-small); margin-right: 3px; }
+.keylist .times { color: var(--ink-dim); font-size: var(--fs-small); }
+.keylist dd { margin: 0; font-size: var(--fs-body); color: var(--ink-dim); }
 @media (max-width: 560px) {
   .keylist .keyrow { grid-template-columns: 120px minmax(0, 1fr); }
 }
@@ -3765,9 +3734,9 @@ header .modeswitch button { white-space: nowrap; }
 /* Under a QSO that is over: its report, then at the end of the row its name,
    ▶ and ⋯, in line with the buttons of its lines. */
 .qsolog .qsotape { align-items: flex-start; justify-content: flex-start; }
-.qsolog .qsotape .tapeside { margin-left: auto; display: flex; align-items: center; gap: 12px; height: 1.5em; margin-top: 4px; }
+.qsolog .qsotape .tapeside { margin-left: auto; display: flex; align-items: center; gap: var(--sp-5); height: 1.5em; margin-top: 4px; }
 .qsolog .qsotape .tapename { font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
-.qsolog .qsotape .tapeend { display: flex; align-items: center; gap: 8px; }
+.qsolog .qsotape .tapeend { display: flex; align-items: center; gap: var(--sp-3); }
 /* On a phone: the name and buttons on a row of their own, at its end, and
    the report's halves one under the other. */
 @media (max-width: 560px) {
@@ -3775,10 +3744,10 @@ header .modeswitch button { white-space: nowrap; }
   .qsolog .qsotape .tapeside { order: -1; width: 100%; justify-content: flex-end; }
   .qsolog .qsoreport table + table { padding-left: 0; border-left: 0; }
 }
-.qsolog .qsotape .more .iconbtn { width: 24px; height: 24px; font-size: 13px; }
+.qsolog .qsotape .more .iconbtn { width: 24px; height: 24px; font-size: var(--fs-body); }
 /* ⋯ at the end of a line, beside its play button. */
 .qsolog .lend .quick.more { margin-left: 0; }
-.qsolog .lend .more .iconbtn { width: 24px; height: 24px; font-size: 13px; }
+.qsolog .lend .more .iconbtn { width: 24px; height: 24px; font-size: var(--fs-body); }
 /* An item in ⋯ that is not on offer: faint, and the pointer says so. */
 .quickpop.menu > button:disabled { color: var(--ink-faint); cursor: not-allowed; }
 
@@ -3798,11 +3767,11 @@ header .modeswitch button { white-space: nowrap; }
   padding-left: 4px;
   border-left: 2px solid var(--you);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--you);
 }
-.livescale { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--ink-faint); }
-.livescale button.link { font-size: 11px; padding: 0; }
+.livescale { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--fs-caption); color: var(--ink-faint); }
+.livescale button.link { font-size: var(--fs-caption); padding: 0; }
 /* The call at the start of a line opens a list to change it. */
 .livelog .livewho { position: relative; }
 .livelog .livewho > button.link { font: inherit; color: inherit; padding: 0; text-decoration: none; }
@@ -3810,24 +3779,21 @@ header .modeswitch button { white-space: nowrap; }
 .livelog .livewho .quickpop.menu { left: 0; min-width: 160px; }
 /* A QSO's card: what is known of it, and its ⋯ at the end of the line, then
    its stations. */
-.livecard .cardhead { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.livecard .cardhead { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 4px; }
 .livecard .cardname { font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
-.livecard .cardhead .more .iconbtn { width: 24px; height: 24px; font-size: 13px; }
+.livecard .cardhead .more .iconbtn { width: 24px; height: 24px; font-size: var(--fs-body); }
 .livecard .cardhead .quick.more { margin-left: auto; }
-.livecard .cardcalls { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font: 13px var(--mono); color: var(--ink-dim); }
+.livecard .cardcalls { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-6); margin: 0; font: var(--fs-body) var(--mono); color: var(--ink-dim); }
 .livecard .cardcalls .mine { color: var(--you); }
 .livecard .cardfreq { margin: 0 0 6px; }
 .livecard .cardfreq input { width: 16ch; }
 
 /* ---- the Echo page --------------------------------------------------------- */
-/* The status on the left, the run's figures on the right, as a row of the
-   Send page's scores. */
-.echo .qsotop { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.echostats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
-.echostats .score.best b { color: var(--you); }
-.echonewbest { color: var(--you); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.statrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+.score.best b { color: var(--you); }
+.score .scorebadge { color: var(--you); font-weight: 600; }
 /* Stage: the ring and what goes with it, the words so far beside it. */
-.echobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 24rem); gap: 24px; }
+.echobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 24rem); gap: var(--sp-7); }
 /* The words scroll beside the stage. They never make the row taller. */
 .echoside { min-height: 0; overflow-y: auto; padding-right: 8px; contain: size; }
 /* In a short window the page scrolls, so the body takes the stage's height. */
@@ -3850,7 +3816,7 @@ header .modeswitch button { white-space: nowrap; }
   min-height: 416px;
   padding: 16px 24px;
   border: var(--border-w) solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
   background: var(--bg);
 }
 /* As much room above the ring as .echobelow has under it, so the ring is in
@@ -3873,20 +3839,20 @@ header .modeswitch button { white-space: nowrap; }
 .echoring.ok { border-color: var(--ok); }
 .echoring.bad { border-color: var(--bad); }
 @keyframes echopulse { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--tgt) 4%, transparent); } }
-.echosay { font: 600 15px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); text-align: center; }
+.echosay { font: 600 var(--fs-lead)/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-dim); text-align: center; }
 .echoring.ok .echosay { font: 700 34px/1 var(--mono); color: var(--ok); }
 .echoring.bad .echosay { font: 700 40px/1 var(--mono); color: var(--bad); }
 .echolive { max-width: 100%; min-height: 34px; font: 600 26px/1.2 var(--mono); letter-spacing: 0.12em; color: var(--you); overflow-wrap: anywhere; text-align: center; }
-.echolive.off { min-height: 0; font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; color: var(--ink-faint); }
+.echolive.off { min-height: 0; font: var(--fs-body)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; color: var(--ink-faint); }
 .echocaret { display: inline-block; width: 2px; height: 24px; margin-left: 4px; vertical-align: -3px; background: var(--you); }
 /* The word as sent, and as you returned it with its letters marked. */
 .echoreveal { display: grid; grid-template-columns: auto auto; gap: 6px 14px; align-items: baseline; font: 600 22px/1.4 var(--mono); letter-spacing: 0.1em; }
-.echoreveal .echok { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); text-align: right; }
+.echoreveal .echok { font: var(--fs-caption) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); text-align: right; }
 .echoreveal .echomarks { display: inline; font: inherit; }
 .echoreveal .echomarks .rightonly { color: var(--ink); }
-.echopoints { font: 600 15px var(--mono); color: var(--ok); }
+.echopoints { font: 600 var(--fs-lead) var(--mono); color: var(--ok); }
 .echopoints.zero { color: var(--ink-faint); }
-.echotriesdots { display: flex; gap: 6px; }
+.echotriesdots { display: flex; gap: var(--sp-2); }
 .echotriesdots i { width: 10px; height: 10px; border: 1.5px solid var(--tgt); border-radius: 50%; }
 .echotriesdots i.used { background: var(--bad); border-color: var(--bad); }
 .echotriesdots i.now { border-color: var(--you); }
@@ -3896,26 +3862,26 @@ header .modeswitch button { white-space: nowrap; }
 .echolog .echotries { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .echolog .echotry.you { color: var(--you); }
 .echolog .echotry .rightonly { color: var(--ink); }
-.echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 0 auto; column-gap: 10px; padding: 6px 0; font-size: 14px; }
+.echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 0 auto; column-gap: var(--sp-4); padding: 6px 0; font-size: var(--fs-ui); }
 /* My list: the list, its upload icon and New list on one row. */
 /* The end of a run, on the page in the stage's place: the stage's box, its
    lines from the left. */
-.echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 24px; overflow-y: auto; }
+.echodone { flex-shrink: 0; align-items: stretch; justify-content: flex-start; gap: var(--sp-4); padding: 24px; overflow-y: auto; }
 .echodone::before { content: none; }
 .echodone > * { flex-shrink: 0; }
-.echodone h2 { margin: 0; font-size: 18px; }
+.echodone h2 { margin: 0; font-size: var(--fs-title); }
 /* Focus comes here as a run ends, for a screen reader. It is not a control. */
 .echodone h2:focus { outline: none; }
 .echodone .hint { margin: 0; }
-.echodoneacts { display: flex; gap: 8px; }
-.echosub { margin: 8px 0 0; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
-.echobars { display: flex; flex-direction: column; gap: 6px; }
-.echobar { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 2.5rem; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-dim); }
+.echodoneacts { display: flex; gap: var(--sp-3); }
+.echosub { margin: 8px 0 0; font-weight: 400; }
+.echobars { display: flex; flex-direction: column; gap: var(--sp-2); }
+.echobar { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 2.5rem; gap: var(--sp-4); align-items: center; font-size: var(--fs-body); color: var(--ink-dim); }
 .echobartrack { height: 10px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
 .echobarfill { display: block; height: 100%; border-radius: 4px; background: var(--you-quiet); }
 .echobarfill.b2 { background: var(--warn); }
 .echobarfill.b3 { background: var(--bad); }
-.echomissed, .echolistwords { margin: 0; font: 14px/1.8 var(--mono); overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
+.echomissed, .echolistwords { margin: 0; font: var(--fs-ui)/1.8 var(--mono); overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) {
   .echoring { transition: none; }
   .echoring.them { animation: none; }
@@ -3926,14 +3892,14 @@ header .modeswitch button { white-space: nowrap; }
 /* The ring keeps its place: the room under it is the same height whatever is
    in it. The dots have a room of their own, so the text under them stays put. */
 .echodotslot { flex: none; height: 12px; display: flex; justify-content: center; }
-.echobelow { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; max-width: 100%; }
+.echobelow { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); overflow: hidden; max-width: 100%; }
 /* Every row of the Echo log is the same box, under way or done, so a row
    does not move as its word finishes. Tries and Points have columns of
    their own. */
 .echolog .bookline { grid-template-columns: 2.5rem minmax(0, 11rem) minmax(0, 1fr) 3.5rem 4rem; align-items: baseline; }
 .echolog.compact .bookline { grid-template-columns: 2rem minmax(0, 1fr) 3rem 3.5rem; }
 .echolog .bookn { padding-top: 0; }
-.echolog .echocount, .echolog .echopts { text-align: right; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
+.echolog .echocount, .echolog .echopts { text-align: right; font: var(--fs-body) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink-faint); }
 .echolog .echocount { font-weight: 600; }
 .echolog .bookhead .echocount { font-weight: 400; }
 .echolog .echocount.open { font-weight: 400; }
@@ -3941,10 +3907,10 @@ header .modeswitch button { white-space: nowrap; }
 
 /* A share link's settings, one row each: the setting's name, then its value,
    as a chip shows them. */
-.sharerows { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 13px; }
+.sharerows { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-6); font-size: var(--fs-body); }
 .sharerows > div { display: contents; }
 .sharerows dt { color: var(--ink-dim); }
-.sharerows dd { margin: 0; font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ink); align-self: center; }
+.sharerows dd { margin: 0; font-family: var(--mono); font-size: var(--fs-small); font-weight: 600; color: var(--ink); align-self: center; }
 @media (max-width: 560px) {
   .sharerows { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sharerows dd { margin-bottom: 6px; }

@@ -11,6 +11,10 @@ import { CLASS_LABEL } from "@/ui/copy";
 import { slotIndexAtTime } from "@/render/focus";
 import { caseNamed, reviewFrom, CLEAN, SLOPPY } from "../fixture";
 
+/** The cells that play your side and the target side of each deviation. */
+const yours = () => [...document.querySelectorAll<HTMLElement>(".play[data-side='you']")];
+const target = () => [...document.querySelectorAll<HTMLElement>(".play[data-side='tgt']")];
+
 describe("the report", () => {
   // The full grade, so the classes inside a character are in the table.
   const { review, settings } = reviewFrom(caseNamed(SLOPPY), { ignoreConstruction: false });
@@ -48,7 +52,7 @@ describe("the report", () => {
     // reads as the gap BETWEEN characters, which is a different class with a
     // target three times the size.
     const cell = screen.getAllByText(CLASS_LABEL["element-gap"])[0]!;
-    const title = cell.getAttribute("title")!;
+    const title = document.getElementById(cell.getAttribute("aria-describedby")!)!.textContent!;
     expect(title).toContain("INSIDE");
     expect(title.length).toBeGreaterThan(60);
     expect(cell).toHaveClass("why");
@@ -69,8 +73,8 @@ describe("the report", () => {
     const dev = review.analysis.deviations[0]!;
     const expectedIdx = slotIndexAtTime(review.slots, dev.timeSec);
 
-    await user.click(screen.getAllByTitle("hear yours")[0]!);
-    await user.click(screen.getAllByTitle("hear the target")[0]!);
+    await user.click(yours()[0]!);
+    await user.click(target()[0]!);
 
     expect(played).toEqual([
       ["you", expectedIdx, dev.kind],
@@ -93,14 +97,14 @@ describe("the report", () => {
     const dev = review.analysis.deviations[0]!;
     const idx = slotIndexAtTime(review.slots, dev.timeSec);
 
-    await user.hover(screen.getAllByTitle("hear yours")[0]!);
+    await user.hover(yours()[0]!);
     expect(onFocus).toHaveBeenLastCalledWith({ side: "you", idx, kind: dev.kind });
-    await user.unhover(screen.getAllByTitle("hear yours")[0]!);
+    await user.unhover(yours()[0]!);
     expect(onFocus).toHaveBeenLastCalledWith(null);
 
     // Hovering the target cell lights the OTHER track, which is the whole
     // point of having two separate cells.
-    await user.hover(screen.getAllByTitle("hear the target")[0]!);
+    await user.hover(target()[0]!);
     expect(onFocus).toHaveBeenLastCalledWith({ side: "tgt", idx, kind: dev.kind });
   });
 
@@ -226,16 +230,16 @@ describe("the scores", () => {
     const { rerender, container } = render(
       <Scores review={review} settings={settings} take={take} />,
     );
-    expect(screen.getByText("consistent")).toBeInTheDocument();
-    expect(screen.getByText("accurate")).toBeInTheDocument();
-    expect(container.textContent).toContain("Hz tone");
-    expect(container.textContent).toContain("wpm sent");
+    expect(screen.getByTestId("score-consistent")).toBeInTheDocument();
+    expect(screen.getByTestId("score-accurate")).toBeInTheDocument();
+    // The speeds and the tone, each a figure of its own under the scores.
+    expect(container.querySelectorAll(".scoredetail .score").length).toBeGreaterThanOrEqual(3);
 
     const { review: bare, settings: bareSettings } = reviewFrom(caseNamed(SLOPPY), {
       expected: "",
     });
     rerender(<Scores review={bare} settings={bareSettings} take={take} />);
-    expect(screen.queryByText("accurate")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("score-accurate")).not.toBeInTheDocument();
   });
 
   it("grades the headline consistency figure by how good it is", () => {
@@ -243,7 +247,7 @@ describe("the scores", () => {
     const { container } = render(
       <Scores review={review} settings={settings} take={take} />,
     );
-    const consistent = container.querySelector(".score")!;
+    const consistent = container.querySelector("[data-testid='score-consistent']")!;
     // A machine keyer inside a generous tolerance had better read green.
     expect(consistent.className).toContain("ok");
   });

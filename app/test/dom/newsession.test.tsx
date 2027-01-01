@@ -396,7 +396,7 @@ describe("starting a new session", () => {
       const row = screen.getByTestId("drill-option-qso/name-qth/1");
       expect(row).toHaveAttribute("aria-disabled", "true");
       expect(row.textContent).toBe("NAME IS ROB ROB <BT> QTH HR [REGION_SHORT] [REGION_SHORT]");
-      expect(row.getAttribute("title")).toMatch(/Region, short/);
+      expect(document.getElementById(row.getAttribute("aria-describedby")!)!.textContent).toMatch(/Region, short/);
       await user.click(row);
       expect(screen.getByRole("tree")).toBeTruthy();
       expect(text().value).toBe("CQ DE W7YFR");

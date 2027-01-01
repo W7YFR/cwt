@@ -37,6 +37,7 @@ import { correctsNothing, normalized } from "@/dsp";
 import { encodeWav, encodeWavBuffer } from "@/audio/wav";
 import { createPlayer, type Player } from "@/audio/player";
 import { CAL_CORRECTION_HELP, CAL_MAXWPM_HELP, CAL_TAIL_HELP } from "./copy";
+import { TipButton, TipText } from "./Controls";
 import { CalPreview } from "./CalPreview";
 import { useUpperField } from "./useUpperField";
 import {
@@ -50,6 +51,7 @@ import { IconPlay, IconStop } from "./Icons";
 import { DevicePicker, LevelMeter, RecDot } from "./Record";
 import { SettingsButton } from "./SettingsDrawer";
 import { AppName } from "./Wordmark";
+import { Field } from "./kit/Field";
 import { useRecorder } from "./useRecorder";
 
 /** Speed to offer first, when nothing better is known. Slow enough that a room
@@ -514,8 +516,7 @@ function Wizard(props: CalibrateProps): React.ReactElement {
             above its control. Stacked and centered they read as a column of
             unrelated leftovers. */}
         <div className="panelsec calsetup">
-          <label className="panelfield">
-            <span className="fieldname">Keyer speed</span>
+          <Field label="Keyer speed">
             <span className="calinput">
               <input
                 type="number"
@@ -527,13 +528,12 @@ function Wizard(props: CalibrateProps): React.ReactElement {
               />
               <span className="unit">wpm</span>
             </span>
-          </label>
+          </Field>
 
           {/* Named even with one input, so you know what you are about to
               calibrate. A choice only where there is one. */}
           {rec.devices.length > 0 && (
-            <div className="panelfield calmic">
-              <span className="fieldname">Microphone</span>
+            <Field label="Microphone" className="calmic">
               {rec.devices.length > 1 ? (
                 <DevicePicker
                   devices={rec.devices}
@@ -543,7 +543,7 @@ function Wizard(props: CalibrateProps): React.ReactElement {
               ) : (
                 <span className="micname">{rec.devices[0]!.label}</span>
               )}
-            </div>
+            </Field>
           )}
         </div>
 
@@ -738,21 +738,21 @@ function Sections({
       <span className="uplabel">What I heard</span>
       <div className="rowbuttons">
         {parts.map((p) => (
-          <button
+          <TipButton
             key={p.key}
-            data-testid="section-play"
+            testId="section-play"
             data-section={p.key}
             /* Barred with aria-disabled rather than disabled, so the pointer
                still reaches the reason. */
             aria-disabled={!p.captured || undefined}
-            title={p.captured ? undefined : "Not captured: nothing was heard while this drill ran."}
+            tip={p.captured ? undefined : "Not captured. Nothing was heard while this drill ran."}
             onClick={() => {
               if (p.captured) play(p.key, p.fromSec, p.toSec);
             }}
           >
             <i className="ico">{playing === p.key ? <IconStop /> : <IconPlay />}</i>
             {p.label}
-          </button>
+          </TipButton>
         ))}
       </div>
     </section>
@@ -966,7 +966,9 @@ function Result(props: ResultProps): React.ReactElement {
             )}
             {Number.isFinite(run.quality.decaySec) && (
               <div>
-                <dt title={CAL_TAIL_HELP}>Tail</dt>
+                <TipText as="dt" tip={CAL_TAIL_HELP}>
+                  Tail
+                </TipText>
                 <dd>{ms(run.quality.decaySec)} after each element</dd>
               </div>
             )}
@@ -975,13 +977,17 @@ function Result(props: ResultProps): React.ReactElement {
                 {/* "Good to 18 wpm" is the sentence somebody wants; "Max WPM
                     18" is the same number filed under a heading they have to
                     turn back into one. */}
-                <dt title={CAL_MAXWPM_HELP}>Good to</dt>
+                <TipText as="dt" tip={CAL_MAXWPM_HELP}>
+                  Good to
+                </TipText>
                 <dd>{run.quality.maxWpm} wpm</dd>
               </div>
             )}
             {run.calibration && !nothing && (
               <div>
-                <dt title={CAL_CORRECTION_HELP}>Correction</dt>
+                <TipText as="dt" tip={CAL_CORRECTION_HELP}>
+                  Correction
+                </TipText>
                 {/* Says what happens, rather than naming a direction and
                     leaving the reader to work out whose. The offset is not
                     removed from the recording — it is moved across the
@@ -1009,8 +1015,7 @@ function Result(props: ResultProps): React.ReactElement {
                 about whether the *lengths* are right, and only the chart shows
                 that — so the target is worth asking for here even though the
                 drill did not. */}
-            <label className="panelfield">
-              <span className="fieldname">What did you send?</span>
+            <Field label="What did you send?">
               <input
                 type="text"
                 spellCheck={false}
@@ -1022,7 +1027,7 @@ function Result(props: ResultProps): React.ReactElement {
                 aria-label="What did you send"
                 data-testid="cal-expected"
               />
-            </label>
+            </Field>
             <CalPreview
               clip={props.clip}
               run={run}
@@ -1046,8 +1051,7 @@ function Result(props: ResultProps): React.ReactElement {
 
         {canSave && (
           <section className="panelsec">
-            <label className="panelfield">
-              <span className="fieldname">Name this calibration to reuse it later</span>
+            <Field label="Name this calibration to reuse it later">
               <input
                 type="text"
                 placeholder={props.suggestion}
@@ -1056,7 +1060,7 @@ function Result(props: ResultProps): React.ReactElement {
                 data-testid="nickname"
                 onChange={(e) => props.onNickname(e.target.value)}
               />
-            </label>
+            </Field>
           </section>
         )}
 

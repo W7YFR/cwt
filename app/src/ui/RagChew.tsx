@@ -19,7 +19,7 @@ import { usage } from "@/io/usage";
 import { agree, agreed } from "@/terms";
 import { ActionGroup, Check, ChoiceGroup, TipButton } from "./Controls";
 import { DocLink } from "./DocLink";
-import { Modal } from "./Modal";
+import { Dialog, DialogButtons } from "./kit/Dialog";
 import { TrashIcon } from "./Scores";
 import { DeleteItem, MoreMenu } from "./Toolbar";
 
@@ -379,77 +379,55 @@ function TermsDialog({
   // Accepted before, for the other model: no terms to accept again.
   const [accepted] = useState(agreed);
   const [yes, setYes] = useState(false);
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    box.current?.focus();
-  }, []);
   /* Over the Settings drawer. */
   return (
-    <Modal onClose={onCancel} labelledBy="ragchew-terms-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onCancel();
-        }}
-      >
-        <div
-          className="dialog"
-          data-testid="qso-rag-chew-terms"
-          tabIndex={-1}
-          ref={box}
-        >
-          <h2 id="ragchew-terms-title">LLM Rag Chew</h2>
-          <p>
-            After the exchange of a plain QSO, the station keeps chatting with you about its rig, antenna and weather,
-            and answers what you send, until you send 73 or SK.
-          </p>
-          <p>
-            To do that, the rag chew uses a language model. That is a program that reads what you send, as text, and
-            writes the station&rsquo;s reply. The page then sends the reply back to you as CW.
-          </p>
-          {choosable && (
-            <div className="pick" data-testid="qso-rag-chew-pick">
-              <div className="modeswitch" role="group" aria-label="Model">
-                {IDS.map((m) => (
-                  <button key={m} type="button" aria-pressed={chosen === m} onClick={() => setChosen(m)}>
-                    {MODELS[m].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <Stack chosen={chosen} part={(m) => <ModelText id={m} here={here.includes(m)} note={choosable} />} />
-          <div className="caution">
-            <p>
-              <b>A language model writes the station&rsquo;s lines, not a person.</b> They can be wrong, made up or
-              offensive. Do not rely on anything the station says.
-            </p>
-            <p>The author of CWT is not liable for anything the model says.</p>
-          </div>
-          <Stack chosen={chosen} part={(m) => <License id={m} />} />
-          {!accepted && (
-            <label className="check">
-              <input
-                type="checkbox"
-                data-testid="qso-rag-chew-accept"
-                checked={yes}
-                onChange={(e) => setYes(e.target.checked)}
-              />
-              <span>
-                I accept the <DocLink doc="terms.html">Terms</DocLink>.
-              </span>
-            </label>
-          )}
-          <div className="confirm stack">
-            <button type="button" onClick={onCancel}>
-              Cancel
-            </button>
-            <button type="button" className="primary" data-testid="qso-rag-chew-yes" disabled={!accepted && !yes} onClick={() => onAccept(chosen)}>
-              {accepted ? (download ? "Download Model" : "Turn On") : download ? "Accept Terms and Download Model" : "Accept Terms and Turn On"}
-            </button>
+    <Dialog title="LLM Rag Chew" testId="qso-rag-chew-terms" overdrawer onClose={onCancel}>
+      <p>
+        After the exchange of a plain QSO, the station keeps chatting with you about its rig, antenna and weather,
+        and answers what you send, until you send 73 or SK.
+      </p>
+      <p>
+        To do that, the rag chew uses a language model. That is a program that reads what you send, as text, and
+        writes the station&rsquo;s reply. The page then sends the reply back to you as CW.
+      </p>
+      {choosable && (
+        <div className="pick" data-testid="qso-rag-chew-pick">
+          <div className="modeswitch" role="group" aria-label="Model">
+            {IDS.map((m) => (
+              <button key={m} type="button" aria-pressed={chosen === m} onClick={() => setChosen(m)}>
+                {MODELS[m].label}
+              </button>
+            ))}
           </div>
         </div>
+      )}
+      <Stack chosen={chosen} part={(m) => <ModelText id={m} here={here.includes(m)} note={choosable} />} />
+      <div className="caution">
+        <p>
+          <b>A language model writes the station&rsquo;s lines, not a person.</b> They can be wrong, made up or
+          offensive. Do not rely on anything the station says.
+        </p>
+        <p>The author of CWT is not liable for anything the model says.</p>
       </div>
-    </Modal>
+      <Stack chosen={chosen} part={(m) => <License id={m} />} />
+      {!accepted && (
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="qso-rag-chew-accept"
+            checked={yes}
+            onChange={(e) => setYes(e.target.checked)}
+          />
+          <span>
+            I accept the <DocLink doc="terms.html">Terms</DocLink>.
+          </span>
+        </label>
+      )}
+      <DialogButtons stack cancel={onCancel}>
+        <button type="button" className="primary" data-testid="qso-rag-chew-yes" disabled={!accepted && !yes} onClick={() => onAccept(chosen)}>
+          {accepted ? (download ? "Download Model" : "Turn On") : download ? "Accept Terms and Download Model" : "Accept Terms and Turn On"}
+        </button>
+      </DialogButtons>
+    </Dialog>
   );
 }

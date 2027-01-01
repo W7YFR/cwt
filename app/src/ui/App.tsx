@@ -50,6 +50,7 @@ import { OPEN_FILE_CLOSED } from "./copy";
 import { useMicAccess } from "./useMicAccess";
 import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
+import { Banner } from "./kit/Banner";
 import { ColorsBanner, ColorsLinkSheet, SharedBanner, ShareConfirm, ShareDialogs } from "./Share";
 import type { Decoded } from "@/io/share";
 
@@ -485,60 +486,50 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
       {/* Not while the Vail adapter is connected, on a page that records
           from it: there is something to record from. */}
       {micAccess === "denied" && !(adapter.status === "connected" && page !== "live" && !calibrating) && (
-        <p className="banner error" role="alert" data-testid="mic-blocked">
+        <Banner tone="error" testId="mic-blocked">
           Microphone access is blocked, so there is nothing to record from.
           Allow it for this site — the control is on the icon at the left of
           the address bar — then reload.
-        </p>
+        </Banner>
       )}
 
       {upgradeBlocked && (
-        <p className="banner error" role="alert" data-testid="upgrade-blocked">
-          {/* One span, or the banner's flex gap opens after the name. */}
-          <span>
-            <AppName /> is open in another tab. Close that tab to continue.
-          </span>
-        </p>
+        <Banner tone="error" testId="upgrade-blocked">
+          <AppName /> is open in another tab. Close that tab to continue.
+        </Banner>
       )}
 
       {/* The adapter sends raw paddles, so there is no keying to record. Said
           on the page, not only in Settings, or a take is silent for no reason
           anyone can see. */}
       {adapter.status === "connected" && adapter.passthrough && page !== "live" && (
-        <p className="banner info" role="status" data-testid="vail-passthrough-banner">
-          {/* One span, or the banner's flex gap opens around the link. */}
+        <Banner tone="info" testId="vail-passthrough-banner">
           {adapter.device === "morserino" ? (
-            <span>{MORSERINO_PADDLES}</span>
+            MORSERINO_PADDLES
           ) : (
-            <span>
+            <>
               The Vail adapter is set to passthrough, so your keying can&rsquo;t be read. Pick a{" "}
               <button className="link" onClick={() => settings.show("microphone")}>
                 keyer
               </button>{" "}
               under Input.
-            </span>
+            </>
           )}
-        </p>
+        </Banner>
       )}
       <SharedBanner />
       <ColorsBanner />
 
       {unset && (
-        <p className="banner warn" role="status" data-testid="unset-notes">
-          <UnsetNotesText unset={unset} onConfigure={configureUser} />{" "}
-          <button className="link" onClick={() => setUnset(null)}>
-            dismiss
-          </button>
-        </p>
+        <Banner tone="warn" testId="unset-notes" onDismiss={() => setUnset(null)}>
+          <UnsetNotesText unset={unset} onConfigure={configureUser} />
+        </Banner>
       )}
 
       {error && (
-        <p className="banner error" role="alert" data-kind={errorKind}>
-          {error}{" "}
-          <button className="link" onClick={() => setError(null)}>
-            dismiss
-          </button>
-        </p>
+        <Banner tone="error" testId="error-banner" data-kind={errorKind} onDismiss={() => setError(null)}>
+          {error}
+        </Banner>
       )}
 
       {devScreen ?? (opening ? (

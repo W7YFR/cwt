@@ -10,6 +10,7 @@
  * review screen — see LANDING_VERSION.
  */
 
+import { TipButton } from "./Controls";
 import { useEffect, useRef, useState } from "react";
 import { isDevBuild } from "@/build-info";
 import { ACCEPTED } from "@/capture/file";
@@ -175,14 +176,14 @@ export function Landing(props: LandingProps): React.ReactElement {
 
       {/* The one large control on the screen, straight under the sentence
           that says what it is for. */}
-      <button
+      <TipButton
         className="big primary start"
-        data-testid="practice"
+        testId="practice"
         onClick={onPractice}
-        title="Start practicing — or press Enter"
+        tip="Start practicing — or press Enter"
       >
         Start practicing
-      </button>
+      </TipButton>
 
       <MicSetup
         rec={rec}
@@ -328,14 +329,14 @@ function MicChoice({
     /* Asking is its own step. Until the browser says yes it will not name
        the inputs, and there is nothing to choose between. */
     return (
-      <button
+      <TipButton
         className="link"
-        data-testid="grant-mic"
+        testId="grant-mic"
         onClick={() => void rec.grantAccess()}
-        title="Ask the browser for the microphone, so your inputs can be listed. Nothing is recorded by asking."
+        tip="Ask the browser for the microphone, so your inputs can be listed. Nothing is recorded by asking."
       >
         Allow the microphone to choose an input
-      </button>
+      </TipButton>
     );
   }
   if (rec.devices.length === 0) return null;

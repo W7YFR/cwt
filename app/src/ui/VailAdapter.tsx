@@ -2,12 +2,12 @@
  * Connect and Disconnect, then the adapter's own settings while it is
  * connected. See capture/adapter.ts. */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { appWpm, connectAdapter, disconnectAdapter, setAdapterSettings, type AdapterState } from "@/capture/adapter";
 import { KEYERS, PITCH_NOTES, SWAPS, keyedWpm, noteHz } from "@/capture/vail";
 import { onSpeedSaved } from "@/io/storage";
 import { ActionGroup, Check, SelectGroup } from "./Controls";
-import { Modal } from "./Modal";
+import { Dialog } from "./kit/Dialog";
 import { IconAdapter, IconComputer } from "./Icons";
 import { useAdapter } from "./useAdapter";
 import { useSettings } from "./SettingsDrawer";
@@ -54,36 +54,17 @@ const TONE_CHOICES: ReadonlyArray<{ value: ToneChoice; label: string; icon: Reac
 
 /** Ask where the sidetone plays. Over the Settings drawer. A click picks. */
 function ToneDialog({ onChoose, onCancel }: { onChoose(choice: ToneChoice): void; onCancel(): void }): React.ReactElement {
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    box.current?.focus();
-  }, []);
   return (
-    <Modal onClose={onCancel} labelledBy="vail-tone-title">
-      <div
-        className="sheet overdrawer"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onCancel();
-        }}
-      >
-        <div
-          className="dialog"
-          data-testid="vail-tone-dialog"
-          tabIndex={-1}
-          ref={box}
-        >
-          <h2 id="vail-tone-title">Where should your sidetone play?</h2>
-          <div className="tonepick" data-testid="vail-tone-pick">
-            {TONE_CHOICES.map((c) => (
-              <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
-                <span className="toneicons">{c.icon}</span>
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
+    <Dialog title="Where should your sidetone play?" testId="vail-tone-dialog" overdrawer onClose={onCancel}>
+      <div className="tonepick" data-testid="vail-tone-pick">
+        {TONE_CHOICES.map((c) => (
+          <button key={c.value} type="button" data-value={c.value} onClick={() => onChoose(c.value)}>
+            <span className="toneicons">{c.icon}</span>
+            {c.label}
+          </button>
+        ))}
       </div>
-    </Modal>
+    </Dialog>
   );
 }
 

@@ -269,12 +269,11 @@ export function Controls(props: ControlsProps): React.ReactElement {
               onPaste={paste}
             />
             {s.expected !== "" && (
-              <button
-                type="button"
+              <TipButton
                 className="clearbtn"
-                data-testid="clear-expected"
-                aria-label="Clear the message"
-                title="Clear"
+                testId="clear-expected"
+                label="Clear the message"
+                tip="Clear"
                 onClick={() => {
                   onChange({ expected: "" });
                   expected.ref.current?.focus();
@@ -294,7 +293,7 @@ export function Controls(props: ControlsProps): React.ReactElement {
                     strokeLinecap="round"
                   />
                 </svg>
-              </button>
+              </TipButton>
             )}
           </div>
         </div>
@@ -329,7 +328,7 @@ export function ToleranceSlider({
   const about = useHelp(TOLERANCE_HELP);
   return (
     <div className="group">
-      <label htmlFor="tol" title={about.title}>
+      <label htmlFor="tol">
         Tolerance <output id="tol-out" aria-live="off">{fmtTolerance(tolerance)}</output>
       </label>
       <input
@@ -362,7 +361,18 @@ const TIP_EDGE = 12;
 const TIP_GAP = 6;
 /** How long a tip waits once the pointer leaves its anchor, so the pointer
  *  can cross the gap onto the tip and read it there. */
-const TIP_LEAVE_MS = 150;
+export const TIP_LEAVE_MS = 150;
+/** How long the pointer or the focus rests on a control before its tip
+ *  opens, as a browser's own tooltip waits. */
+export const TIP_OPEN_MS = 600;
+/** After a tip closes, how long a tip on another control opens at once. So
+ *  the pointer moving along a row of controls reads each tip with no wait. */
+export const TIP_WARM_MS = 500;
+
+/* One tip is open at a time, in the whole app. `openTip` closes the tip that
+   is open, and `warmUntil` is the time until which a new tip opens at once. */
+let openTip: { close(): void } | null = null;
+let warmUntil = 0;
 
 /** A question mark in a small circle. Hovered or focused, it shows `text`
  *  beside it; a screen reader reads it as the button's description.
@@ -409,6 +419,10 @@ export function useTip<T extends HTMLElement>(
   id: string;
   anchor: React.RefObject<T | null>;
   on: { onMouseEnter(): void; onMouseLeave(): void; onFocus(): void; onBlur(): void };
+  /** Opens the tip with no wait, as a click on a question mark does. */
+  now(): void;
+  /** Closes the tip, as a menu does when it opens over it. */
+  close(): void;
   box: React.ReactNode;
 } {
   const id = useId();
@@ -438,22 +452,50 @@ export function useTip<T extends HTMLElement>(
     setAt({ top: top - frame.top, left: left - frame.left });
   }, [open]);
   const leaving = useRef(0);
+  const opening = useRef(0);
+  const self = useRef({ close: () => {} });
+  /* Open now, in place of any other tip. */
+  const now = () => {
+    window.clearTimeout(leaving.current);
+    window.clearTimeout(opening.current);
+    if (openTip !== self.current) openTip?.close();
+    openTip = self.current;
+    setOpen(true);
+  };
+  /* Open after the wait, or at once while another tip is open or has just
+     closed. */
   const show = () => {
     window.clearTimeout(leaving.current);
-    setOpen(true);
+    if (openTip === self.current) return;
+    if (openTip || performance.now() < warmUntil) return now();
+    window.clearTimeout(opening.current);
+    opening.current = window.setTimeout(now, TIP_OPEN_MS);
   };
   const hide = () => {
     window.clearTimeout(leaving.current);
+    window.clearTimeout(opening.current);
+    if (openTip === self.current) {
+      openTip = null;
+      warmUntil = performance.now() + TIP_WARM_MS;
+    }
     setOpen(false);
     setAt(null);
   };
+  self.current.close = hide;
   /* The pointer off the anchor or off the tip: it closes unless the pointer
      comes onto the other in a moment. So a tip stays open while hovered. */
   const later = () => {
     window.clearTimeout(leaving.current);
     leaving.current = window.setTimeout(hide, TIP_LEAVE_MS);
   };
-  useEffect(() => () => window.clearTimeout(leaving.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(leaving.current);
+      window.clearTimeout(opening.current);
+      if (openTip === self.current) openTip = null;
+    },
+    [],
+  );
   /* Esc closes the tip, and goes no further: Settings around it stays open. */
   useEffect(() => {
     if (!open) return;
@@ -470,6 +512,8 @@ export function useTip<T extends HTMLElement>(
     id,
     anchor,
     on: { onMouseEnter: show, onMouseLeave: later, onFocus: show, onBlur: hide },
+    now,
+    close: hide,
     box: createPortal(
       <span
         ref={box}
@@ -500,7 +544,10 @@ export function HelpTip({ text, label = "More about this setting" }: { text: str
         className="helpdot"
         aria-label={label}
         aria-describedby={tip.id}
-        onClick={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.preventDefault();
+          tip.now();
+        }}
         {...tip.on}
       >
         ?
@@ -515,7 +562,7 @@ export function HelpTip({ text, label = "More about this setting" }: { text: str
  *  row, a page puts it beside the name, it is not dimmed with a barred
  *  setting, and it is no part of the control's name. Never a `title`, which
  *  a keyboard or a touch screen cannot show. */
-function useHelp(text: string | undefined): { title?: string; tip: React.ReactNode } {
+function useHelp(text: string | undefined): { tip: React.ReactNode } {
   return { tip: text ? <HelpTip text={text} /> : null };
 }
 
@@ -550,7 +597,7 @@ function NumberField({
   const about = useHelp(help);
   return (
     <>
-      <label className="field row" data-disabled={disabled === true} title={about.title}>
+      <label className="field row" data-disabled={disabled === true}>
         <span className="fieldname">{name}</span>
         <input
           type="number"
@@ -623,7 +670,7 @@ export function SelectGroup({
     help === undefined && !barred ? undefined : barredTitle(barred ?? null, help ?? ""),
   );
   return (
-    <div className="group" data-disabled={Boolean(barred)} title={about.title}>
+    <div className="group" data-disabled={Boolean(barred)}>
       <label htmlFor={id}>{label}</label>
       <select
         id={id}
@@ -672,7 +719,7 @@ export function ChoiceGroup({
   const note = options.find((o) => o.value === value)?.note;
   const about = useHelp(help === undefined && !barred ? undefined : barredTitle(barred, help ?? ""));
   return (
-    <div className="group choicegroup" title={about.title} data-disabled={barred !== null}>
+    <div className="group choicegroup" data-disabled={barred !== null}>
       <span className="caption" id={`${id}-label`}>
         {label}
       </span>
@@ -841,7 +888,7 @@ export function Check({
   const about = useHelp(barredTitle(barred, help));
   return (
     <div className="group">
-      <label className="check" title={about.title}>
+      <label className="check">
         <input
           type="checkbox"
           id={id}
@@ -858,7 +905,7 @@ export function Check({
 }
 
 /** A button with the app's tooltip, never the browser's: as a trash can
- *  that says what it deletes. */
+ *  that says what it deletes. Any other button attribute goes through. */
 export function TipButton({
   tip,
   label,
@@ -866,16 +913,19 @@ export function TipButton({
   testId,
   onClick,
   children,
+  ...rest
 }: {
-  tip: string;
-  /** Its name, for a screen reader. */
-  label: string;
-  className?: string;
-  testId?: string;
-  onClick(): void;
+  /** Absent or empty: a plain button with no tip. */
+  tip: string | null | undefined;
+  /** Its name, for a screen reader. Its text names it when absent. */
+  label?: string | undefined;
+  className?: string | undefined;
+  testId?: string | undefined;
+  onClick(e: React.MouseEvent<HTMLButtonElement>): void;
   children: React.ReactNode;
-}): React.ReactElement {
-  const t = useTip<HTMLButtonElement>(tip);
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "title" | "children" | "className">): React.ReactElement {
+  const t = useTip<HTMLButtonElement>(tip ?? "");
+  const on = !!tip;
   return (
     <>
       <button
@@ -884,13 +934,73 @@ export function TipButton({
         className={className}
         data-testid={testId}
         aria-label={label}
-        aria-describedby={t.id}
+        aria-describedby={on ? t.id : undefined}
         onClick={onClick}
-        {...t.on}
+        {...rest}
+        {...(on ? t.on : {})}
       >
         {children}
       </button>
-      {t.box}
+      {on && t.box}
+    </>
+  );
+}
+
+/** Text with the app's tooltip, never the browser's: as a speed that says
+ *  where it was measured. It takes focus, so a keyboard can show the tip,
+ *  unless it sits in a list that keeps the focus for itself. With no tip it
+ *  is the plain element. */
+export function TipText({
+  tip,
+  as: Tag = "span",
+  className,
+  testId,
+  focusable = true,
+  children,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
+  ...rest
+}: {
+  tip: string | null | undefined;
+  as?: "span" | "dt" | "td" | "div";
+  className?: string | undefined;
+  testId?: string | undefined;
+  focusable?: boolean;
+  children: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLElement>, "title" | "className" | "children">): React.ReactElement {
+  const t = useTip<HTMLElement>(tip ?? "");
+  const on = !!tip;
+  return (
+    <>
+      <Tag
+        ref={t.anchor as React.RefObject<never>}
+        className={className}
+        data-testid={testId}
+        tabIndex={on && focusable ? 0 : undefined}
+        aria-describedby={on ? t.id : undefined}
+        onMouseEnter={(e: React.MouseEvent<HTMLElement>) => {
+          if (on) t.on.onMouseEnter();
+          onMouseEnter?.(e);
+        }}
+        onMouseLeave={(e: React.MouseEvent<HTMLElement>) => {
+          if (on) t.on.onMouseLeave();
+          onMouseLeave?.(e);
+        }}
+        onFocus={(e: React.FocusEvent<HTMLElement>) => {
+          if (on) t.on.onFocus();
+          onFocus?.(e);
+        }}
+        onBlur={(e: React.FocusEvent<HTMLElement>) => {
+          if (on) t.on.onBlur();
+          onBlur?.(e);
+        }}
+        {...rest}
+      >
+        {children}
+      </Tag>
+      {on && t.box}
     </>
   );
 }
@@ -910,7 +1020,7 @@ export function ActionGroup({
   return (
     <div className="group">
       {label && <span className="caption">{label}</span>}
-      <div className="actionrow" title={about.title}>
+      <div className="actionrow">
         {children}
       </div>
       {about.tip}
@@ -968,11 +1078,9 @@ export function SoundSection({
 }): React.ReactElement {
   return (
     <Section name="audio" title="Sound">
-      <div className="panelgroups">
-        {preview && <PreviewButtons {...preview} />}
-        <ListeningLevel gainDb={gainDb} onChange={onGainDb} />
-        {children}
-      </div>
+      {preview && <PreviewButtons {...preview} />}
+      <ListeningLevel gainDb={gainDb} onChange={onGainDb} />
+      {children}
     </Section>
   );
 }
@@ -996,7 +1104,7 @@ function PreviewButtons({
       aria-label={`Preview ${label.toLowerCase()}`}
       aria-pressed={mode === of}
       disabled={barred !== null}
-      title={about.title}
+     
       onClick={() => setMode(mode === of ? null : of)}
     >
       <i className="ico">{mode === of ? <IconStop /> : <IconPlay />}</i>
@@ -1023,11 +1131,9 @@ function PreviewButtons({
 export function MicrophoneSection({ audio }: { audio: AudioSetup }): React.ReactElement {
   return (
     <Section name="microphone" title="In use">
-      <div className="panelgroups">
-        <AudioGroups audio={audio} />
-        <VailAdapterGroups />
-        <MorserinoGroups />
-      </div>
+      <AudioGroups audio={audio} />
+      <VailAdapterGroups />
+      <MorserinoGroups />
     </Section>
   );
 }
@@ -1129,119 +1235,109 @@ export function SendSettings({
           record button; these are set ahead of it, so they stay live whichever
           is picked. */}
       <Section name="modes" title="While I record">
-        <div className="panelgroups">
-          <Subgroup label="Plain">
-            <ModeOptions mode="plain" settings={s} onChange={onChange} />
-          </Subgroup>
-          <Subgroup label="Zen">
-            <ModeOptions mode="zen" settings={s} onChange={onChange} />
-          </Subgroup>
-          <Subgroup label="Paced">
-            <ModeOptions mode="paced" settings={s} onChange={onChange} />
-          </Subgroup>
-        </div>
+        <Subgroup label="Plain">
+          <ModeOptions mode="plain" settings={s} onChange={onChange} />
+        </Subgroup>
+        <Subgroup label="Zen">
+          <ModeOptions mode="zen" settings={s} onChange={onChange} />
+        </Subgroup>
+        <Subgroup label="Paced">
+          <ModeOptions mode="paced" settings={s} onChange={onChange} />
+        </Subgroup>
       </Section>
 
       <Section name="target" title="The message">
-        <div className="panelgroups">
-          <div className="group">
-            <NumberField
-              id="break-sec"
-              name="Rest at each break"
-              unit="s"
-              spoken="seconds"
-              help={BREAK_HELP}
-              value={s.breakSec}
-              min={BREAK_MIN_SEC}
-              max={BREAK_MAX_SEC}
-              step={1}
-              onChange={(v) => onChange({ breakSec: v })}
-            />
-          </div>
-        </div>
-      </Section>
-
-      <Section name="grading" title="Grading">
-        <div className="panelgroups checks">
-          <ToleranceSlider tolerance={s.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
-          <Check
-            id="ignore-construction"
-            label="Grade only the spacing, for a keyer"
-            help={IGNORE_CONSTRUCTION_HELP}
-            checked={s.ignoreConstruction}
-            onChange={(v) => onChange({ ignoreConstruction: v })}
+        <div className="group">
+          <NumberField
+            id="break-sec"
+            name="Rest at each break"
+            unit="s"
+            spoken="seconds"
+            help={BREAK_HELP}
+            value={s.breakSec}
+            min={BREAK_MIN_SEC}
+            max={BREAK_MAX_SEC}
+            step={1}
+            onChange={(v) => onChange({ breakSec: v })}
           />
         </div>
       </Section>
 
-      <Section name="display" title="The chart">
-        <div className="panelgroups checks">
-          <Check
-            id="collapse-rests"
-            label="Shrink long pauses"
-            help={COLLAPSE_RESTS_HELP}
-            checked={s.collapseRests}
-            onChange={(v) => onChange({ collapseRests: v })}
-          />
-          <Check
-            id="char-markers"
-            label="Collapse character construction"
-            help={CHAR_MARKERS_HELP}
-            checked={s.charMarkers}
-            onChange={(v) => onChange({ charMarkers: v })}
-          />
-          <Check
-            id="run-scores"
-            label="Show each run's scores"
-            help={RUN_SCORES_HELP}
-            checked={s.runScores}
-            onChange={(v) => onChange({ runScores: v })}
-          />
-          <Check
-            id="caption-all"
-            label="Caption every run"
-            help={CAPTION_ALL_HELP}
-            checked={s.captionAll}
-            onChange={(v) => onChange({ captionAll: v })}
-          />
-          <ChoiceGroup
-            id="letter-size"
-            label="Letter size"
-            help={LETTER_SIZE_HELP}
-            value={s.letterSize}
-            options={LETTER_SIZES}
-            onChange={(v) => onChange({ letterSize: v as LetterSize })}
-          />
-        </div>
+      <Section name="grading" title="Grading" checks>
+        <ToleranceSlider tolerance={s.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
+        <Check
+          id="ignore-construction"
+          label="Grade only the spacing, for a keyer"
+          help={IGNORE_CONSTRUCTION_HELP}
+          checked={s.ignoreConstruction}
+          onChange={(v) => onChange({ ignoreConstruction: v })}
+        />
+      </Section>
+
+      <Section name="display" title="The chart" checks>
+        <Check
+          id="collapse-rests"
+          label="Shrink long pauses"
+          help={COLLAPSE_RESTS_HELP}
+          checked={s.collapseRests}
+          onChange={(v) => onChange({ collapseRests: v })}
+        />
+        <Check
+          id="char-markers"
+          label="Collapse character construction"
+          help={CHAR_MARKERS_HELP}
+          checked={s.charMarkers}
+          onChange={(v) => onChange({ charMarkers: v })}
+        />
+        <Check
+          id="run-scores"
+          label="Show each run's scores"
+          help={RUN_SCORES_HELP}
+          checked={s.runScores}
+          onChange={(v) => onChange({ runScores: v })}
+        />
+        <Check
+          id="caption-all"
+          label="Caption every run"
+          help={CAPTION_ALL_HELP}
+          checked={s.captionAll}
+          onChange={(v) => onChange({ captionAll: v })}
+        />
+        <ChoiceGroup
+          id="letter-size"
+          label="Letter size"
+          help={LETTER_SIZE_HELP}
+          value={s.letterSize}
+          options={LETTER_SIZES}
+          onChange={(v) => onChange({ letterSize: v as LetterSize })}
+        />
       </Section>
 
       {/* Not the chart: these put a whole block on the page or take it away,
           which is a different kind of decision from how the marks above are
           drawn. */}
-      <Section name="extras" title="On the page">
-        <div className="panelgroups checks">
-          <Check
-            id="show-chart-controls"
-            label="Show the chart's controls"
-            help={SHOW_CHART_CONTROLS_HELP}
-            checked={s.showChartControls}
-            onChange={(v) => onChange({ showChartControls: v })}
-          />
-          <Check
-            id="show-hints"
-            label="Show hints"
-            help={SHOW_HINTS_HELP}
-            checked={s.showHints}
-            onChange={(v) => onChange({ showHints: v })}
-          />
-          <Check
-            id="advanced-grading"
-            label="Show the detailed grading tables"
-            help={ADVANCED_GRADING_HELP}
-            checked={s.advancedGrading}
-            onChange={(v) => onChange({ advancedGrading: v })}
-          />
-        </div>
+      <Section name="extras" title="On the page" checks>
+        <Check
+          id="show-chart-controls"
+          label="Show the chart's controls"
+          help={SHOW_CHART_CONTROLS_HELP}
+          checked={s.showChartControls}
+          onChange={(v) => onChange({ showChartControls: v })}
+        />
+        <Check
+          id="show-hints"
+          label="Show hints"
+          help={SHOW_HINTS_HELP}
+          checked={s.showHints}
+          onChange={(v) => onChange({ showHints: v })}
+        />
+        <Check
+          id="advanced-grading"
+          label="Show the detailed grading tables"
+          help={ADVANCED_GRADING_HELP}
+          checked={s.advancedGrading}
+          onChange={(v) => onChange({ advancedGrading: v })}
+        />
       </Section>
     </>
   );
@@ -1274,14 +1370,20 @@ export function Subgroup({ label, children }: { label: string; children: React.R
 }
 
 /** One named section of the panel. A group to assistive tech, named by its
- *  heading, so a checkbox called "Enabled" says what it enables. */
+ *  heading, so a checkbox called "Enabled" says what it enables. Its
+ *  settings go in its column; `after` goes under them, as an example. */
 export function Section({
   name,
   title,
+  checks = false,
+  after,
   children,
 }: {
   name: string;
   title: string;
+  /** Checkboxes in a column, closer than other settings. */
+  checks?: boolean;
+  after?: React.ReactNode;
   children: React.ReactNode;
 }): React.ReactElement {
   const id = `panel-${name}`;
@@ -1290,7 +1392,8 @@ export function Section({
       <span className="uplabel" id={id}>
         {title}
       </span>
-      {children}
+      <div className={checks ? "panelgroups checks" : "panelgroups"}>{children}</div>
+      {after}
     </div>
   );
 }
@@ -1307,7 +1410,7 @@ export function ListeningLevel({
   const about = useHelp(GAIN_HELP);
   return (
     <div className="group">
-      <label htmlFor="gain" title={about.title}>
+      <label htmlFor="gain">
         Playback volume <output id="gain-out" aria-live="off">{fmtGain(gainDb)}</output>
       </label>
       <input
@@ -1567,7 +1670,7 @@ export function QsbSlider({
   const about = useHelp(barredTitle(barred, QSB_HELP));
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="qsb" title={about.title}>
+      <label htmlFor="qsb">
         QSB <output id="qsb-out" aria-live="off">{qsbDb > 0 ? `${qsbDb} dB` : "Off"}</output>
       </label>
       <input
@@ -1600,7 +1703,7 @@ export function NoiseSlider({
   const about = useHelp(barredTitle(barred, NOISE_HELP));
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="noise" title={about.title}>
+      <label htmlFor="noise">
         Noise <output id="noise-out" aria-live="off">{noiseOn(noiseDb) ? `${noiseDb} dB` : "Off"}</output>
       </label>
       <input
@@ -1633,7 +1736,7 @@ export function QrnSlider({
   const about = useHelp(barredTitle(barred, QRN_HELP));
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="qrn" title={about.title}>
+      <label htmlFor="qrn">
         QRN <output id="qrn-out" aria-live="off">{QRN_LEVELS[qrn] ?? QRN_LEVELS[0]}</output>
       </label>
       <input
@@ -1666,7 +1769,7 @@ export function QrmSlider({
   const about = useHelp(barredTitle(barred, QRM_HELP));
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="qrm" title={about.title}>
+      <label htmlFor="qrm">
         QRM <output id="qrm-out" aria-live="off">{qrmOn(qrmDb) ? `${qrmDb} dB` : "Off"}</output>
       </label>
       <input
@@ -1713,7 +1816,7 @@ export function PitchSlider({
   const { lowHz, highHz } = pitch;
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="pitch-low" title={about.title}>
+      <label htmlFor="pitch-low">
         Station pitch <output id="pitch-out" aria-live="off">{lowHz === highHz ? `${lowHz} Hz` : `${lowHz}–${highHz} Hz`}</output>
       </label>
       <TwoEnds
@@ -1768,7 +1871,7 @@ export function RangeSlider({
   const about = useHelp(help);
   return (
     <div className="group">
-      <label htmlFor={`${id}-low`} title={about.title}>
+      <label htmlFor={`${id}-low`}>
         {label} <output id={`${id}-out`} aria-live="off">{show(low, high)}</output>
       </label>
       <TwoEnds
@@ -1873,7 +1976,7 @@ export function NextWaitSlider({
   const one = when === "consistent";
   return (
     <div className="group">
-      <label htmlFor={one ? "next-wait" : "next-wait-low"} title={about.title}>
+      <label htmlFor={one ? "next-wait" : "next-wait-low"}>
         Wait{" "}
         <output id="next-wait-out" aria-live="off">
           {one ? seconds(wait.sec) : wait.lowSec === wait.highSec ? seconds(wait.lowSec) : `${wait.lowSec}–${wait.highSec}s`}
@@ -1939,7 +2042,7 @@ export function BreakInSlider({
   const about = useHelp(barredTitle(barred, BREAK_IN_HELP));
   return (
     <div className="group" data-disabled={barred !== null}>
-      <label htmlFor="break-in" title={about.title}>
+      <label htmlFor="break-in">
         Break-in delay <output id="break-in-out" aria-live="off">{ms > 0 ? `${ms} ms` : "Full"}</output>
       </label>
       <input
@@ -2000,7 +2103,7 @@ export function MicrophoneGroup({
     <div
       className="group"
       data-disabled={oneInput !== null}
-      title={about.title}
+     
       inert={locked}
       data-locked={locked}
     >
@@ -2053,7 +2156,6 @@ export function AudioGroups({ audio }: { audio: AudioSetup }): React.ReactElemen
         data-locked={audio.locked === true}
         data-testid="calpick"
         data-disabled={calBarred !== null}
-        title={calAbout.title}
       >
         <label htmlFor="calibration">Calibration</label>
         <div className="sliderow">
