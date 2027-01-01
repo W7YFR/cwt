@@ -27,6 +27,7 @@ nothing to the site. The next release carries them.
 - `base.css` has size tokens for type, spacing and corners.
 - Tests fail when a page draws a kit part by hand, opens `Modal` without `Dialog`, or `base.css` gets a new px size.
 - `CLAUDE.md` says to build pages from the kit, and to add a missing part to the kit.
+- jsdom is 30.1.3.
 
 ## v1.60.0 — 2027-01-01
 
