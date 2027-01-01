@@ -265,7 +265,8 @@ describe("the end of a run", () => {
 
 describe("the stage in a short window", () => {
   const was = { width: window.innerWidth, height: window.innerHeight };
-  afterEach(() => page.viewport(was.width, was.height));
+  // The page is still mounted and its run goes on, so it can update meanwhile.
+  afterEach(() => act(() => page.viewport(was.width, was.height)));
 
   it("stays inside the panel, with a round ring in its middle and room for a missed word", async () => {
     // The page's height rules are written against the app's own box.
