@@ -51,10 +51,10 @@ describe("visit counts", () => {
 
   it("count the input and the adapter's key once per load", async () => {
     const usage = await fresh();
-    usage.recording(false, undefined);
-    usage.recording(false, undefined);
-    usage.recording(true, 1);
-    usage.recording(true, 1);
+    usage.recording("mic");
+    usage.recording("mic");
+    usage.recording("vail", 1);
+    usage.recording("vail", 1);
     usage.graded("take.wav");
     usage.graded("take.wav");
     expect(paths(beacon)).toEqual(["cwt/input-mic", "cwt/input-vail", "cwt/key-straight", "cwt/send-graded", "cwt/input-file", "cwt/send-graded"]);
@@ -65,8 +65,8 @@ describe("visit counts", () => {
     usage.qsoDone(true);
     usage.shared("practice", "copy");
     usage.shared("colors", "share");
-    usage.adapter("looking");
-    usage.adapter("refused");
+    usage.adapter("looking", "vail");
+    usage.adapter("refused", "vail");
     usage.model({ kind: "no-gpu" });
     usage.model({ kind: "no-gpu" });
     usage.model({ kind: "failed", why: "space", error: "" });

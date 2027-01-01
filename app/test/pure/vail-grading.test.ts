@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { blankTake } from "@/io/take";
 import { defaultSettings, reviewTake, targetFor } from "@/timing";
-import { ADAPTER_SOURCE, MIC_SOURCE, isLiveSource, type Take } from "@/types";
+import { ADAPTER_SOURCE, MIC_SOURCE, MORSERINO_SOURCE, isLiveSource, type Take } from "@/types";
 
 const take = (source: string): Take => ({
   ...blankTake({ expected: "CQ", charWpm: 35, farnsworthWpm: 35 }),
@@ -42,6 +42,11 @@ describe("the speed an adapter take is graded at", () => {
     expect(targetFor(t, at(t, 35, 35)).charWpm).toBe(35);
   });
 
+  it("is the speed asked for, for a Morserino take", () => {
+    const t = take(MORSERINO_SOURCE);
+    expect(targetFor(t, at(t, 35, 35)).charWpm).toBe(35);
+  });
+
   it("reaches the review", () => {
     const t = take(ADAPTER_SOURCE);
     expect(reviewTake(t, at(t, 45, 45)).ref.charWpm).toBeCloseTo(600 / 13, 6);
@@ -51,6 +56,7 @@ describe("the speed an adapter take is graded at", () => {
 describe("an adapter take is recorded here", () => {
   it("counts as live, as a microphone take does, and a file does not", () => {
     expect(isLiveSource(ADAPTER_SOURCE)).toBe(true);
+    expect(isLiveSource(MORSERINO_SOURCE)).toBe(true);
     expect(isLiveSource(MIC_SOURCE)).toBe(true);
     expect(isLiveSource("take.wav")).toBe(false);
   });

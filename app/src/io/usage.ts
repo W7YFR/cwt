@@ -9,9 +9,9 @@
  * (app/public/privacy.html). A new event here keeps to both.
  */
 
-import type { AdapterStatus } from "@/capture/adapter";
+import type { AdapterDevice, AdapterStatus } from "@/capture/adapter";
 import type { ModelState } from "@/llm/engine";
-import { ADAPTER_SOURCE, MIC_SOURCE } from "@/types";
+import { isLiveSource } from "@/types";
 import { count } from "./count";
 import type { SharePage } from "./share";
 
@@ -65,11 +65,11 @@ export const usage = {
     each(`share-${of === "colors" ? "colors" : `settings-${pageName(of)}`}-${how}`);
   },
 
-  /** A recording started, from the Vail adapter or the microphone. The
-   *  input, and the adapter's key, count once per load. */
-  recording(keyed: boolean, keyer: number | undefined): void {
-    if (!keyed) return once("input-mic");
-    once("input-vail");
+  /** A recording started, from the microphone, the Vail adapter or a
+   *  Morserino. The input, and the adapter's key, count once per load. */
+  recording(input: "mic" | AdapterDevice, keyer?: number): void {
+    once(`input-${input}`);
+    if (input !== "vail") return;
     const key = keyName(keyer);
     if (key) once(key);
   },
@@ -79,16 +79,16 @@ export const usage = {
     each("mic-denied");
   },
 
-  /** The Vail adapter's status changed. */
-  adapter(status: AdapterStatus): void {
-    if (status === "connected") each("vail-connected");
-    else if (status === "none" || status === "refused" || status === "failed") each("vail-failed");
+  /** The status of the Vail adapter or the Morserino changed. */
+  adapter(status: AdapterStatus, device: AdapterDevice): void {
+    if (status === "connected") each(`${device}-connected`);
+    else if (status === "none" || status === "refused" || status === "failed") each(`${device}-failed`);
   },
 
   /** A take on the Send page was graded, from `source`. A file counts once per load as the input. */
   graded(source: string): void {
     each("send-graded");
-    if (source !== MIC_SOURCE && source !== ADAPTER_SOURCE) once("input-file");
+    if (!isLiveSource(source)) once("input-file");
   },
 
   /** A file was dropped onto the page. */

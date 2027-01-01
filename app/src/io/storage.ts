@@ -664,6 +664,18 @@ export interface Prefs {
   styleKeys?: KeyKind[];
   /** The Vail adapter's settings, sent to it on every connect. */
   vail?: VailPrefs;
+  /** What the app keeps for a Morserino. */
+  morserino?: MorserinoPrefs;
+}
+
+/** What the app keeps for a Morserino. It takes no settings over MIDI. */
+export interface MorserinoPrefs {
+  /** Connect again on load: it was connected when the page last closed. */
+  connected?: boolean;
+  /** It connected once, so Connect no longer shows the setup steps. */
+  setUp?: boolean;
+  /** The sidetone plays on this computer too. Absent: off. */
+  computerTone?: boolean;
 }
 
 /** The Vail adapter's settings. The adapter cannot report its own, so the
@@ -927,6 +939,12 @@ const isVail: Check = (v) => {
   );
 };
 
+const isMorserino: Check = (v) => {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const p = v as Record<string, unknown>;
+  return ["connected", "setUp", "computerTone"].every((key) => p[key] === undefined || isBool(p[key]));
+};
+
 /** Each key a color token, each value `#rrggbb`. */
 const isColors: Check = (v) =>
   typeof v === "object" && v !== null && !Array.isArray(v) &&
@@ -1062,6 +1080,7 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
     return typeof p === "object" && p !== null && isNum(p.lowHz) && isNum(p.highHz) && (p.lowHz as number) <= (p.highHz as number);
   },
   vail: isVail,
+  morserino: isMorserino,
 };
 
 /** Whether `value` is a good value for the preference `key`, as `loadPrefs`

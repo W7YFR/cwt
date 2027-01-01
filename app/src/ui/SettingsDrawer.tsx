@@ -215,14 +215,16 @@ export function MicChip({
   deviceId: string | undefined;
   profiles: readonly Profile[];
   profileId: string | undefined;
-  /** The next take records from the Vail adapter. */
+  /** The next take records from the Vail adapter or the Morserino. */
   keyed?: boolean;
   /** The microphone is not allowed yet, so the browser names no input. */
   ask?: boolean;
 }): React.ReactElement {
   const host = useSettings();
   // Still connecting again after a reload. Drawn as it was when the page closed.
-  const connecting = useAdapter().status === "looking";
+  const adapter = useAdapter();
+  const connecting = adapter.status === "looking";
+  const device = adapter.device === "morserino" ? "Morserino" : "Vail adapter";
   const found = devices.find((d) => d.deviceId === deviceId)?.label ?? devices[0]?.label;
   const listed = found !== undefined && unnamed(found) ? undefined : found;
   useEffect(() => {
@@ -235,11 +237,11 @@ export function MicChip({
         data-testid="mic-chip"
         data-state="adapter"
         data-connecting={connecting}
-        title="Recording from the Vail adapter. Change it in Settings."
+        title={`Recording from the ${device}. Change it in Settings.`}
         onClick={() => host.show("microphone")}
       >
         <span className="dot" aria-hidden="true" />
-        <span className="micname">Vail adapter</span>
+        <span className="micname">{device}</span>
         <span aria-hidden="true">·</span>
         <span>Connected</span>
       </button>

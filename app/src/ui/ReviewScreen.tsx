@@ -52,7 +52,7 @@ import { Report } from "./Report";
 import { Scores } from "./Scores";
 import { HomeButton } from "./Wordmark";
 import { PageSwitch, type Page } from "./PageSwitch";
-import { ADAPTER_SOURCE, MIC_SOURCE, blankTake, isBlankTake, isLiveSource } from "@/io/take";
+import { MIC_SOURCE, MORSERINO_SOURCE, blankTake, isBlankTake, isKeyedSource, isLiveSource } from "@/io/take";
 import { reviewTake } from "@/timing";
 import { recentCount, runOrder } from "./runOrder";
 import { NewSession } from "./NewSession";
@@ -971,7 +971,11 @@ export function ReviewScreen({
                     profileId,
                     onProfileChange: chooseProfile,
                     appliesToTake: loaded.take.source === MIC_SOURCE,
-                    keyedTake: loaded.take.source === ADAPTER_SOURCE,
+                    keyedTake: !isKeyedSource(loaded.take.source)
+                      ? null
+                      : loaded.take.source === MORSERINO_SOURCE
+                        ? "morserino"
+                        : "vail",
                     rereading,
                     onCalibrate,
                     needAccess: rec.needAccess,

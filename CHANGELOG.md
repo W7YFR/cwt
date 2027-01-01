@@ -7,6 +7,16 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.60.0 — 2027-01-01
+
+### Added
+
+- **Morserino**, in Settings under **Input**, records your keying from a Morserino-32 Pocket over USB. It shows once `__cwt.enableMorserino()` is typed in the browser's console.
+
+### Development
+
+- `__cwt.mockMorserino()` puts in a stand-in Morserino.
+
 ## v1.59.0 — 2027-01-01
 
 ### Added

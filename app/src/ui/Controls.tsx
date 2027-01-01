@@ -12,6 +12,8 @@
  */
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { AdapterDevice } from "@/capture/adapter";
+import { MorserinoGroups } from "./Morserino";
 import { VailAdapterGroups } from "./VailAdapter";
 import { createPortal } from "react-dom";
 import { ZOOM_MAX, ZOOM_MIN } from "@/render/geometry";
@@ -66,6 +68,7 @@ import {
   BREAK_HELP,
   ZOOM_HELP,
   CAL_ADAPTER,
+  CAL_MORSERINO,
   CAL_FILE,
   CAL_HELP,
   CAL_NONE,
@@ -926,9 +929,9 @@ export interface AudioSetup {
   onProfileChange(id: string | undefined): void;
   /** False for a file, which is read exactly as recorded. */
   appliesToTake: boolean;
-  /** The take on screen was keyed on the Vail adapter, which no calibration
-   *  corrects either. */
-  keyedTake?: boolean;
+  /** The take on screen was keyed on the Vail adapter or a Morserino,
+   *  which no calibration corrects either. */
+  keyedTake?: AdapterDevice | null;
   /** The session is being re-read under a new calibration. */
   rereading: boolean;
   onCalibrate?: (() => void) | undefined;
@@ -1023,6 +1026,7 @@ export function MicrophoneSection({ audio }: { audio: AudioSetup }): React.React
       <div className="panelgroups">
         <AudioGroups audio={audio} />
         <VailAdapterGroups />
+        <MorserinoGroups />
       </div>
     </Section>
   );
@@ -2023,7 +2027,9 @@ export function AudioGroups({ audio }: { audio: AudioSetup }): React.ReactElemen
   const active = audio.profiles.find((p) => p.id === audio.profileId) ?? null;
   const calBarred = !audio.appliesToTake
     ? audio.keyedTake
-      ? CAL_ADAPTER
+      ? audio.keyedTake === "morserino"
+        ? CAL_MORSERINO
+        : CAL_ADAPTER
       : CAL_FILE
     : audio.rereading
       ? CAL_REREADING

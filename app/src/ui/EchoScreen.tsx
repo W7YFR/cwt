@@ -42,6 +42,7 @@ import {
 } from "@/echo/echo";
 import { drawFrom, listWords, progressionFrom, randomEchoCall, STEPS, wordsIn, type Draw } from "@/echo/words";
 import { appWpm, sendAdapterSpeed } from "@/capture/adapter";
+import { useAdapter } from "./useAdapter";
 import { calibrationOf, profileForSource, type Profile } from "@/io/profiles";
 import { loadPrefs, loadSpeed, recallEcho, recallEchoRun, rememberEcho, rememberEchoRun, savePrefs, saveSpeed } from "@/io/storage";
 import { usage } from "@/io/usage";
@@ -188,6 +189,7 @@ const CALL_LENGTH_HELP =
 const ADAPTER_FOLLOWS_HELP =
   "When Speed up moves the speed, your Vail adapter's keyer moves with it. When the run ends, the adapter goes back to your speed. " +
   "The keyer takes the character speed only.";
+const MORSERINO_SPEED = "The Morserino's speed is set on the Morserino, so the page can't change it.";
 const NO_ADAPTER = "Connect a Vail adapter in Settings, under Input.";
 const LETTERS_HELP = "How many letters each word has.";
 const STEP_HELP =
@@ -865,6 +867,8 @@ export function EchoScreen({
     };
   }, []);
 
+  const device = useAdapter().device;
+
   /* With Speed up, the Vail adapter's keyer keeps up with the run. When the
      run ends, or the box is cleared, it goes back to your speed. */
   const followWpm = running && settings.adapterFollows ? runSpeed.charWpm : null;
@@ -1206,7 +1210,7 @@ export function EchoScreen({
           id="echo-adapter-follows"
           label="Sync Vail speed"
           help={ADAPTER_FOLLOWS_HELP}
-          barred={rec.keyed ? null : NO_ADAPTER}
+          barred={!rec.keyed ? NO_ADAPTER : device === "morserino" ? MORSERINO_SPEED : null}
           checked={settings.adapterFollows}
           onChange={(adapterFollows) => set({ adapterFollows })}
         />

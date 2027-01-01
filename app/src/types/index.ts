@@ -93,10 +93,20 @@ export const MIC_SOURCE = "microphone";
  *  as a microphone take is, but no calibration applies to it. */
 export const ADAPTER_SOURCE = "vail-adapter";
 
-/** A take recorded here as it was sent, from the microphone or the adapter,
- *  not opened from a file. */
+/** The `source` of a take keyed on a Morserino. As for the Vail adapter, but
+ *  its speed is set on the Morserino, so it is graded at the speed asked
+ *  for. */
+export const MORSERINO_SOURCE = "morserino";
+
+/** A take whose timing came from the key itself, with no microphone. */
+export function isKeyedSource(source: string): boolean {
+  return source === ADAPTER_SOURCE || source === MORSERINO_SOURCE;
+}
+
+/** A take recorded here as it was sent, from the microphone, the adapter or a
+ *  Morserino, not opened from a file. */
 export function isLiveSource(source: string): boolean {
-  return source === MIC_SOURCE || source === ADAPTER_SOURCE;
+  return source === MIC_SOURCE || isKeyedSource(source);
 }
 
 export const GRADED_KINDS = [
