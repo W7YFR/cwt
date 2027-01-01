@@ -50,7 +50,7 @@ export function guessStations(lines: readonly string[]): { stations: (0 | 1)[]; 
   const stations: (0 | 1)[] = [];
   lines.forEach((line, i) => {
     const prev = stations[i - 1] ?? 0;
-    const next: 0 | 1 = i > 0 && ENDS_TURN_RE.test(lines[i - 1]!) ? (prev === 0 ? 1 : 0) : prev;
+    const next: 0 | 1 = i > 0 && ENDS_TURN_RE.test(lines[i - 1]!.replace(/[\s|~]+$/, "")) ? (prev === 0 ? 1 : 0) : prev;
     const call = DE_RE.exec(line)?.[1];
     let at = next;
     if (call) {
