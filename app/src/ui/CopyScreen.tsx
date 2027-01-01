@@ -1668,9 +1668,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
     if (!kept!.revealed && linesShow === "sent") return <SentText over={over} upTo={reached} />;
     const copy = lines[i]!;
     const g = copy.locked || kept!.revealed ? gradeLine(over, copy, input) : null;
-    const boxed = !copy.locked && !kept!.revealed && input === "text";
     return (
-      <span className={boxed ? "text copycell boxed" : "text copycell"}>
+      <span className="text copycell">
         {pastOf(over, i)}
         <span className="copyrow">
           {copyOf(over, i, label)}

@@ -3050,9 +3050,11 @@ header .modeswitch button { white-space: nowrap; }
   .copylog li { flex-wrap: wrap; row-gap: 6px; }
   .copylog .copycell { order: 1; flex-basis: 100%; }
 }
-/* The box, with its text a set distance in, so an earlier copy over it can
-   start at the same place, character over character. */
+/* The box starts left of its column by its border and padding. So its text
+   lines up with the locked lines and the earlier copies, character over
+   character. */
 .copylog .qsotype {
+  margin-left: -7px;
   padding: 2px 6px;
   border: 1px solid var(--ink-faint);
   border-radius: 4px;
@@ -3080,8 +3082,6 @@ header .modeswitch button { white-space: nowrap; }
 .copylog .pastcopy .yourmarks { white-space: pre; color: var(--ink-dim); }
 /* The answer, under your copy: what was sent, in the text's own color. */
 .copylog .sentmarks { white-space: pre-wrap; color: var(--ink); }
-/* Over a box, an earlier copy starts where the box's text does. */
-.copylog .copycell.boxed .pastcopy .yourmarks { padding-left: 7px; }
 .copylog .pastcopy .slots.past .slot { border-bottom-color: transparent; color: var(--ink-dim); }
 /* The page's state in a word, as the settings name a section, then what to
    do next, quiet. */
