@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.63.0 — 2027-01-02
+
 ### Added
 
 - A legend on Copy, QSO and Echo says what the marks under your copy mean.
