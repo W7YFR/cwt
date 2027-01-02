@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { DATA_DIR } from "../oracle-fs";
 import { readWav } from "../wav";
 import { keyingPlan, synthesize } from "@/audio/synth";
-import { targetTiming } from "@/timing";
+import { compareText, targetTiming } from "@/timing";
 import {
   Decimator,
   END_QUIET_DITS,
@@ -19,6 +19,7 @@ import {
   LiveFollower,
   graded,
   keyedSymbols,
+  wordStarts,
 } from "@/timing/live";
 
 describe("grading what has been sent", () => {
@@ -66,6 +67,39 @@ describe("grading what has been sent", () => {
 describe("the characters of a message", () => {
   it("keeps prosigns whole and leaves out what has no Morse", () => {
     expect(keyedSymbols("cq <SK> | 5nn~")).toEqual(["C", "Q", "<SK>", "5", "N", "N"]);
+  });
+});
+
+describe("the spaces of a message", () => {
+  it("come before each word, and after a break", () => {
+    expect(wordStarts("CQ DE K")).toEqual([false, false, true, false, true]);
+    expect(wordStarts("CQ | K ~ <SK>")).toEqual([false, false, true, true]);
+    expect(wordStarts(" K")).toEqual([false]);
+  });
+
+  /** `message` graded against `sent`, keyed at 25/13: the characters read
+   *  right, and those whose space was missed, with the review's own diff. */
+  function spaces(message: string, sent: string) {
+    const timing = targetTiming(25, 13);
+    const { samples, rate } = synthesize(sent, timing, { rate: 8000, padSec: 0.5 });
+    const f = new LiveFollower(rate, keyedSymbols(message), timing, undefined, wordStarts(message));
+    f.push(samples);
+    f.push(new Float32Array(rate * 2));
+    const p = f.step();
+    const marks = p.unspaced.map((no, i) => (no ? i : -1)).filter((i) => i >= 0);
+    return { right: p.graded.every(Boolean), marks, accuracy: compareText(message, sent).accuracy };
+  }
+
+  it("are marked where the review finds them missing", () => {
+    expect(spaces("BENT WIRE", "BENT WIRE")).toEqual({ right: true, marks: [], accuracy: 1 });
+    // Every character right, and still not all of it.
+    expect(spaces("BENT WIRE", "BENTWIRE")).toEqual({ right: true, marks: [4], accuracy: 8 / 9 });
+    expect(spaces("CQ DE", "C QDE")).toEqual({ right: true, marks: [2], accuracy: 4 / 5 });
+  });
+
+  it("are not marked for an extra character after the space, or a word left out", () => {
+    expect(spaces("CQ DE", "CQ XDE").marks).toEqual([]);
+    expect(spaces("CQ DE K", "CQ K").marks).toEqual([]);
   });
 });
 

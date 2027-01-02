@@ -27,6 +27,8 @@ import {
   saveUser,
 } from "@/io/storage";
 import type { Profile } from "@/io/profiles";
+import { BUILT_IN } from "@/playlist/builtin";
+import { newRun } from "@/playlist/playlist";
 
 const PROFILE = (over: Partial<Profile> = {}): Profile => ({
   id: "p1",
@@ -574,6 +576,10 @@ describe("Reset", () => {
       keyStyle: "mixed",
       vail: { connected: true, port: "Vail", keyer: 1, toneChosen: true },
       morserino: { connected: true, setUp: true },
+      playlistRun: newRun(BUILT_IN[0]!),
+      playlistAtGoal: "record",
+      playlistSlim: true,
+      playlistZenMin: true,
     });
     saveProfile(PROFILE());
     for (const key of ["cwt:qso", "cwt:live", "cwt:copy", "cwt:terms"]) localStorage.setItem(key, "{}");

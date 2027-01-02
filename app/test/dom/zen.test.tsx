@@ -279,10 +279,10 @@ describe("live progress on the zen sheet", () => {
     }
     terminate() {}
     /** `graded` as a string: + right, x wrong. */
-    reply(reached: number, graded = "", done = false) {
+    reply(reached: number, graded = "", done = false, unspaced: readonly number[] = []) {
       const gen = this.sent.filter((m) => m.type === "start").at(-1)!.gen;
       const verdicts = Array.from(graded, (c) => c === "+");
-      act(() => this.onmessage?.({ data: { gen, reached, graded: verdicts, done } }));
+      act(() => this.onmessage?.({ data: { gen, reached, graded: verdicts, unspaced: verdicts.map((_, i) => unspaced.includes(i)), done } }));
     }
   }
 
@@ -363,7 +363,7 @@ describe("live progress on the zen sheet", () => {
       expect(keyed()).toEqual([]);
       // A late answer about the take before is dropped.
       const stale = FakeWorker.last!;
-      act(() => stale.onmessage?.({ data: { gen: 1, reached: 5, graded: [] } }));
+      act(() => stale.onmessage?.({ data: { gen: 1, reached: 5, graded: [], unspaced: [], done: false } }));
       expect(keyed()).toEqual([]);
     } finally {
       vi.useRealTimers();
@@ -423,6 +423,20 @@ describe("live progress on the zen sheet", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("marks the word whose space was missed, and only when it grades", () => {
+    const marked = () =>
+      [...screen.getByTestId("zen-message").querySelectorAll("[data-nospace]")].map((el) => el.textContent);
+    const view = sheet(true, true);
+    // C Q <SK>, twice: the <SK> starts a word, and so does the second pass.
+    expect((FakeWorker.last!.sent[0] as unknown as { starts: boolean[] }).starts).toEqual([false, false, true, true, false, true]);
+    FakeWorker.last!.reply(4, "++++", false, [2, 3]);
+    expect(marked()).toEqual(["<SK>", "C"]);
+    view.unmount();
+    sheet(true, false);
+    FakeWorker.last!.reply(4, "++++", false, [2, 3]);
+    expect(marked()).toEqual([]);
   });
 
   it("never finishes a take without live progress", () => {

@@ -7,6 +7,27 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.62.0 — 2027-01-02
+
+### Added
+
+- **Playlist** on the Send page sends several drills in order. Send each one as often as you like, then go on once a run reaches the goal, or skip it.
+- Five playlists from the CW Academy homework: Warm Up, Drill, Exercise, Warm Up and Drill, and Warm Up and Exercise. The goal of each is 100% accurate.
+- Going back to an earlier drill shows all its runs. Leave a playlist part way and the **Playlist** menu takes you back to the same drill.
+- **At the goal** sets what a playlist does next: wait, open the next drill, or open it and start recording. When it records by itself, a run that misses the goal starts another recording of the same drill, and Zen mode stays open between runs.
+- The playlist can shrink to one row while you record, and to a thin line in Zen mode.
+
+### Changed
+
+- In Zen mode, **Grade each character as I key it** also shows a red bar where a space between words was too short.
+- On a phone, the Send page's buttons take two lines.
+
+### Fixed
+
+- In Zen mode, a long word no longer runs off the sides of a narrow screen.
+- A word space sent one character early or late no longer marks a correct character as missed.
+- On a phone, **Cancel** no longer runs off the edge of the screen while you record.
+
 ## v1.61.1 — 2027-01-02
 
 ### Fixed

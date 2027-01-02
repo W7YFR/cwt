@@ -58,6 +58,9 @@ export interface NewSessionProps {
     record: boolean,
   ): void;
   onCancel(): void;
+  /** What starting one does to what is on the page, when it is not to clear
+   *  the runs. */
+  warning?: string | undefined;
   /** Close, and open the user's details in Configuration. */
   onConfigureUser?: (() => void) | undefined;
 }
@@ -110,7 +113,7 @@ export function NewSession(props: NewSessionProps): React.ReactElement {
       }}
     >
       <p className="hint">
-        Everything recorded so far is cleared. The attempts in a session are
+        {props.warning ?? "Everything recorded so far is cleared."} The attempts in a session are
         all at one message, one speed and one number of passes, which is what
         lets them be read against each other.
       </p>

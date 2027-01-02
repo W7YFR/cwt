@@ -56,7 +56,7 @@ const mine: Prefs = {
 
 describe("a link's fields", () => {
   it("never carries what is about you or this computer", () => {
-    const never = ["user", "friends", "customDrills", "deviceId", "profileId", "gainDb", "currentId", "session", "vail", "morserino"] as const;
+    const never = ["user", "friends", "customDrills", "deviceId", "profileId", "gainDb", "currentId", "session", "vail", "morserino", "playlistRun", "playlistAtGoal", "playlistSlim", "playlistZenMin"] as const;
     for (const k of [...never, "qsoRagChewHints"] as const) {
       expect(SHARED_PREFS).not.toContain(k);
     }

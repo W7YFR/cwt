@@ -117,7 +117,8 @@ export const ZEN_PROGRESS_HELP =
 export const ZEN_GRADING_HELP =
   "Put a dot under each character you key, in place of coloring the letters. " +
   "It turns blue once the character is read back right, and red if it was " +
-  "wrong or left out.";
+  "wrong or left out. A red bar in front of a word means the space before " +
+  "that word was too short.";
 
 export const PACE_LEAD_HELP =
   "How long the count-in runs before the cursor reaches the first " +
@@ -188,6 +189,17 @@ export const OPEN_FILE_HELP = "Open a recording from disk";
 export const OPEN_FILE_CLOSED =
   "A recording sets the speed for the session, so it can only start one. " +
   "Clear or start a new session to open a file.";
+
+/** Why a file cannot be opened while a playlist is on the page. */
+export const OPEN_FILE_PLAYLIST = "Leave the playlist to open a file. A recording sets a speed of its own.";
+
+export const AT_GOAL_HELP =
+  "What a playlist does when a run reaches the goal. With *Next drill and " +
+  "record*, a run that misses the goal starts another recording of the same " +
+  "drill. With the other two, the playlist waits for you. To go through a " +
+  "playlist without pressing a button, each recording also has to stop by itself. Paced mode always does. In Plain " +
+  "mode, turn on *Scroll the chart with me, and stop when I finish*. In Zen " +
+  "mode, turn on *Show where I am in the message*.";
 
 export const RUN_SORT_HELP =
   "What order the attempts are drawn in. A run keeps the number it was " +

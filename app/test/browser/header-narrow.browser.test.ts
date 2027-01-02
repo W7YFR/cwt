@@ -201,4 +201,39 @@ describe("the review header on a narrow screen", () => {
     show(RUNNING);
     expect(overflowing()).toEqual([]);
   });
+
+  it("fits the bar at the foot of a phone, in either state", async () => {
+    /* On the page the bar is in `.toolactions`, which has rules of its own.
+       They once kept it on one line, and Cancel ran off the edge. */
+    act(() => root.unmount());
+    host.remove();
+    host = document.createElement("div");
+    host.className = "toolactions";
+    document.body.append(host);
+    root = createRoot(host);
+    for (const width of [320, 360, 390, NARROW]) {
+      await page.viewport(width, 900);
+      for (const rec of [IDLE, RUNNING]) {
+        await act(async () =>
+          root.render(
+            createElement(RecordBar, {
+              rec,
+              appliesToTake: false,
+              leadLeft: null,
+              source: "",
+              onClear: () => {},
+              onNewSession: () => {},
+              onDrill: () => {},
+              playlists: createElement("button", null, "Playlist ▾"),
+            }),
+          ),
+        );
+        const buttons = [...host.querySelectorAll("button")];
+        expect(buttons.length).toBeGreaterThanOrEqual(3);
+        for (const b of buttons) {
+          expect(b.getBoundingClientRect().right, `${b.textContent} at ${width}`).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  });
 });

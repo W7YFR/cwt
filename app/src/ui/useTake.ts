@@ -29,6 +29,7 @@ import {
   rememberPracticing,
   loadPrefs,
   loadSpeed,
+  recallTakes,
   rememberSettings,
   rememberSession,
   rememberTake,
@@ -124,6 +125,16 @@ export interface TakeState {
    * hear the target, send it, look at it, wipe it, send it again. */
   reset(overrides?: Partial<ReviewSettings>): void;
   clear(): void;
+  /** The kept runs with these ids, in this order, for `show`. One the browser
+   *  no longer has is left out. */
+  fetch(ids: readonly string[]): Promise<LoadedTake[]>;
+  /** Replace the session with these runs, at these settings. */
+  show(runs: readonly LoadedTake[], selected: number, overrides: Partial<ReviewSettings>): void;
+  /** While a playlist is on the page, the passes are its drill's and are not
+   *  saved as yours. With `speed`, nor is the speed. Null: all yours again. */
+  borrow(what: { speed: boolean } | null): void;
+  /** A run on the page that the browser did not keep. It goes on a reload. */
+  unsaved: boolean;
 }
 
 /** Settings worth remembering between recordings.
@@ -221,6 +232,16 @@ function openingSettings(take: Take, prev: ReviewSettings): ReviewSettings {
   };
 }
 
+/** The speed before you set one. */
+export const DEFAULT_SPEED = { charWpm: 25, farnsworthWpm: 25 } as const;
+
+/** A take out of storage. Its samples stay in its audio until they are read. */
+const stored = (take: Take, audio: ArrayBuffer): LoadedTake => ({
+  take,
+  clip: { samples: new Float32Array(0), rate: take.rate, peak: take.peak },
+  data: audio,
+});
+
 export function useTake(): TakeState {
   /* A session is several attempts at one message, so what is held is a list.
    * `loaded` is whichever of them is being read in detail — everything below
@@ -230,8 +251,7 @@ export function useTake(): TakeState {
   const loaded = runs[selected] ?? runs[runs.length - 1] ?? null;
   const [settings, setSettingsRaw] = useState<ReviewSettings>(() =>
     restorePrefs({
-      charWpm: 25,
-      farnsworthWpm: 25,
+      ...DEFAULT_SPEED,
       tolerance: 0.3,
       expected: "",
       times: 1,
@@ -315,9 +335,21 @@ export function useTake(): TakeState {
      speed without saving it, so a speed reaches the shared pair only when
      somebody sets it. */
   const speedDirty = useRef(false);
+  const borrowed = useRef<{ speed: boolean } | null>(null);
+  const borrow = useCallback((what: { speed: boolean } | null) => {
+    // A speed set a moment ago is saved now, before another one is on show.
+    if (speedDirty.current) {
+      saveSpeed(settingsRef.current.charWpm, settingsRef.current.farnsworthWpm);
+      speedDirty.current = false;
+    }
+    borrowed.current = what;
+  }, []);
   const persist = useCallback((next: ReviewSettings, speed: boolean) => {
     if (persistTimer.current !== null) window.clearTimeout(persistTimer.current);
-    speedDirty.current ||= speed;
+    // As the change was made: another drill may be open once it is saved.
+    const id = takeIdRef.current;
+    const theirs = borrowed.current;
+    speedDirty.current ||= speed && !theirs?.speed;
     persistTimer.current = window.setTimeout(() => {
       if (speedDirty.current) {
         saveSpeed(next.charWpm, next.farnsworthWpm);
@@ -327,7 +359,7 @@ export function useTake(): TakeState {
         ...loadPrefs(),
         tolerance: next.tolerance,
         gainDb: next.gainDb,
-        times: next.times,
+        ...(theirs ? {} : { times: next.times }),
         collapseRests: next.collapseRests,
         paceCursor: next.paceCursor,
         paceLeadSec: next.paceLeadSec,
@@ -354,7 +386,6 @@ export function useTake(): TakeState {
       });
       // The rest of the settings belong to the take, so they ride along with
       // it rather than becoming preferences for every future recording.
-      const id = takeIdRef.current;
       if (id) void rememberSettings(id, next);
     }, 400);
   }, []);
@@ -429,7 +460,43 @@ export function useTake(): TakeState {
       const audio = data
         ? new Blob([data])
         : encodeWav(analyzed.samples, analyzed.rate);
-      void rememberTake({ take, audio, settings: next });
+      void rememberTake({ take, audio, settings: next }).then((kept) => {
+        if (!kept) setLost((prev) => new Map(prev).set(take.id, entry));
+      });
+    },
+    [],
+  );
+
+  /* Runs the browser did not keep. Held here, so a playlist can still come
+     back to one until the page is reloaded. */
+  const [lost, setLost] = useState<ReadonlyMap<string, LoadedTake>>(new Map());
+  const lostRef = useRef(lost);
+  lostRef.current = lost;
+
+  const fetch = useCallback(async (ids: readonly string[]): Promise<LoadedTake[]> => {
+    const kept = new Map(
+      await Promise.all(
+        (await recallTakes(ids.filter((id) => !lostRef.current.has(id)))).map(
+          async (e) => [e.take.id, stored(e.take, await e.audio.arrayBuffer())] as const,
+        ),
+      ),
+    );
+    return ids.flatMap((id) => lostRef.current.get(id) ?? kept.get(id) ?? []);
+  }, []);
+
+  const show = useCallback(
+    (lanes: readonly LoadedTake[], at: number, overrides: Partial<ReviewSettings>) => {
+      if (lanes.length === 0) return;
+      generation.current++;
+      const pick = Math.min(Math.max(at, 0), lanes.length - 1);
+      setRuns([...lanes]);
+      runsRef.current = [...lanes];
+      setSelected(pick);
+      loadedRef.current = lanes[pick]!;
+      takeIdRef.current = lanes[pick]!.take.id;
+      const next = { ...settingsRef.current, ...overrides };
+      settingsRef.current = next;
+      setSettingsRaw(next);
     },
     [],
   );
@@ -533,11 +600,7 @@ export function useTake(): TakeState {
     (entries: readonly StoredRun[], at: number) => {
       if (entries.length === 0) return;
       generation.current++;
-      const lanes: LoadedTake[] = entries.map((e) => ({
-        take: e.take,
-        clip: { samples: new Float32Array(0), rate: e.take.rate, peak: e.take.peak },
-        data: e.audio,
-      }));
+      const lanes = entries.map((e) => stored(e.take, e.audio));
       const pick = Math.min(Math.max(at, 0), lanes.length - 1);
       setRuns(lanes);
       runsRef.current = lanes;
@@ -662,5 +725,9 @@ export function useTake(): TakeState {
     adoptSavedSpeed,
     reset,
     clear,
+    fetch,
+    show,
+    borrow,
+    unsaved: runs.some((r) => lost.has(r.take.id)),
   };
 }

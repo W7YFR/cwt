@@ -26,15 +26,18 @@ export interface LiveSource {
   readonly calibration?: Calibration | null | undefined;
 }
 
-const NONE: Progress = { reached: 0, graded: [], done: false };
+const NONE: Progress = { reached: 0, graded: [], unspaced: [], done: false };
+const NO_STARTS: readonly boolean[] = [];
 
 /** How far the sender has got, or nothing with no source.
  *
  * `target` is the take's characters in order, as `keyedSymbols` gives them,
- * every pass included. */
+ * every pass included. With `starts`, from `wordStarts`, the spaces are graded
+ * too. */
 export function useLiveProgress(
   source: LiveSource | null,
   target: readonly string[],
+  starts: readonly boolean[] = NO_STARTS,
 ): Progress {
   const [progress, setProgress] = useState<Progress>(NONE);
   const recorder = source?.recorder ?? null;
@@ -44,7 +47,7 @@ export function useLiveProgress(
   // The effect depends on the correction, not on the object that holds it.
   const calKey = calibration ? calibration.releaseOffsetSec : null;
   // The effect depends on the characters, not on the array that holds them.
-  const key = target.join("\u0000");
+  const key = `${target.join("\u0000")}:${starts.map(Number).join("")}`;
 
   useEffect(() => {
     setProgress(NONE);
@@ -75,6 +78,7 @@ export function useLiveProgress(
         gen,
         rate: recorder.rate,
         target,
+        starts,
         charWpm,
         farnsworthWpm,
         calibration,
@@ -84,14 +88,14 @@ export function useLiveProgress(
 
     worker.onmessage = (ev: MessageEvent<LiveReached>) => {
       if (ev.data.gen !== gen) return;
-      const { graded, done } = ev.data;
+      const { graded, unspaced, done } = ev.data;
       best = Math.max(best, ev.data.reached);
       const reached = best;
       // Most passes change nothing, and a render per pass would be for nothing.
-      const now = `${reached}:${graded.map((ok) => (ok ? 1 : 0)).join("")}:${done}`;
+      const now = `${reached}:${graded.map((ok) => (ok ? 1 : 0)).join("")}:${unspaced.map(Number).join("")}:${done}`;
       if (now === shown) return;
       shown = now;
-      setProgress({ reached, graded, done });
+      setProgress({ reached, graded, unspaced, done });
     };
 
     begin();
@@ -111,7 +115,7 @@ export function useLiveProgress(
       clearInterval(timer);
       worker.terminate();
     };
-    // `target` is read through `key`.
+    // `target` and `starts` are read through `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder, charWpm, farnsworthWpm, key, calKey]);
 

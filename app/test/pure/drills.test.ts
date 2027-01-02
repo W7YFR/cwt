@@ -35,6 +35,23 @@ describe("the drill catalog", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  /* A playlist names its drills by id, and so do links to one. A new drill goes
+     at the end of its section, so that every id keeps its text. */
+  it("keeps the text of every drill a playlist names", () => {
+    const text = (id: string) => DRILLS.find((d) => d.id === `daily-sending/${id}`)?.text;
+    expect(text("warm-up/1")).toBe("EEEEE TTTTT IIIII MMMMM SSSSS OOOOO HHHHH 00000 55555");
+    expect(text("warm-up/2")).toBe("AAAAA NNNNN UUUUU DDDDD VVVVV BBBBB 44444 66666");
+    expect(text("warm-up/3")).toBe("ABCDEF GHIJK LMNOP QRSTU VWXYZ 12345 67890 / , . ?");
+    expect(text("warm-up/4")).toBe("THE QUICK BROWN FOX JUMPED OVER THE LAZY DOGS BACK 70364 51289");
+    expect(text("drill/1")).toBe("THE QUICK BROWN FOX JUMPED OVER THE LAZY DOGS BACK 70364 51289");
+    expect(text("drill/2")).toBe("BENS BEST BENT WIRE/5");
+    expect(text("drill/3")).toMatch(/^\/\/\/\/\/ ,,,,, \.{5} \?{5} (<SK>){5} (<AR>){5} (<BT>){5}$/);
+    expect(text("exercise/1")).toBe("AAAAA BBBBB CCCCC DDDDD EEEEE FFFFF GGGGG HHHHH IIIII JJJJJ");
+    expect(text("exercise/2")).toBe("KKKKK LLLLL MMMMM NNNNN OOOOO PPPPP QQQQQ RRRRR");
+    expect(text("exercise/3")).toBe("SSSSS TTTTT UUUUU VVVVV WWWWW XXXXX YYYYY ZZZZZ");
+    expect(text("exercise/4")).toBe("11111 22222 33333 44444 55555 66666 77777 88888 99999 00000");
+  });
+
   it("uses only slots that read a user detail", () => {
     for (const d of DRILLS) {
       for (const slot of slotsOf(d.text)) expect(Object.keys(SLOTS), d.id).toContain(slot);

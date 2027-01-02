@@ -21,6 +21,7 @@ import { defaultSettings, reviewTake } from "@/timing";
 import { buildLayout, measureColumns } from "@/render/layout";
 import type { ReviewSettings } from "@/types";
 import { caseNamed, takeFrom, CLEAN, SLOPPY } from "../fixture";
+import { NO_PLAYLIST } from "../playlist-handle";
 import "@/ui/base.css";
 
 let host: HTMLDivElement;
@@ -62,6 +63,7 @@ function mount(over: Partial<ReviewSettings> = {}) {
     const stack = takes.map((t) => reviewTake(t, settings));
     const take = takes[at]!;
     return createElement(ReviewScreen, {
+      playlist: NO_PLAYLIST,
       loaded: {
         take,
         clip: { samples: new Float32Array(0), rate: take.rate, peak: 0 },

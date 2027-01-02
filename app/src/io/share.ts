@@ -57,6 +57,11 @@ const WIRE: Readonly<Record<keyof Prefs, string | null>> = {
   showChartControls: null,
   runSort: null,
   openDrillGroups: null,
+  // The playlist under way is yours, and so is how it goes on.
+  playlistRun: null,
+  playlistAtGoal: null,
+  playlistSlim: null,
+  playlistZenMin: null,
   copyShowDownload: null,
   qsoShowDownload: null,
   qsoSideGuide: null,

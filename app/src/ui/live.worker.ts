@@ -20,6 +20,8 @@ export interface LiveStart {
   readonly gen: number;
   readonly rate: number;
   readonly target: readonly string[];
+  /** Where the words start, to grade the spaces. See `wordStarts`. */
+  readonly starts: readonly boolean[];
   readonly charWpm: number;
   readonly farnsworthWpm: number;
   /** The microphone path's correction, when one is chosen. */
@@ -69,6 +71,7 @@ scope.onmessage = (ev) => {
       msg.target,
       targetTiming(msg.charWpm, msg.farnsworthWpm),
       msg.calibration ?? undefined,
+      msg.starts,
     );
     fresh = false;
     return;

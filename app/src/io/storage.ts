@@ -15,6 +15,7 @@
 
 import type { ReviewSettings, Take } from "@/types";
 import { KEY_KINDS, type KeyKind } from "@/timing/fist";
+import { isPlaylistRun, takeIds, type PlaylistRun } from "@/playlist/playlist";
 
 const DB_NAME = "cwt";
 /** The upgrade is additive and version-agnostic: it creates whichever stores
@@ -245,7 +246,8 @@ export async function openTakeStore(): Promise<TakeStore> {
   };
 }
 
-/** Drop the oldest rows once there are more than KEEP_TAKES of them.
+/** Drop the oldest rows once there are more than KEEP_TAKES of them. Every
+ *  run of the playlist under way is kept, and does not count.
  *
  * Reads the index rather than the rows, so pruning sixty takes does not pull
  * sixty recordings into memory to decide which to delete. */
@@ -256,9 +258,12 @@ async function prune(db: IDBDatabase): Promise<void> {
     req.onsuccess = () => resolve(req.result as string[]);
     req.onerror = () => reject(req.error ?? new Error("could not read the index"));
   });
+  const run = loadPrefs().playlistRun;
+  const held = new Set(run ? takeIds(run) : []);
   // getAllKeys on the index comes back oldest-first, which is the order we
   // want to delete in.
-  const doomed = ids.slice(0, Math.max(0, ids.length - KEEP_TAKES));
+  const loose = ids.filter((id) => !held.has(id));
+  const doomed = loose.slice(0, Math.max(0, loose.length - KEEP_TAKES));
   for (const id of doomed) {
     await tx(db, "readwrite", (s) => s.delete(id));
   }
@@ -495,6 +500,16 @@ export interface Prefs {
   customDrills?: CustomDrill[];
   /** The drill picker's open groups, by name. Absent is all closed. */
   openDrillGroups?: string[];
+  /** The playlist under way on the Send page: a copy of it, the drill you are
+   *  on, and each drill's runs. Kept when you leave it part way. */
+  playlistRun?: PlaylistRun;
+  /** What a playlist does when a run reaches the goal: wait, open the next
+   *  drill, or open it and record. Absent is wait. */
+  playlistAtGoal?: "wait" | "next" | "record";
+  /** The playlist is one slim row while you record. Absent is off. */
+  playlistSlim?: boolean;
+  /** In Zen mode the playlist's row is a thin line. Absent is off. */
+  playlistZenMin?: boolean;
   /** Which page is open: practice (Send), Copy, QSO, Echo or Live. Absent
    *  is practice. */
   page?: "practice" | "copy" | "qso" | "echo" | "live";
@@ -738,6 +753,7 @@ export const KEPT_ON_RESET: readonly (keyof Prefs)[] = [
   "user",
   "friends",
   "customDrills",
+  "playlistRun",
   "copyText",
   "copyPicks",
   "qsoScript",
@@ -1004,6 +1020,10 @@ const PREF_SHAPE: Readonly<Record<keyof Prefs, Check>> = {
   friends: isFriends,
   customDrills: isCustomDrills,
   openDrillGroups: (v) => Array.isArray(v) && v.every(isStr),
+  playlistRun: isPlaylistRun,
+  playlistAtGoal: oneOf("wait", "next", "record"),
+  playlistSlim: isBool,
+  playlistZenMin: isBool,
   page: oneOf("practice", "copy", "qso", "echo", "live"),
   echo: (v) => typeof v === "object" && v !== null && !Array.isArray(v),
   qsoCopy: oneOf("strict", "lenient"),
@@ -1235,15 +1255,54 @@ function store(): Promise<TakeStore> {
   return opening;
 }
 
-/** Keep this take, and make it the one a reload comes back to. */
-export async function rememberTake(entry: StoredTake): Promise<void> {
+/** Every save asked for so far, so a read can wait for them. */
+let saving: Promise<unknown> = Promise.resolve();
+
+/** Keep this take, and make it the one a reload comes back to. False when the
+ *  browser did not keep it: the session still works. */
+export function rememberTake(entry: StoredTake): Promise<boolean> {
+  const save = (async () => {
+    try {
+      await (await store()).save(entry);
+      // Read the preferences again *after* the write: a settings change may have
+      // landed while it was in flight.
+      savePrefs({ ...loadPrefs(), currentId: entry.take.id });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  saving = Promise.all([saving, save]);
+  return save;
+}
+
+/** The takes with these ids, in this order. One that is gone is skipped. Waits
+ *  for a save still under way: a run just made may be one of them. */
+export async function recallTakes(ids: readonly string[]): Promise<StoredTake[]> {
+  if (!ids.length) return [];
   try {
-    await (await store()).save(entry);
-    // Read the preferences again *after* the write: a settings change may have
-    // landed while it was in flight.
-    savePrefs({ ...loadPrefs(), currentId: entry.take.id });
+    await saving;
+    const db = await store();
+    const out: StoredTake[] = [];
+    for (const id of ids) {
+      const got = await db.get(id);
+      if (got) out.push(got);
+    }
+    return out;
   } catch {
-    /* nothing kept; the session still works */
+    return [];
+  }
+}
+
+/** Delete the takes with these ids. */
+export async function forgetTakes(ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    await saving;
+    const db = await store();
+    for (const id of ids) await db.remove(id);
+  } catch {
+    /* they age out with the rest */
   }
 }
 
@@ -1284,19 +1343,7 @@ export function rememberSession(ids: readonly string[], selected: number): void 
  * session with three of its four attempts still in it is worth coming back
  * to, and there is nothing a reader could do about the fourth. */
 export async function recallSession(): Promise<StoredTake[]> {
-  try {
-    const s = loadPrefs().session;
-    if (!s?.ids?.length) return [];
-    const db = await store();
-    const out: StoredTake[] = [];
-    for (const id of s.ids) {
-      const got = await db.get(id);
-      if (got) out.push(got);
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  return recallTakes(loadPrefs().session?.ids ?? []);
 }
 
 /** Which attempt of the remembered session was being read. */

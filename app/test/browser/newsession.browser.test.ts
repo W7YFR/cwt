@@ -17,6 +17,7 @@ import { ReviewScreen } from "@/ui/ReviewScreen";
 import { defaultSettings, reviewTake } from "@/timing";
 import { blankTake } from "@/io/take";
 import type { ReviewSettings } from "@/types";
+import { NO_PLAYLIST } from "../playlist-handle";
 import "@/ui/base.css";
 
 /** A real MediaStream with a real audio track, made without a microphone. */
@@ -73,6 +74,7 @@ function mount() {
     latest = settings;
     const review = reviewTake(take, settings);
     return createElement(ReviewScreen, {
+      playlist: NO_PLAYLIST,
       loaded,
       review,
       stack: [review],
