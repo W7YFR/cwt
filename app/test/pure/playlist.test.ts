@@ -192,7 +192,8 @@ describe("a playlist under way, out of storage", () => {
 
 describe("the built-in playlists", () => {
   it("name drills the app has", () => {
-    expect(BUILT_IN.map((l) => l.drills.length)).toEqual([4, 7, 8]);
+    expect(BUILT_IN.map((l) => l.drills.length)).toEqual([4, 3, 4, 7, 8]);
+    expect(new Set(BUILT_IN.map((l) => l.id)).size).toBe(BUILT_IN.length);
     for (const list of BUILT_IN) for (const d of list.drills) expect(drillText(d), d.id).not.toBe("");
   });
 

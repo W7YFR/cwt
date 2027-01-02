@@ -10,7 +10,7 @@ nothing to the site. The next release carries them.
 ### Added
 
 - **Playlist** on the Send page sends several drills in order. Send each one as often as you like, then go on once a run reaches the goal, or skip it.
-- Three playlists from the CW Academy homework: Daily Warm Up, Warm Up and Drill, and Warm Up and Exercise. The goal of each is 100% accurate.
+- Five playlists from the CW Academy homework: Warm Up, Drill, Exercise, Warm Up and Drill, and Warm Up and Exercise. The goal of each is 100% accurate.
 - Going back to an earlier drill shows all its runs. Leave a playlist part way and the **Playlist** menu takes you back to the same drill.
 - **At the goal** sets what a playlist does next: wait, open the next drill, or open it and start recording. When it records by itself, a run that misses the goal starts another recording of the same drill, and Zen mode stays open between runs.
 - The playlist can shrink to one row while you record, and to a thin line in Zen mode.
