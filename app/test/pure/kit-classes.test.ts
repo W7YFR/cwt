@@ -26,6 +26,7 @@ const OWNED: Record<string, string> = {
   qsotop: "StatusHead",
   statusrow: "StatusHead",
   copyhead: "StatusHead",
+  marklegend: "MarkLegend",
   lend: "LineEnd",
   lwpm: "LineSpeed",
   lspace: "LineEnd",

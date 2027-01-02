@@ -85,6 +85,7 @@ import { RowName, SavedList, SavedRow } from "./kit/SavedList";
 import { Stat, StatRow, type StatTone } from "./kit/Stat";
 import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
 import { Field } from "./kit/Field";
+import { MarkLegend } from "./kit/MarkLegend";
 import { PageFrame } from "./kit/PageFrame";
 import { RunControls } from "./kit/RunControls";
 import { StatusHead } from "./kit/StatusHead";
@@ -187,8 +188,8 @@ const REPLAYS = [
   { value: "never", label: "Never", note: "No word plays again." },
 ];
 const MARKS_HELP =
-  "For a finished word, a blue dot means a right letter and a red dot means a wrong one. " +
-  "A red dot under a blank means a letter you left out. The word under way gets no dots.";
+  "For a finished word, a blue dot means a right letter and a red bar means a wrong one. " +
+  "A red ring under a blank means a letter you left out. The word under way gets no marks.";
 const PORTABLE_HELP = "About one call in 5 ends in /P or /M.";
 const CALL_LENGTH_HELP =
   "How many characters each call sign has, not counting /P or /M. W1AW has 4. KD7ABC has 6. Only DX calls have 3, such as G3X.";
@@ -1611,12 +1612,20 @@ export function EchoScreen({
           </div>
         ) : settings.view === "stage" ? (
           <div className="echobody">
-            {results ?? stage}
+            {results ?? (
+              // For the whole run, so the stage keeps its size as a word shows.
+              <div className="echoleft">
+                {stage}
+                <MarkLegend />
+              </div>
+            )}
             <div className="echoside">{logRows(true)}</div>
           </div>
         ) : (
           <div className="qsomain">
             {results}
+            {/* Over the log: the newest word is its first row. */}
+            {settings.marks && <MarkLegend />}
             {logRows(false)}
           </div>
         )}

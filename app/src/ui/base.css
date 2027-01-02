@@ -2911,7 +2911,7 @@ button.cal { font-size: var(--fs-caption); padding: 3px 8px; }
    nothing. The dot and the ring are one size, and the bar is centred on the
    same line. Each size is a whole number of pixels and nothing is moved by a
    transform, so a dot lands on the pixels and stays round. */
-.qsolog .cright, .qsolog .cwrong, .qsolog .slotdots {
+.qsolog .cright, .qsolog .cwrong, .qsolog .slotdots, .marklegend {
   --mark: max(4px, round(0.32em, 1px));
   --bar-w: max(7px, round(0.62em, 1px));
   --bar-h: 2px;
@@ -2960,6 +2960,8 @@ button.cal { font-size: var(--fs-caption); padding: 3px 8px; }
 .qsolog .aligned { display: flex; flex-wrap: wrap; column-gap: 1ch; row-gap: var(--sp-4); }
 .qsolog .cword { display: inline-flex; white-space: pre; }
 .qsolog .ccol { display: inline-flex; flex-direction: column; gap: var(--sp-2); }
+/* A space left out between two words: its ring is in the gap after the word. */
+.qsolog .cjoin { width: 1ch; margin-right: -1ch; }
 /* Every row one height, set here rather than by its text: a word you did
    not copy has nothing over it, and an empty row as tall as its text left
    that word lower than the rest. */
@@ -3294,10 +3296,17 @@ header .modeswitch button { white-space: nowrap; }
 }
 .qsolog .slotdots i { box-sizing: border-box; width: var(--mark); height: var(--mark); border-radius: 50%; }
 .qsolog .slotdots .cright { background: var(--you); }
-.qsolog .slotdots .cwrong { width: var(--bar-w); height: var(--bar-h); border-radius: 1px; background: var(--bad); }
+.qsolog .slotdots .cwrong, .marklegend i.markwrong { width: var(--bar-w); height: var(--bar-h); border-radius: 1px; background: var(--bad); }
 .qsolog .slotdots .cnear { background: var(--warn); }
 .qsolog .slotdots .cmissed { width: var(--mark); height: var(--mark); border: var(--ring) solid var(--bad); background: transparent; }
 .qsolog .slotdots .cright::after, .qsolog .slotdots .cwrong::after { content: none; }
+/* What the marks mean, under the log: the same shapes, each beside its name. */
+.marklegend { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin: 0; color: var(--ink-dim); font-size: var(--fs-small); }
+.marklegend span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.marklegend i { box-sizing: border-box; width: var(--mark); height: var(--mark); border-radius: 50%; }
+.marklegend .markright { background: var(--you); }
+.marklegend .marknear { background: var(--warn); }
+.marklegend .markmissed { border: var(--ring) solid var(--bad); }
 /* The slot whose character is playing. */
 .qsolog .slot.playing { border-bottom-color: var(--you); box-shadow: inset 0 -1px 0 var(--you); }
 @media (max-width: 700px) {
@@ -3957,6 +3966,9 @@ header .modeswitch button { white-space: nowrap; }
 .score .scorebadge { color: var(--you); font-weight: 600; }
 /* Stage: the ring and what goes with it, the words so far beside it. */
 .echobody { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 24rem); gap: var(--sp-7); }
+/* The stage, and what the marks mean under it. */
+.echoleft { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+.echoleft > .echostage { flex: 1 0 auto; }
 /* The words scroll beside the stage. They never make the row taller. */
 .echoside { min-height: 0; overflow-y: auto; padding-right: 8px; contain: size; }
 /* In a short window the page scrolls, so the body takes the stage's height. */
@@ -4085,7 +4097,7 @@ header .modeswitch button { white-space: nowrap; }
    a fill alone shows would go: the grade under each character, the choice
    that is set, the level, the tries. These keep theirs. */
 @media (forced-colors: active) {
-  .qsolog .cright::after, .qsolog .cwrong::after, .qsolog .slotdots i, .echotriesdots i, .meter i, .echobarfill {
+  .qsolog .cright::after, .qsolog .cwrong::after, .qsolog .slotdots i, .marklegend i, .echotriesdots i, .meter i, .echobarfill {
     forced-color-adjust: none;
   }
   /* The joined buttons' own rule is the one to outdo. */

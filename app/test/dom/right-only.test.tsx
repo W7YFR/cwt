@@ -32,7 +32,7 @@ describe("the blanks for what you missed", () => {
 
   it("leave the rest as you typed it", () => {
     expect(drawn("US IF IT", "US IF IT")).toBe("US IF IT");
-    expect(drawn("US IF", "USIF")).toBe("USIF");
+    expect(drawn("US IF", "USIF"), "a ring for the space left out").toBe("US_IF");
     expect(drawn("USIF", "US IF")).toBe("US IF");
   });
 });

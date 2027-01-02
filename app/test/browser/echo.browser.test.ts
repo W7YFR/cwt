@@ -290,6 +290,9 @@ describe("the stage in a short window", () => {
     await until("the word to show", () => phase() === "shown");
     check("as the word shows");
     expect($('[data-testid="echo-returned"]'), "what came back shows").not.toBeNull();
+    const legend = box('[data-testid="mark-legend"]');
+    expect(legend.top, "what the marks mean, under the stage").toBeGreaterThanOrEqual(box('[data-testid="echo-stage"]').bottom);
+    expect(legend.bottom, "inside the panel").toBeLessThanOrEqual(box('[data-testid="echo"]').bottom);
     const below = $(".echobelow")!;
     expect(below.scrollHeight, "nothing under the ring is cut off").toBeLessThanOrEqual(below.clientHeight);
   }, RUN_MS);

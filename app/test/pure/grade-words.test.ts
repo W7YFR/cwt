@@ -35,6 +35,8 @@ describe("the graded line", () => {
 
   it("reads a copy of every word with a mistake in each as wrong, not missed", () => {
     expect(gradeWords("CQ CQ", "CA CA")).toBe(wordsSaid(2, 4, ["wrong", "wrong"]));
+    expect(gradeWords("ES AXES", "ES AX ES"), "a word split by a space").toBe(wordsSaid(6, 6, ["right", "wrong"]));
+    expect(gradeWords("CQ ES ES", "CQ ESES"), "two words run together").toBe(wordsSaid(6, 6, ["right", "wrong", "wrong"]));
     expect(gradeWords("CQ TEST", "CQ")).toBe(wordsSaid(2, 6, ["right", "missed"]));
   });
 });

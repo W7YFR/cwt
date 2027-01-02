@@ -109,11 +109,13 @@ describe("copy mode options", () => {
     // The first two words of the station's line, as it sent them.
     const typed = lastSent().split(" ").slice(0, 2).join(" ");
     const box = $<HTMLInputElement>('[data-testid="qso-type"]')!;
+    expect($('[data-testid="mark-legend"]'), "no marks yet").toBeNull();
     await fill(box, typed.toLowerCase());
     box.focus();
     await press("Enter", true);
     const shown = $('[data-testid="qso-right-only"]');
     expect(shown).not.toBeNull();
+    expect($('[data-testid="mark-legend"]'), "what the marks mean").not.toBeNull();
     // Your copy as typed: each character right. The rest of the station's
     // line is blanks, each marked missed, so the copy does not look whole.
     // Nothing of the station's characters or the count shows.
