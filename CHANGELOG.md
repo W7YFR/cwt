@@ -7,6 +7,11 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Fixed
+
+- In a short or zoomed-in window, the QSO log fills the page. It was squeezed into a small box.
+- The QSO log no longer jumps up and down as the suggested reply comes and goes.
+
 ## v1.64.0 — 2027-01-02
 
 ### Added
