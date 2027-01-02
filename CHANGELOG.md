@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.64.0 — 2027-01-02
+
 ### Added
 
 - **Share playlist…**, in the playlist's ⋯ on the Send page, makes a link that opens the playlist.
