@@ -5,11 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { decodeShared, encodeShared, sharedOf, type Shared } from "@/io/share";
+import { decodeShared, encodeShared, sharedOf, type DecodedColors, type Shared } from "@/io/share";
 import { loadBefore, takeShared } from "@/io/shareBefore";
 import { loadPrefs, recallEchoRun, recallQso, rememberEchoRun, rememberQso, savePrefs, type Prefs } from "@/io/storage";
+import { App } from "@/ui/App";
 import { MoreMenu } from "@/ui/Toolbar";
-import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, openLink, reloader, showsScript, showsSend, takeStartAsk } from "@/ui/Share";
+import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, askColors, openLink, reloader, showsScript, showsSend, takeStartAsk } from "@/ui/Share";
 import type { ReviewSettings } from "@/types";
 
 const mine: Prefs = {
@@ -168,6 +169,59 @@ describe("the sheet a link opens", () => {
     expect(loadPrefs().copyText).toBe("CQ DE K7ABC");
     expect(takeStartAsk()).toBe("script");
     expect(takeStartAsk()).toBeNull();
+  });
+});
+
+describe("a link opened with Settings left open", () => {
+  const colors = { shared: { colors: { "--accent": "#112233" } }, skipped: 0, newer: false } as unknown as DecodedColors;
+  beforeEach(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { enumerateDevices: vi.fn().mockResolvedValue([]), getUserMedia: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    });
+    savePrefs({ ...mine, settingsOpen: true, settingsTab: "you" });
+  });
+  afterEach(() => askColors(null));
+
+  it("shows the sheet alone, and Settings again on Keep mine", async () => {
+    arrive(pota);
+    render(<App link={openLink()} />);
+    expect(screen.getByTestId("share-confirm")).toBeInTheDocument();
+    expect(screen.queryByTestId("settings")).toBeNull();
+    // A reload before an answer still finds Settings as it was.
+    expect(loadPrefs().settingsOpen).toBe(true);
+    await userEvent.click(screen.getByTestId("share-keep"));
+    expect(await screen.findByTestId("settings")).toBeInTheDocument();
+  });
+
+  it("leaves Settings closed after the reload when the link's settings are used", async () => {
+    arrive(pota);
+    const first = render(<App link={openLink()} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(reload).toHaveBeenCalledOnce();
+    first.unmount();
+    expect(loadPrefs().settingsOpen).toBe(false);
+  });
+
+  it("waits for a colors link too, after Keep mine", async () => {
+    arrive(pota);
+    askColors(colors);
+    render(<App link={openLink()} />);
+    await userEvent.click(screen.getByTestId("share-keep"));
+    expect(screen.getByTestId("colors-confirm")).toBeInTheDocument();
+    expect(screen.queryByTestId("settings")).toBeNull();
+    await userEvent.click(screen.getByTestId("colors-keep"));
+    expect(await screen.findByTestId("settings")).toBeInTheDocument();
+  });
+
+  it("leaves Settings closed when a link's colors are used", async () => {
+    askColors(colors);
+    render(<App />);
+    expect(screen.queryByTestId("settings")).toBeNull();
+    await userEvent.click(screen.getByTestId("colors-use"));
+    expect(screen.queryByTestId("colors-confirm")).toBeNull();
+    expect(screen.queryByTestId("settings")).toBeNull();
+    expect(loadPrefs().settingsOpen).toBe(false);
   });
 });
 

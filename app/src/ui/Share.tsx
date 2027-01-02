@@ -15,7 +15,7 @@ import {
   type Decoded, type DecodedColors, type Shared, type SharedColors, type SharePage,
 } from "@/io/share";
 import { backToMine, keepShared, loadBefore, takeShared } from "@/io/shareBefore";
-import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso, type Prefs } from "@/io/storage";
+import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso, savePrefs, type Prefs } from "@/io/storage";
 import type { ReviewSettings } from "@/types";
 import { settingsOf as echoSettingsOf } from "@/echo/echo";
 import { shareRows } from "./shareRows";
@@ -50,6 +50,8 @@ export function takeStartAsk(): "generate" | "script" | null {
  *  button then starts it: Record on Send, Start on Copy, QSO and Echo. */
 function use(shared: Shared): void {
   takeShared(shared);
+  // Settings left open before the link does not come back over its page.
+  savePrefs({ ...loadPrefs(), settingsOpen: false });
   if (shared.page === "practice") {
     // As New session: an empty session at the link's message and speed.
     forgetCurrentTake();
@@ -389,14 +391,15 @@ function ColorRows({ shared }: { shared: SharedColors }): React.ReactElement {
 }
 
 /** The sheet a colors link opens: the colors, and whether to save or use
- *  them. */
-export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(): void }): React.ReactElement {
+ *  them. `onClose` says whether they are used. */
+export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(used: boolean): void }): React.ReactElement {
+  const keepMine = () => onClose(false);
   const yes = useRef<HTMLButtonElement>(null);
   const { shared } = link;
   const [saved, setSaved] = useState<string | null>(() => loadPalettes().find((p) => sameColors(p.colors, shared.colors))?.name ?? null);
   const all = COLOR_ROWS.every((r) => shared.colors[r.token]);
   return (
-    <Dialog title="Shared colors" testId="colors-confirm" focus={yes} onClose={onClose}>
+    <Dialog title="Shared colors" testId="colors-confirm" focus={yes} onClose={keepMine}>
       <p className="hint">
         Someone sent you a link with {shared.name ? <>the colors <b>{shared.name}</b></> : "these colors"}:
       </p>
@@ -415,7 +418,7 @@ export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(
         Save these colors keeps them in My colors, on the System tab of Settings. Your own colors are kept when you
         use these. A bar at the top of the page lets you go back to them.
       </p>
-      <DialogButtons stack cancel={onClose} cancelLabel="Keep mine" cancelTestId="colors-keep">
+      <DialogButtons stack cancel={keepMine} cancelLabel="Keep mine" cancelTestId="colors-keep">
         <button
           type="button"
           data-testid="colors-save"
@@ -435,7 +438,7 @@ export function ColorsConfirm({ link, onClose }: { link: DecodedColors; onClose(
           data-testid="colors-use"
           onClick={() => {
             takeColors(shared.colors);
-            onClose();
+            onClose(true);
           }}
         >
           Use these colors
@@ -454,16 +457,20 @@ export function askColors(link: DecodedColors | null): void {
   colorsLink = link;
 }
 
+/** Whether a colors link still waits for an answer. */
+export const colorsAsked = (): boolean => colorsLink !== null;
+
 /** The sheet for a colors link opened at start. The app draws this once. */
-export function ColorsLinkSheet(): React.ReactElement | null {
+export function ColorsLinkSheet({ onDone }: { onDone(used: boolean): void }): React.ReactElement | null {
   const [link, setLink] = useState(() => colorsLink);
   if (!link) return null;
   return (
     <ColorsConfirm
       link={link}
-      onClose={() => {
+      onClose={(used) => {
         colorsLink = null;
         setLink(null);
+        onDone(used);
       }}
     />
   );

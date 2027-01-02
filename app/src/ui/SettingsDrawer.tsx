@@ -51,6 +51,9 @@ interface Host {
   show(tab?: SettingsTab, at?: string): void;
   close(): void;
   toggle(): void;
+  /** The sheet a link opened is answered. The drawer comes back as the last
+   *  page left it, or stays closed when the link's settings are used. */
+  release(used: boolean): void;
   setTab(tab: SettingsTab): void;
   /** Where a page draws the tab on show. */
   slot: HTMLElement | null;
@@ -72,6 +75,7 @@ const NO_HOST: Host = {
   show: () => {},
   close: () => {},
   toggle: () => {},
+  release: () => {},
   setTab: () => {},
   slot: null,
   setSlot: () => {},
@@ -85,9 +89,18 @@ export function useSettings(): Host {
   return useContext(SettingsHost) ?? NO_HOST;
 }
 
-export function SettingsProvider({ children }: { children: React.ReactNode }): React.ReactElement {
+export function SettingsProvider({
+  asking = false,
+  children,
+}: {
+  /** A link's sheet opens with the app. The drawer waits for `release`. */
+  asking?: boolean;
+  children: React.ReactNode;
+}): React.ReactElement {
   // As the last page left it, so a reload comes back to it.
-  const [open, setOpen] = useState(() => loadPrefs().settingsOpen === true);
+  const [wanted, setOpen] = useState(() => loadPrefs().settingsOpen === true);
+  const [held, setHeld] = useState(asking);
+  const open = wanted && !held;
   useEffect(() => {
     if (open) usage.settingsOpened();
   }, [open]);
@@ -99,9 +112,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }): R
   });
   useEffect(() => {
     const prefs = loadPrefs();
-    if ((prefs.settingsOpen ?? false) === open && (prefs.settingsTab ?? "page") === tab) return;
-    savePrefs({ ...prefs, settingsOpen: open, settingsTab: tab });
-  }, [open, tab]);
+    // `wanted`, so a reload with the sheet still open does not lose it.
+    if ((prefs.settingsOpen ?? false) === wanted && (prefs.settingsTab ?? "page") === tab) return;
+    savePrefs({ ...prefs, settingsOpen: wanted, settingsTab: tab });
+  }, [wanted, tab]);
   useSoundPanel(open && tab === "sound");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [pageTabs, setPageTabsRaw] = useState<readonly PageTab[]>([]);
@@ -132,9 +146,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }): R
   }, [scrollTo]);
   const close = useCallback(() => setOpen(false), []);
   const toggle = useCallback(() => setOpen((o) => !o), []);
+  const release = useCallback((used: boolean) => {
+    if (used) setOpen(false);
+    setHeld(false);
+  }, []);
   const host = useMemo<Host>(
-    () => ({ open, tab, show, close, toggle, setTab: setTabRaw, slot, setSlot, pageTabs, setPageTabs, locked, setLocked }),
-    [open, tab, show, close, toggle, slot, pageTabs, setPageTabs, locked],
+    () => ({ open, tab, show, close, toggle, release, setTab: setTabRaw, slot, setSlot, pageTabs, setPageTabs, locked, setLocked }),
+    [open, tab, show, close, toggle, release, slot, pageTabs, setPageTabs, locked],
   );
   return <SettingsHost.Provider value={host}>{children}</SettingsHost.Provider>;
 }
