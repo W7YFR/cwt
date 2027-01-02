@@ -7,6 +7,10 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Fixed
+
+- A link to shared settings or colors no longer opens with Settings over it. If Settings was open before, it comes back when you choose **Keep mine**.
+
 ## v1.61.0 — 2027-01-01
 
 ### Changed
