@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.64.1 — 2027-01-02
+
 ### Fixed
 
 - In a short or zoomed-in window, the QSO log fills the page. It was squeezed into a small box.
