@@ -3,7 +3,8 @@
  * tier. See qso-rig.tsx for how the page is driven.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page as browser } from "vitest/browser";
 import {
   EXCHANGE,
   $,
@@ -129,5 +130,31 @@ describe("the key on the station's speed", () => {
     expect(icon.right, "before the speed").toBeLessThanOrEqual(words.left);
     expect(Math.abs((icon.top + icon.bottom) / 2 - (words.top + words.bottom) / 2), "on its line").toBeLessThan(3);
     expect(getComputedStyle(mark).color).toBe(getComputedStyle(speed).color);
+  });
+});
+
+describe("the log in a short window", () => {
+  const was = { width: window.innerWidth, height: window.innerHeight };
+  afterEach(() => browser.viewport(was.width, was.height));
+
+  it("fills the window, and stays put as the suggested reply comes and goes", async () => {
+    await browser.viewport(1175, 726);
+    await open({ qsoTheirText: "exchange", qsoHints: "always" });
+    // The page's height rules are written against the app's own box.
+    const panel = $('[data-testid="qso"]')!;
+    panel.parentElement!.classList.add("app");
+    await key("CQ CWT W7YFR");
+    // Exchange shows boxes, not the station's lines.
+    await until("the boxes, on your turn", () => $(".bookbox") !== null && yourTurn());
+    const hint = () => $('[data-testid="qso-hint"]');
+    expect(hint(), "a suggested reply on your turn").not.toBeNull();
+    expect(window.innerHeight - panel.getBoundingClientRect().bottom, "the panel reaches the bottom").toBeLessThan(60);
+    const log = $(".qsomain")!;
+    // Short enough to scroll, where a change of height moves the rows.
+    log.style.maxHeight = "60px";
+    const tall = log.scrollHeight;
+    await key("W1AW BOB 1234");
+    await until("the suggested reply to go", () => hint() === null);
+    expect(log.scrollHeight, "the log keeps its height").toBe(tall);
   });
 });

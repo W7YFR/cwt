@@ -3477,6 +3477,13 @@ export function QsoScreen({
                 {suggestion && <code>{suggestion}</code>}
               </p>
             )}
+            {/* Its room, kept empty while none shows, so the log does not move
+                as the turn passes. */}
+            {recorder && hints !== "off" && !suggestion && !hintWriting && (
+              <p className="qsohint reserve" aria-hidden="true">
+                <code>&nbsp;</code>
+              </p>
+            )}
 
             {note && (
               <p className="hint qsonote">

@@ -2825,6 +2825,11 @@ button.cal { font-size: var(--fs-caption); padding: 3px 8px; }
   .app:has(> .panel.qso:not(.copy)) { height: auto; }
   .panel.qso { flex: none; }
   .qsoguide { overflow: visible; flex: none; }
+  /* Once the log shows in place of the guide, the panel fills the window
+     again. The log has no height of its own, so it would get only what is
+     left of the panel's least height. */
+  .app:has(> .panel.qso > .qsobody):not(:has(> .panel.qso > .qsoguide)) { height: 100vh; height: 100dvh; }
+  .panel.qso:has(> .qsobody):not(:has(> .qsoguide)) { flex: 1 1 auto; }
 }
 /* The log, and the examples beside it when the ? shows them. Each scrolls on
    its own. */
@@ -2849,6 +2854,7 @@ button.cal { font-size: var(--fs-caption); padding: 3px 8px; }
 .qsoside { padding-right: 8px; }
 /* The suggested reply, under the log. */
 .qsohint { margin: 0; font-size: var(--fs-body); color: var(--ink-dim); }
+.qsohint.reserve { visibility: hidden; }
 /* One space of the reply's own font after the label, so the gap matches the
    gaps between its words. */
 .qsohint code { margin-left: 1ch; font-family: var(--mono); font-size: var(--fs-ui); color: var(--you); }
