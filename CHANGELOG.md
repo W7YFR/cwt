@@ -7,6 +7,8 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.62.0 — 2027-01-02
+
 ### Added
 
 - **Playlist** on the Send page sends several drills in order. Send each one as often as you like, then go on once a run reaches the goal, or skip it.
