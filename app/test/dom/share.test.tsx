@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { decodeShared, encodeShared, sharedOf, type DecodedColors, type Shared } from "@/io/share";
 import { loadBefore, takeShared } from "@/io/shareBefore";
 import { loadPrefs, recallEchoRun, recallQso, rememberEchoRun, rememberQso, savePrefs, type Prefs } from "@/io/storage";
+import { BUILT_IN } from "@/playlist/builtin";
+import { newRun } from "@/playlist/playlist";
 import { App } from "@/ui/App";
 import { MoreMenu } from "@/ui/Toolbar";
 import { ShareConfirm, ShareDialogs, ShareItem, SharedBanner, askColors, openLink, reloader, showsScript, showsSend, takeStartAsk } from "@/ui/Share";
@@ -120,6 +122,14 @@ describe("the sheet a link opens", () => {
     expect(now.currentId).toBeUndefined();
     expect(now.session).toBeUndefined();
     expect(takeStartAsk()).toBeNull();
+  });
+
+  it("leaves the playlist on the Send page, with its place", async () => {
+    savePrefs({ ...mine, playlistRun: { ...newRun(BUILT_IN[0]!), at: 2 } });
+    arrive({ page: "practice", prefs: { expected: "CQ TEST" } });
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    await userEvent.click(screen.getByTestId("share-use"));
+    expect(loadPrefs().playlistRun).toMatchObject({ open: false, at: 2 });
   });
 
   it("clears the QSO page's log for a new QSO", async () => {
