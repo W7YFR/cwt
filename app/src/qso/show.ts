@@ -37,6 +37,12 @@ export type LockedShows = "nothing" | "grade" | "right";
 export interface Mark {
   readonly text: string;
   readonly ok: boolean | null;
+  /** A space you typed inside a word the station sent: `AX ES` for `AXES`.
+   *  It is a mistake, but not a character, so `ok` stays null. */
+  readonly extra?: boolean;
+  /** A space sent between two words you ran together: `ESES` for `ES ES`.
+   *  Here too, `ok` stays null. */
+  readonly missed?: boolean;
 }
 
 /** One column of a copy lined up with what was sent: what you typed over
@@ -226,15 +232,29 @@ export function gradeCopy(sent: string, typed: string): Grade {
     for (let k = from + 1; k < to; k++) if (toks[k]!.key === null && !toks[k]!.gap) return true;
     return false;
   };
+  // The way the two line up, a step for each column.
+  const steps: Step[] = [];
+  /* The spaces you typed inside a word sent, by their place in `b`. Each is
+     between two characters sent next to each other with no space. Beside a
+     gap or a missed character, a space can stand for what you left out. */
+  const extra = new Set<number>();
+  /* The spaces sent between two characters you typed with no space, by their
+     place in `a`. */
+  const ranOn = new Set<number>();
   const push = (col: Column, takeA: number | null, takeB: number | null) => {
     const sentSpace = takeA !== null && lastA >= 0 && spaced(a, lastA, takeA);
     const typedSpace = takeB !== null && lastB >= 0 && spaced(b, lastB, takeB);
+    const split = typedSpace && [...extra].some((k) => k > lastB && k < takeB!);
+    const joined = sentSpace && [...ranOn].some((k) => k > lastA && k < takeA!);
     // A space on one side only is a column with the space on that side.
     if ((sentSpace || typedSpace) && columns.length > 0) {
       columns.push(
         sentSpace && typedSpace
           ? SPACE
-          : { yours: typedSpace ? SPACE.yours : [], sent: sentSpace ? SPACE.sent : [] },
+          : {
+              yours: split ? [{ text: " ", ok: null, extra: true }] : typedSpace ? SPACE.yours : [],
+              sent: joined ? [{ text: " ", ok: null, missed: true }] : sentSpace ? SPACE.sent : [],
+            },
       );
     }
     if (takeA !== null) lastA = takeA;
@@ -244,8 +264,6 @@ export function gradeCopy(sent: string, typed: string): Grade {
   const sentMark = (i: number, ok: boolean): Mark => ({ text: a[ai[i]!]!.text, ok });
   const typedMark = (j: number, ok: boolean | null): Mark => ({ text: b[bi[j]!]!.text, ok });
 
-  // The way the two line up, a step for each column.
-  const steps: Step[] = [];
   let i = 0;
   let j = 0;
   while (i < n || j < m) {
@@ -270,8 +288,29 @@ export function gradeCopy(sent: string, typed: string): Grade {
   }
 
   const opens = (toks: Token[], index: number[]) => index.map((at, k) => k === 0 || spaced(toks, index[k - 1]!, at));
+  const lined = wholeWords(steps, opens(a, ai), opens(b, bi), same);
+  let before: number | null = null;
+  let spaces: number[] = [];
+  for (const { i, j, under } of lined) {
+    if (j === null) continue;
+    if (under !== undefined) {
+      before = null;
+      spaces = [];
+      continue;
+    }
+    for (let k = j > 0 ? bi[j - 1]! + 1 : 0; k < bi[j]!; k++) if (b[k]!.text === " ") spaces.push(k);
+    if (i === null) continue;
+    if (before !== null && i === before + 1) {
+      const sentAt = a.findIndex((t, k) => k > ai[before!]! && k < ai[i]! && t.text === " ");
+      if (sentAt < 0) for (const k of spaces) extra.add(k);
+      else if (spaces.length === 0) ranOn.add(sentAt);
+    }
+    before = i;
+    spaces = [];
+  }
+
   let next = 0;
-  for (const { i, j, under } of wholeWords(steps, opens(a, ai), opens(b, bi), same)) {
+  for (const { i, j, under } of lined) {
     if (under !== undefined) {
       const sent: Mark[] = [];
       for (let k = i!; k < i! + under; k++) {
@@ -302,8 +341,8 @@ export function gradeCopy(sent: string, typed: string): Grade {
     return toks.map((t, k) => ({ text: t.text, ok: t.gap || !at.has(k) ? null : at.get(k)! }));
   };
   return {
-    yours: marks(b, bi, typedOk),
-    sent: marks(a, ai, sentOk),
+    yours: marks(b, bi, typedOk).map((m, k) => (extra.has(k) ? { ...m, extra: true } : m)),
+    sent: marks(a, ai, sentOk).map((m, k) => (ranOn.has(k) ? { ...m, missed: true } : m)),
     columns,
     yourSent,
     right: sentOk.filter(Boolean).length,

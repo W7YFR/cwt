@@ -117,6 +117,7 @@ import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
 import { PageFrame } from "./kit/PageFrame";
 import { RunControls } from "./kit/RunControls";
 import { EditLineButton, LineButton, LineEnd, LineSpeed, LogLine, PlayLineButton } from "./kit/LogLine";
+import { MarkLegend } from "./kit/MarkLegend";
 import { StatusHead } from "./kit/StatusHead";
 import { Stat, StatRow } from "./kit/Stat";
 
@@ -2610,6 +2611,15 @@ export function QsoScreen({
     );
   };
 
+  /* The station's lines with marks: graded once the QSO is over, or your copy
+     locked, or a slot graded as you type. */
+  const marked = lines.filter((l) => {
+    if (l.you || l.mode !== "copy") return false;
+    if (closed.includes(l.qso)) return true;
+    if (theirModeOf(l) !== "copy") return false;
+    return l.locked ? lockedShows !== "nothing" : l.input === "slots" && gradeTyping && !!l.slots?.some((s) => s.trim());
+  });
+
   /* The guide is on the page while there is nothing else to show: no session
      running and nothing sent. It goes when the microphone opens, in the same
      step as Stop and the level meter, and comes back after a session that
@@ -3457,6 +3467,8 @@ export function QsoScreen({
                 </li>
               )}
             </ol>
+
+            {marked.length > 0 && <MarkLegend near={marked.some((l) => l.input === "slots" && /<[A-Z]+>/i.test(l.text))} />}
 
             {(suggestion || hintWriting) && (
               <p className="qsohint" data-testid="qso-hint">

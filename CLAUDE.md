@@ -189,6 +189,7 @@ a page drifts from the same part on the other pages.
   nothing runs.
 - Log lines: `LogLine`, with `LineEnd`, `LineSpeed`, `PlayLineButton`,
   `EditLineButton` and `LineButton`.
+- What the marks under a graded copy mean: `MarkLegend`, by the log.
 - Dialogs and banners: `Dialog`, `DialogButtons`, `CloseButton`, `Banner`.
 - Saved lists in Settings: `SavedList`, `SavedRow` and `RowName`. A list
   says **Delete**, and adds or edits an item in a dialog.

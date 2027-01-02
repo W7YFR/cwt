@@ -7,6 +7,14 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+### Added
+
+- A key on Copy, QSO and Echo says what the marks under your copy mean.
+
+### Fixed
+
+- A space typed inside a word, such as `AX ES` for `AXES`, now has a red bar in a graded copy. A space left out between two words has a red ring.
+
 ## v1.62.0 — 2027-01-02
 
 ### Added

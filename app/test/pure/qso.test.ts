@@ -698,6 +698,47 @@ describe("showing an over", () => {
     expect(gradeCopy("CQ CQ", "CQ XCQ").yourSent).toEqual([0, 1, null, 1, 2, 3]);
   });
 
+  it("marks a space typed inside a word, and no other space", () => {
+    /** The copy with each space marked as extra drawn as #. */
+    const drawn = (sent: string, typed: string) => {
+      const g = gradeCopy(sent, typed);
+      const row = g.yours.map((m) => (m.extra ? "#" : m.text)).join("");
+      expect(g.columns.flatMap((c) => c.yours).filter((m) => m.extra), typed).toHaveLength(row.split("#").length - 1);
+      return row;
+    };
+    expect(drawn("ES ES AXES AXES", "ES ES AX ES AX ES")).toBe("ES ES AX#ES AX#ES");
+    expect(drawn("DE K1NO", "DEK 1NO"), "a space in the wrong place").toBe("DEK#1NO");
+    expect(drawn("AXES", "AX XES"), "beside an added character").toMatch(/#/);
+    for (const [sent, typed] of [
+      ["AXES DYES", "AXES DYES"],
+      ["NAME BOB", "NAM BOB"],
+      ["NAME BOB", "NAME OB"],
+      ["W3YNI", "W3 NI"],
+      ["W3YNI K", "W3 ... NI K"],
+      ["CQ CQ", "CQ X CQ"],
+      // A space before the line or after it.
+      ["AXES", "AXES "],
+      ["AXES", "  AXES   "],
+      ["AXES DYES", "AXES "],
+    ] as const) expect(drawn(sent, typed)).toBe(typed);
+  });
+
+  it("marks a space left out between two words, and no other space", () => {
+    /** The line sent with each space marked as missed drawn as #. */
+    const drawn = (sent: string, typed: string) => {
+      const g = gradeCopy(sent, typed);
+      const row = g.sent.map((m) => (m.missed ? "#" : m.text)).join("");
+      expect(g.columns.flatMap((c) => c.sent).filter((m) => m.missed), typed).toHaveLength(row.split("#").length - 1);
+      return row;
+    };
+    expect(drawn("ES ES AXES", "ESES AXES")).toBe("ES#ES AXES");
+    expect(drawn("DE K1NO", "DEK 1NO"), "a space in the wrong place").toBe("DE#K1NO");
+    expect(drawn("CQ CQ", "CQXCQ"), "beside an added character").toBe("CQ#CQ");
+    for (const typed of ["NAME BOB", "NAMBOB", "NAMEOB", "NAME", "NAME...", "N...BOB", "NAME X BOB", ""]) {
+      expect(drawn("NAME BOB", typed), typed).toBe("NAME BOB");
+    }
+  });
+
   it("finds what you copied past a part you missed", () => {
     // The station's line, and a copy with its middle left out.
     const sent = "W7YFR DE N1AK GE OM UR RST IS 479 479 KN";

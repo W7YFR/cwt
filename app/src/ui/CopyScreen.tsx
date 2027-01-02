@@ -45,6 +45,7 @@ import {
   sentText,
   skipSpan,
   slotsOfTyped,
+  slotText,
   wordAt,
   wordSpans,
   type Attempt,
@@ -115,6 +116,7 @@ import { onPhone, useHeadphones } from "./useHeadphones";
 import { BandChip, PaddleChip, SpeedChip } from "./kit/chips";
 import { PageFrame } from "./kit/PageFrame";
 import { EditLineButton, LineEnd, LineSpeed, LogLine, PlayLineButton } from "./kit/LogLine";
+import { MarkLegend } from "./kit/MarkLegend";
 import { StatusHead } from "./kit/StatusHead";
 import { ALT, MOD, modOf } from "./modKey";
 
@@ -1229,6 +1231,19 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
       ? rec.overs.map((o, i) => ({ o, i })).filter(({ o }) => kept.revealed || (atTheEnd ? wholeDone : o.t0 <= reached + 0.05))
       : [];
 
+  /** Whether a line on the page has marks: its copy locked, the answers
+   *  showing, an earlier attempt over it, or a slot graded as you type. */
+  const marksShow =
+    shown.length > 0 &&
+    (kept!.revealed ||
+      (linesShow === "copy" &&
+        ((attempt > 0 && earlier !== "none") ||
+          shown.some(({ i }) => {
+            const l = lines[i]!;
+            return l.locked ? lockedShows !== "nothing" : input === "slots" && gradeTyping && l.slots.some((s) => s.trim());
+          }))));
+  const prosignSlots = input === "slots" && shown.some(({ o }) => charsOf(o).some((c) => slotText(c.char).length > 1));
+
   /** An attempt's score: what it got right of the lines it locked. */
   const scoreOf = (a: Attempt) => {
     let right = 0;
@@ -2331,6 +2346,8 @@ export function CopyScreen({ onError, onPage, onHome, fileTarget }: CopyScreenPr
             onGrade={() => setAttempt((a) => gradeWhole(a, rec.overs))}
           />
         )}
+
+        {marksShow && <MarkLegend near={prosignSlots} />}
 
         {rec && kept && (
           // Polite: the count changes as each line locks.

@@ -7,9 +7,17 @@ import { gradeCopy, type Column, type Mark } from "@/qso/show";
  *  where each one is in its audio. */
 export type SentAttrs = (k: number) => Record<string, string | number>;
 
+function markClass(m: Mark, dot: (ok: boolean) => boolean, missed: boolean): string | undefined {
+  if (m.extra || m.missed) return dot(false) ? (m.missed ? "cwrong cmissed" : "cwrong") : undefined;
+  if (m.ok === null || !dot(m.ok)) return undefined;
+  return m.ok ? "cright" : missed ? "cwrong cmissed" : "cwrong";
+}
+
 /** Marked characters: a mark under each one `dot` picks, a blue dot if
  *  right, a red bar if wrong, and a red ring if `missed` says it was missed.
- *  Spaces, gaps and the characters it does not pick have none. `attrs` takes
+ *  A space typed inside a word has a red bar, and a space left out between
+ *  two words has a red ring. Other spaces, gaps and the
+ *  characters it does not pick have none. `attrs` takes
  *  each character's place in the line, from `first`, or with `at`, the place
  *  of the character sent that each mark lines up with. */
 export function Marked({
@@ -38,7 +46,7 @@ export function Marked({
       {marks.map((m, i) => (
         <span
           key={i}
-          className={m.ok === null || !dot(m.ok) ? undefined : m.ok ? "cright" : missed?.(i) ? "cwrong cmissed" : "cwrong"}
+          className={markClass(m, dot, missed?.(i) ?? false)}
           {...attrsOf(m, i)}
         >
           {m.text}
@@ -51,7 +59,8 @@ export function Marked({
 /** Your copy, with a blue dot under each character you got right and a red
  *  bar under each you got wrong. A character you left out is a blank with a
  *  red ring, so a copy short of the line does not look whole. A word space
- *  beside one is a space here too, so a missed word stands apart. The sent
+ *  beside one is a space here too, so a missed word stands apart. A space
+ *  left out between two words is a blank with a ring as well. The sent
  *  characters are not shown, so nothing says what you missed. */
 export function RightOnly({
   sent,
@@ -82,7 +91,12 @@ export function RightOnly({
   let shown = false;
   grade.columns.forEach((col, c) => {
     if (col.yours.length === 0 && isSpace(col.sent)) {
-      // Two words you ran together stay as you typed them.
+      // Two words you ran together: a ring where the space was.
+      if (col.sent[0]!.missed) {
+        marks.push(col.sent[0]!);
+        at.push(null);
+        return;
+      }
       if (!isMissed(grade.columns[c - 1]) && !isMissed(grade.columns[c + 1])) return;
       shown = true;
       marks.push({ text: " ", ok: null });
@@ -188,13 +202,17 @@ export function SentMarks({
 
 /** Columns split at the spaces between the words sent: a word keeps its
  *  columns on one line, and a long line breaks between words. A space you
- *  typed where none was sent is left out, so the sent row shows no gap
- *  that was not sent. */
+ *  typed inside a word keeps its column, for its red bar. A space you left
+ *  out is the last column of the word before it, for its ring. Any other space
+ *  you typed where none was sent is left out. */
 function wordsOf(columns: readonly Column[]): Column[][] {
   const words: Column[][] = [[]];
   for (const col of columns) {
-    if (col.sent[0]?.text === " ") words.push([]);
-    else if (col.sent.length === 0 && col.yours.every((m) => m.text === " ")) continue;
+    if (col.sent[0]?.text === " ") {
+      if (col.sent[0].missed) words[words.length - 1]!.push(col);
+      words.push([]);
+    }
+    else if (col.sent.length === 0 && col.yours.every((m) => m.text === " " && !m.extra)) continue;
     else words[words.length - 1]!.push(col);
   }
   return words.filter((w) => w.length > 0);
@@ -260,10 +278,13 @@ export function gradeWords(sent: string, typed: string): string {
   return wordsSaid(
     grade.right,
     grade.total,
-    words.map((word) => {
+    words.map((word, w) => {
       const yours = word.flatMap((col) => col.yours).filter((m) => m.ok !== null);
       const sentMarks = word.flatMap((col) => col.sent).filter((m) => m.ok !== null);
-      if (yours.every((m) => m.ok) && sentMarks.every((m) => m.ok)) return "right";
+      const split = word.some((col) => col.yours.some((m) => m.extra));
+      // Two words run together are both wrong.
+      const joined = [word, words[w - 1]].some((x) => x?.at(-1)?.sent[0]?.missed);
+      if (!split && !joined && yours.every((m) => m.ok) && sentMarks.every((m) => m.ok)) return "right";
       return yours.some((m) => m.ok) ? "wrong" : "missed";
     }),
   );
@@ -340,7 +361,7 @@ export function Graded({
               const first = k;
               k += count(col.sent);
               return (
-                <span key={c} className="ccol">
+                <span key={c} className={col.sent[0]?.missed ? "ccol cjoin" : "ccol"}>
                   <span className="yourcopy">
                     <Marked
                       marks={col.yours}

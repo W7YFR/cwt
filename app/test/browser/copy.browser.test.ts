@@ -286,6 +286,7 @@ describe("copying a line", () => {
     await fill(boxes()[0]!, QSO[0]!.text);
     await playTo(2);
     expect(boxes(), "only the second line's box").toHaveLength(1);
+    expect($('[data-testid="mark-legend"]'), "what the marks mean").not.toBeNull();
     const first = lines()[0]!;
     expect(first.querySelector('[data-testid="copy-right-only"]')).not.toBeNull();
     expect(first.querySelectorAll(".cwrong")).toHaveLength(0);
