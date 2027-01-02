@@ -75,19 +75,24 @@ export function Dialog({
   );
 }
 
-/** The × that closes a drawer or a dialog, with the app's tip. */
+/** The × that closes a drawer, a dialog or a playlist, with the app's tip. */
 export function CloseButton({
   label = "Close",
+  tip = "Close · Esc",
+  disabled = false,
   testId,
   onClose,
 }: {
   /** Its name for a screen reader, as "Close settings". */
   label?: string;
+  /** For a × that Esc does not press. */
+  tip?: string;
+  disabled?: boolean;
   testId?: string | undefined;
   onClose(): void;
 }): React.ReactElement {
   return (
-    <TipButton tip="Close · Esc" label={label} className="iconbtn drawerclose" testId={testId} onClick={onClose}>
+    <TipButton tip={tip} label={label} className="iconbtn drawerclose" testId={testId} disabled={disabled} onClick={onClose}>
       ×
     </TipButton>
   );

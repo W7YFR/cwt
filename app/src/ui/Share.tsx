@@ -56,6 +56,9 @@ function use(shared: Shared): void {
     // As New session: an empty session at the link's message and speed.
     forgetCurrentTake();
     rememberPracticing(true);
+    // A playlist on the page is left, with its place and its runs.
+    const { playlistRun } = loadPrefs();
+    if (playlistRun) savePrefs({ ...loadPrefs(), playlistRun: { ...playlistRun, open: false } });
   } else if (shared.page === "qso") {
     // As New QSO: the log kept from before goes.
     rememberQso(null);
@@ -103,7 +106,7 @@ export function showsScript(on: boolean): void {
    the saved settings can differ from the page, and the link takes the page's.
    The Send page says so as its settings change. Null off the Send page. */
 let send: Partial<Prefs> | null = null;
-export function showsSend(settings: ReviewSettings | null): void {
+export function showsSend(settings: { [K in keyof ReviewSettings]: ReviewSettings[K] | undefined } | null): void {
   if (!settings) {
     send = null;
     return;

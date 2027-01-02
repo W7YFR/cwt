@@ -214,6 +214,12 @@ export interface RecordBarProps {
   onNewSession?: (() => void) | undefined;
   /** Start a new session at a drill's text, at the current speeds. */
   onDrill?: ((drill: Drill) => void) | undefined;
+  /** The Playlist menu, beside Drill. */
+  playlists?: React.ReactNode;
+  /** What Clear does, in its tip, when it is not the session's. */
+  clearTip?: string | undefined;
+  /** Nothing can be recorded: a playlist is at its end. */
+  ended?: boolean;
   /** What the recording is called, for a take that came from a file.
    *
    * Here rather than beside the bar in the review, because it is half of one
@@ -233,6 +239,9 @@ export function RecordBar({
   onClear,
   onNewSession,
   onDrill,
+  playlists,
+  clearTip = "Clear the message and every run, and send it once. Keep the speeds and the settings",
+  ended = false,
   source,
 }: RecordBarProps): React.ReactElement {
   // Read on mount: the configuration page, where the details and the custom
@@ -281,7 +290,7 @@ export function RecordBar({
   return (
     <>
       <div className="recordbar">
-        <RecordButton rec={rec} testId="record-another" onGo={() => void rec.start()}>
+        <RecordButton rec={rec} testId="record-another" disabled={ended} onGo={() => void rec.start()}>
           Record
         </RecordButton>
         {/* Not "back": this keeps the session — the message, the speeds, the
@@ -298,13 +307,14 @@ export function RecordBar({
           </TipButton>
         )}
         {onDrill && <DrillPicker drills={drills} onPick={onDrill} floating />}
+        {playlists}
         {/* Always here, as on the other pages, so the bar does not move. Off
             with nothing to clear. */}
         <TipButton
           onClick={() => onClear?.()}
           disabled={!onClear}
           testId="clear-take"
-          tip="Clear the message and every run, and send it once. Keep the speeds and the settings"
+          tip={clearTip}
         >
           Clear
         </TipButton>

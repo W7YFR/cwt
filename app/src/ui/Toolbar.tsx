@@ -263,12 +263,15 @@ export function QuickChip({
 export function MoreMenu({
   label = "More for this page",
   testId = "more",
+  face,
   up = false,
   children,
 }: {
   /** Its name, for a screen reader and in its tip. */
   label?: string;
   testId?: string;
+  /** A word on the button in place of ⋯, as "Playlist ▾". It needs no tip. */
+  face?: string;
   /** Open above the button, for one that sits low on the page. */
   up?: boolean;
   children: React.ReactNode;
@@ -302,24 +305,30 @@ export function MoreMenu({
     return () => window.removeEventListener("scroll", close, true);
   }, [open, up, close]);
   return (
-    <div className="quick more" ref={root}>
+    <div className={face ? "quick" : "quick more"} ref={root}>
       {/* Its tip says what the menu is for. It closes while the menu is open. */}
       <button
         ref={button}
         type="button"
-        className="iconbtn"
+        className={face ? undefined : "iconbtn"}
         data-testid={testId}
-        aria-label={label}
+        aria-label={face ? undefined : label}
         aria-expanded={open}
         onClick={() => {
           tip.close();
           setOpen((o) => !o);
         }}
-        {...(open ? {} : tip.on)}
+        {...(open || face ? {} : tip.on)}
       >
-        ⋯
+        {face ? (
+          <>
+            {face} <span aria-hidden="true">▾</span>
+          </>
+        ) : (
+          "⋯"
+        )}
       </button>
-      {tip.box}
+      {!face && tip.box}
       {open && (
         <div
           className={up ? "quickpop menu up" : "quickpop menu"}

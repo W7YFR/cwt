@@ -46,8 +46,9 @@ import { DebugPanel } from "./DebugPanel";
 import { LiveScreen } from "./LiveScreen";
 import type { Page } from "./PageSwitch";
 import { useFileDrop } from "./useFileDrop";
-import { OPEN_FILE_CLOSED } from "./copy";
+import { OPEN_FILE_CLOSED, OPEN_FILE_PLAYLIST } from "./copy";
 import { useMicAccess } from "./useMicAccess";
+import { usePlaylist } from "./usePlaylist";
 import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
 import { Banner } from "./kit/Banner";
@@ -90,6 +91,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
      in. A warning, not an error: the paste went in. */
   const [unset, setUnset] = useState<UnsetNotes | null>(null);
   const [intended, setIntended] = useState(() => loadPrefs().expected ?? "");
+  const playlist = usePlaylist(take, () => ({ expected: intended }));
   const [deviceId, setDeviceId] = useState<string | undefined>(
     () => loadPrefs().deviceId,
   );
@@ -152,21 +154,22 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
       // session with nothing recorded in it takes up the speed, as it does
       // after calibrating. The level is about you, so every session takes it.
       if (next === "practice") {
-        take.adoptSavedSpeed();
+        if (playlist.takesSavedSpeed) take.adoptSavedSpeed();
         const gainDb = loadPrefs().gainDb;
         if (gainDb !== undefined && gainDb !== take.settings.gainDb) take.setSettings({ gainDb });
       }
     },
-    [take],
+    [take, playlist.takesSavedSpeed],
   );
   /** Back to the start screen, from any page. The take goes, as it always
    *  did from the practice page. */
   const goHome = useCallback(() => {
+    playlist.leave();
     take.clear();
     rememberLandingAsked(true);
     setRestored(false);
     setPage("practice");
-  }, [take, setPage]);
+  }, [take, playlist, setPage]);
 
   /* Which calibration is being applied, held here because it changes what the
      decoder does to every recording that follows. `null` is the default and a
@@ -200,6 +203,11 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
            message are what you were in the middle of, and coming back to the
            last of them alone would look like the others had been thrown
            away. */
+        // A playlist on the page comes back at the same drill.
+        if (await playlist.restore()) {
+          if (live) setRestored(true);
+          return;
+        }
         const session = await recallSession();
         if (!live) return;
         if (session.length) {
@@ -363,6 +371,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
     savePrefs({ ...loadPrefs(), expected: text });
   }, []);
 
+  const aimed = playlist.sends?.message ?? intended;
   const onAudio = useCallback(
     async (clip: AudioClip, source: string, fromMic: boolean, data: ArrayBuffer | null) => {
       setError(null);
@@ -371,8 +380,8 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           clip,
           {
             source,
-            expected: intended || null,
-            expectedSource: intended ? "what you said you'd send" : null,
+            expected: aimed || null,
+            expectedSource: aimed ? "what you said you'd send" : null,
             // A microphone take always opens and closes with a moment of dead
             // air while you reach for the mouse; a file is however the person
             // who made it left it, and trimming it would move their clock.
@@ -385,6 +394,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           },
           data,
         );
+        playlist.landed();
         usage.graded(source);
       } catch (e) {
         /* Nothing keyed is its own answer, and already a complete sentence.
@@ -409,7 +419,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
         );
       }
     },
-    [intended, profile, take],
+    [aimed, playlist.landed, profile, take],
   );
 
   /* Opening a file lives here rather than on the landing screen, because a
@@ -436,7 +446,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
      button beside Record says that when it is closed; a drop just does
      nothing, rather than putting an error in front of somebody for a gesture
      they can simply repeat after clearing. */
-  const canOpenFile = page === "copy" || !take.loaded || isBlankTake(take.loaded.take);
+  const canOpenFile = page === "copy" || (!playlist.open && (!take.loaded || isBlankTake(take.loaded.take)));
 
   /* The Copy page opens a file of its own. */
   const copyFile = useRef<((file: File) => void) | null>(null);
@@ -465,7 +475,9 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
         >
           <p>
             {!canOpenFile
-              ? OPEN_FILE_CLOSED
+              ? playlist.open
+                ? OPEN_FILE_PLAYLIST
+                : OPEN_FILE_CLOSED
               : page === "copy" && !calibrating
                 ? "Drop a recording or a text file to open it"
                 : "Drop a recording to open it"}
@@ -520,6 +532,12 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
       <SharedBanner />
       <ColorsBanner />
 
+      {page === "practice" && playlist.open && take.unsaved && (
+        <Banner tone="info" testId="run-unsaved">
+          This browser did not save a run, so the recording goes when you reload the page. The run&rsquo;s score stays.
+        </Banner>
+      )}
+
       {unset && (
         <Banner tone="warn" testId="unset-notes" onDismiss={() => setUnset(null)}>
           <UnsetNotesText unset={unset} onConfigure={configureUser} />
@@ -549,7 +567,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
             setProfileId(saved.id);
             setCalibrating(false);
             setCalExample(undefined);
-            take.adoptSavedSpeed();
+            if (playlist.takesSavedSpeed) take.adoptSavedSpeed();
           }}
           /* Both ways out, because the speed is stated when the wizard starts
              recording rather than when it saves a profile. Leaving without a
@@ -558,7 +576,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           onClose={() => {
             setCalibrating(false);
             setCalExample(undefined);
-            take.adoptSavedSpeed();
+            if (playlist.takesSavedSpeed) take.adoptSavedSpeed();
           }}
         />
       ) : page === "copy" ? (
@@ -612,6 +630,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
       ) : take.loaded && take.review ? (
         <ReviewScreen
           onPage={setPage}
+          playlist={playlist}
           restored={restored}
           loaded={take.loaded}
           review={take.review}
@@ -627,6 +646,7 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
              the box you had just corrected was ignored. */
           onChange={(patch) => {
             take.setSettings(patch);
+            playlist.speedSet(patch);
             if (patch.expected !== undefined) chooseIntended(patch.expected);
           }}
           onAudio={onAudio}
@@ -645,17 +665,20 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           onClear={() => {
             setError(null);
             chooseIntended("");
-            take.reset({ expected: "", times: 1 });
+            if (playlist.open) playlist.clear();
+            else take.reset({ expected: "", times: 1 });
           }}
           onClearRuns={() => {
             setError(null);
-            take.reset();
+            if (playlist.open) playlist.clearDrill();
+            else take.reset();
           }}
           /* A new session is a reset that also says what the next one is
              about. The message goes up to the app as well as into the
              settings, because it outlives every attempt at it. */
           onNewSession={(next) => {
             setError(null);
+            playlist.leave();
             chooseIntended(next.expected);
             take.reset(next);
           }}

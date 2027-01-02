@@ -39,7 +39,7 @@ import { useAdapterSpeed } from "./useAdapter";
 import { modalOpen } from "./Modal";
 import { oneKeysOn } from "./oneKeys";
 import { ACCEPTED } from "@/capture/file";
-import { OPEN_FILE_CLOSED, OPEN_FILE_HELP } from "./copy";
+import { OPEN_FILE_CLOSED, OPEN_FILE_HELP, OPEN_FILE_PLAYLIST } from "./copy";
 import { fmtGain, fmtSpeed, fmtTolerance } from "./format";
 import { MicChip } from "./SettingsDrawer";
 import type { KeyGroup } from "./Help";
@@ -61,6 +61,9 @@ import type { UnsetNotes } from "./SlotMenu";
 import { downloadStem } from "./format";
 import { useRecorder } from "./useRecorder";
 import type { LoadedTake } from "./useTake";
+import type { PlaylistHandle } from "./usePlaylist";
+import { hasRuns, nextAt } from "@/playlist/playlist";
+import { AtGoalSetting, Count, PlaylistDialog, PlaylistMenu, Say, SendPlaylist, ZenPlaylist, type PlaylistAsk } from "./SendPlaylist";
 
 export interface ReviewScreenProps {
   /** The session was brought back by a reload. Its zoom is the one it was
@@ -119,6 +122,8 @@ export interface ReviewScreenProps {
   onBack(): void;
   /** Open the other page. Absent, the header has no page switch. */
   onPage?: ((page: Page) => void) | undefined;
+  /** The playlist on the page, or the one left part way. */
+  playlist: PlaylistHandle;
 }
 
 /** What the Send page is for and how its chart works, in Help. */
@@ -133,6 +138,7 @@ const SEND_GUIDE = (
       <li>Click the ruler to seek. Drag it to pick a range to play.</li>
       <li>Scroll to zoom. Drag, or scroll with Shift, to pan. The view follows playback.</li>
       <li>Use these speeds sets the target speeds to the ones a run was sent at.</li>
+      <li>Pick a playlist to send several drills in order. Send each drill until you reach its goal, then go on.</li>
     </ul>
   </>
 );
@@ -211,6 +217,7 @@ export function ReviewScreen({
   onNewSession,
   onBack,
   onPage,
+  playlist,
 }: ReviewScreenProps): React.ReactElement {
   /* Declared before the recorder because the recorder's R key is turned off
      while the dialog is up: a key that starts a recording behind an open
@@ -252,7 +259,13 @@ export function ReviewScreen({
   const player = playerRef.current;
 
   useEffect(() => () => player.destroy(), [player]);
-  useEffect(() => showsSend(settings), [settings]);
+  const [ask, setAsk] = useState<PlaylistAsk | null>(null);
+  /* A link to the page's settings leaves a playlist's drill out of it. */
+  const listed = playlist.open;
+  useEffect(
+    () => showsSend(listed ? { ...settings, expected: undefined, times: undefined } : settings),
+    [settings, listed],
+  );
   useEffect(() => usage.zen(settings.zenMode), [settings.zenMode]);
   useEffect(() => () => showsSend(null), []);
   // A session opened keeps its own speed without saving it. The Vail adapter
@@ -270,15 +283,51 @@ export function ReviewScreen({
       [onAudio],
     ),
     onError,
-    startKey: !starting,
+    startKey: !starting && !playlist.done && !playlist.opening,
     /* Playback and recording cannot both have the room. Through a loopback
        device a playing target is recorded literally; through speakers it
        arrives a moment later and grades as your sending. The transport is
        already barred from starting during a take — this is the other half of
        the same rule. */
-    onStart: stop,
+    onStart: useCallback(() => {
+      stop();
+      playlist.stopCount();
+    }, [stop, playlist.stopCount]),
   });
 
+  /* The next drill is on the page, and its recording starts by itself. In an
+     effect, so the recorder is this render's, with this drill's length. */
+  const { wantsRecord, recordStarting, recordStarted, stopCount } = playlist;
+  useEffect(() => {
+    if (!wantsRecord) return;
+    recordStarting();
+    void rec.start().finally(recordStarted);
+    // `rec` is a fresh object every render; this one's is the one to start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsRecord]);
+
+  /* Anything you do stops the count: a click, or a key. The strip's own
+     buttons say what they do to it. */
+  const counting = playlist.left !== null || playlist.againLeft !== null;
+  useEffect(() => {
+    if (!counting) return;
+    const click = (ev: Event) => {
+      if (!(ev.target as Element | null)?.closest?.("[data-keepcount]")) stopCount();
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (["Shift", "Control", "Alt", "Meta", "Tab", "Enter"].includes(ev.key)) return;
+      if (ev.key === " " && (ev.target as Element | null)?.closest?.("[data-keepcount]")) return;
+      stopCount();
+    };
+    document.addEventListener("pointerdown", click, true);
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", click, true);
+      document.removeEventListener("keydown", key, true);
+    };
+  }, [counting, stopCount]);
+  // Leaving the page stops it too.
+  useEffect(() => stopCount, [stopCount]);
   const [focus, setFocus] = useState<Focus | null>(null);
   /* Nothing recorded into this session yet. The target half of the review
      works without one — that is the point of it — but everything that reads
@@ -741,7 +790,8 @@ export function ReviewScreen({
      The ids rather than the array: the reviews are rebuilt on every settings
      change, and re-fitting on a tolerance slider would undo the zoom you just
      set by hand. */
-  const stackId = stack.map((r) => r.take.id).join(" ");
+  /* The drill first: two drills with no runs yet have the same empty take. */
+  const stackId = [playlist.drill, ...stack.map((r) => r.take.id)].filter(Boolean).join(" ");
 
   /* A run leaving the session ends playback, whichever run was playing. The
      rows close up under the playhead, so it would carry on over the run that
@@ -813,6 +863,12 @@ export function ReviewScreen({
     setStatus("");
   }, [review, settings, stem]);
 
+  /* Between two drills that follow on by themselves, Zen mode stays up: while
+     the run is read, through the count, and until the next recording starts. */
+  const onward = playlist.onward || (rec.busy && playlist.open && playlist.atGoal === "record");
+  const nextUp =
+    playlist.left !== null && playlist.then ? { expected: playlist.then.message, times: playlist.then.times } : null;
+
   const modeName = RECORD_MODES.find((m) => m.value === modeOf(settings))!.label;
 
   return (
@@ -842,10 +898,19 @@ export function ReviewScreen({
               rec={rec}
               appliesToTake={isLiveSource(loaded.take.source)}
               leadLeft={leadLeft}
-              onClear={blank && !settings.expected && settings.times === 1 ? undefined : onClear}
+              onClear={
+                playlist.open
+                  ? () => (playlist.run && hasRuns(playlist.run) ? setAsk({ kind: "clear" }) : onClear())
+                  : blank && !settings.expected && settings.times === 1
+                    ? undefined
+                    : onClear
+              }
+              clearTip={playlist.open ? "Delete the runs of every drill and close the playlist" : undefined}
+              ended={playlist.done}
+              playlists={<PlaylistMenu playlist={playlist} runs={playlist.open || blank ? 0 : stack.length} onAsk={setAsk} />}
               onNewSession={() => setStarting(true)}
               onDrill={(d) => {
-                if (!blank) {
+                if (!blank || (playlist.open && playlist.run && hasRuns(playlist.run))) {
                   setStartWith(d.text);
                   setStarting(true);
                   return;
@@ -899,8 +964,8 @@ export function ReviewScreen({
               label="Open a recording…"
               accept={ACCEPTED}
               testId="open-file"
-              disabled={!blank || recording}
-              title={blank ? OPEN_FILE_HELP : OPEN_FILE_CLOSED}
+              disabled={!blank || recording || playlist.open}
+              title={playlist.open ? OPEN_FILE_PLAYLIST : blank ? OPEN_FILE_HELP : OPEN_FILE_CLOSED}
               onFile={onFile}
             />
             <MenuHeading>Download</MenuHeading>
@@ -922,7 +987,7 @@ export function ReviewScreen({
         }
         settingsLocked={recording}
         settings={[
-          { id: "page", label: "Send", scope: "Only on the Send page.", content: <SendSettings settings={settings} onChange={onChange} /> },
+          { id: "page", label: "Send", scope: "Only on the Send page.", content: <><SendSettings settings={settings} onChange={onChange} /><AtGoalSetting playlist={playlist} /></> },
           {
             id: "sound",
             label: "Sound",
@@ -977,13 +1042,18 @@ export function ReviewScreen({
             would grade it against something it was not sent to. Stop, Restart
             and Cancel stay, in the record bar. How the chart is drawn is left
             alone: it changes nothing about the take. */}
-        <Controls
-          settings={settings}
-          onChange={onChange}
-          fromFile={!isLiveSource(loaded.take.source)}
-          locked={recording}
-          onUnsetNotes={onUnsetNotes}
-        />
+        {playlist.open ? (
+          <SendPlaylist playlist={playlist} recording={recording} onAsk={setAsk} />
+        ) : (
+          <Controls
+            settings={settings}
+            onChange={onChange}
+            fromFile={!isLiveSource(loaded.take.source)}
+            locked={recording}
+            onUnsetNotes={onUnsetNotes}
+          />
+        )}
+        {ask && <PlaylistDialog playlist={playlist} ask={ask} onClose={() => setAsk(null)} onClear={onClear} />}
 
         {/* A band of its own rather than a line of the header. In the header the
             figures were vertically off-center — the row above them sets the
@@ -1013,7 +1083,8 @@ export function ReviewScreen({
 
         {starting && (
           <NewSession
-            expected={startWith ?? settings.expected}
+            expected={startWith ?? (playlist.open ? "" : settings.expected)}
+            warning={playlist.open ? "You leave the playlist. Your runs in it are kept, and the Playlist menu takes you back." : undefined}
             charWpm={settings.charWpm}
             farnsworthWpm={settings.farnsworthWpm}
             onCancel={() => {
@@ -1064,13 +1135,41 @@ export function ReviewScreen({
           />
         )}
 
-        {settings.zenMode && recording && liveClock && (
+        {settings.zenMode && ((recording && liveClock) || onward) && (
           <ZenMode
-            message={settings.expected}
-            times={settings.times}
-            elapsed={liveClock}
+            message={(nextUp ?? settings).expected}
+            times={(nextUp ?? settings).times}
+            elapsed={liveClock ?? (() => rec.elapsed)}
             level={rec.level}
-            busy={rec.busy}
+            busy={rec.busy || !recording}
+            top={playlist.open && playlist.run && <ZenPlaylist playlist={playlist} at={nextUp ? nextAt(playlist.run) : playlist.run.at} />}
+            between={
+              nextUp || playlist.againLeft !== null
+                ? {
+                    score: playlist.run && <Say run={playlist.run} />,
+                    buttons: (
+                      <>
+                        <button type="button" data-testid="zen-review" onClick={playlist.stopCount}>
+                          Review the run
+                        </button>
+                        {nextUp ? (
+                          <button type="button" className="primary" data-testid="zen-next" onClick={playlist.next}>
+                            Next drill
+                            <Count left={playlist.left} />
+                          </button>
+                        ) : (
+                          <button type="button" className="primary" data-testid="zen-again" onClick={playlist.again}>
+                            Try again
+                            <Count left={playlist.againLeft} />
+                          </button>
+                        )}
+                      </>
+                    ),
+                  }
+                : !recording && !rec.busy
+                  ? "starting"
+                  : null
+            }
             live={
               settings.zenProgress && rec.recorder
                 ? {

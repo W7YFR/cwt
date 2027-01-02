@@ -58,6 +58,11 @@ export interface ZenModeProps {
   /** With **Live grading** on, a dot under each character started: pending
    *  until it has been read back, then right or wrong. Needs `live`. */
   readonly grade?: boolean | undefined;
+  /** At the top: the playlist the message is from. */
+  readonly top?: React.ReactNode;
+  /** No take is running, and the next one starts by itself. The message shows
+   *  dimmed until it does. With buttons, they take the place of the clock. */
+  readonly between?: { readonly score: React.ReactNode; readonly buttons: React.ReactNode } | "starting" | null | undefined;
   onFinish(): void;
   onRestart(): void;
   onDiscard(): void;
@@ -86,6 +91,8 @@ export function ZenMode({
   busy,
   live = null,
   grade = false,
+  top,
+  between = null,
   onFinish,
   onRestart,
   onDiscard,
@@ -197,7 +204,8 @@ export function ZenMode({
     // the take away, and this sheet goes with it.
     <Modal onClose={() => {}} label="Recording" pageKeys>
       <div className="sheet zensheet">
-        <div className="zen" data-testid="zen" tabIndex={-1} ref={box}>
+        <div className="zen" data-testid="zen" tabIndex={-1} ref={box} data-between={between !== null}>
+          {top}
           {/* No key handler of its own. Enter, R and Escape are bound on the
               document by the recorder, so they answer here exactly as they do
               behind this sheet — which is the point: your hand is on a paddle,
@@ -229,6 +237,12 @@ export function ZenMode({
             )}
           </div>
 
+          {between && between !== "starting" ? (
+            <div className="zenfoot" data-keepcount>
+              <span className="zenscore">{between.score}</span>
+              <div className="zenbuttons">{between.buttons}</div>
+            </div>
+          ) : (
           <div className="zenfoot">
             {/* No waiting/sending states on this one: there is no count-in in
                 Zen mode, so the light is only ever recording. */}
@@ -246,16 +260,17 @@ export function ZenMode({
               <button className="primary" data-testid="zen-stop" disabled={busy} onClick={onFinish}>
                 Stop and review
               </button>
-              <button data-testid="zen-restart" onClick={onRestart}>
+              <button data-testid="zen-restart" disabled={busy} onClick={onRestart}>
                 Restart
               </button>
-              <button data-testid="zen-cancel" onClick={onDiscard}>
+              <button data-testid="zen-cancel" disabled={busy} onClick={onDiscard}>
                 Cancel
               </button>
             </div>
 
             <span className="hint">enter to finish · r to restart · esc to cancel</span>
           </div>
+          )}
         </div>
       </div>
     </Modal>

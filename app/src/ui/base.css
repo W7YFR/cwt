@@ -1841,6 +1841,150 @@ dialog.modal::backdrop { background: none; }
 .zenbuttons { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 .zen .meter { width: 120px; height: 6px; }
 
+/* Between two takes of a playlist: the next message, dimmed until it starts. */
+.zen[data-between="true"] .zenpass { opacity: .4; }
+.zenscore { font-size: var(--fs-title); }
+
+/* ---- a playlist --------------------------------------------------------- */
+
+/* In place of the message row, in the panel the message row has. */
+.playlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  margin: 12px 20px 0;
+  padding: 12px 20px 14px;
+  border: var(--border-w) solid var(--you-quiet);
+  border-radius: var(--r-panel);
+  background: var(--panel);
+}
+.playhead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
+.playhead h2 { margin: 0; font-size: var(--fs-lead); }
+.playnote { color: var(--ink-dim); font-size: var(--fs-body); white-space: nowrap; }
+.playgoal { margin-left: auto; }
+.playtools { display: flex; gap: var(--sp-3); }
+.playhead > .playtools:nth-child(4) { margin-left: auto; }
+.playtools .quick.more { margin-left: 0; }
+.playtools .iconbtn.drawerclose { margin: 0; }
+.playtools .iconbtn:disabled { opacity: .45; }
+
+/* A card for each drill, in a row that scrolls sideways when they do not fit.
+   The room around them is for the ring on a focused one. */
+.playcards {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(162px, 1fr);
+  gap: var(--sp-3);
+  overflow-x: auto;
+}
+.playcards button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-0) var(--sp-3);
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  text-align: left;
+  background: var(--bg);
+  border-radius: var(--r-box);
+}
+.playmark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: var(--border-w) solid var(--ghost);
+  border-radius: 50%;
+  color: var(--ink-dim);
+  font: 600 var(--fs-small)/1 var(--mono);
+}
+.playtext {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: var(--ink-dim);
+  font: var(--fs-small) var(--mono);
+}
+.playbest { grid-column: 2; color: var(--ink-dim); font-size: var(--fs-small); white-space: nowrap; }
+[data-state="skipped"] > .playmark, [data-state="skipped"] > button > .playmark { border-style: dashed; }
+[data-now="true"] > .playmark, [data-now="true"] > button > .playmark { border-color: var(--you); color: var(--you); }
+[data-state="done"] > .playmark, [data-state="done"] > button > .playmark { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+.playcards [data-now="true"] button { border-color: var(--you); box-shadow: inset 0 0 0 1px var(--you); opacity: 1; }
+.playcards [data-now="true"] .playtext { color: var(--ink); }
+
+.playnow {
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  font: 600 var(--fs-title)/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+.playfoot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
+.playsay { flex: 1 1 260px; margin: 0; }
+/* The seconds until the next drill opens, on the button that opens it. */
+.playleft {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--you);
+  color: var(--bg);
+  font: 600 var(--fs-small)/1.5 var(--mono);
+  text-align: center;
+}
+.playtable td:first-child { overflow-wrap: anywhere; }
+.playtable button.link { color: var(--ink); font: inherit; text-align: left; white-space: normal; padding: 0; }
+.playtable button.link:hover { color: var(--you); }
+
+/* One row, while you record. */
+.playbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  min-height: 46px;
+  margin: 12px 20px 0;
+  padding: 6px 8px 6px 20px;
+  border: var(--border-w) solid var(--you-quiet);
+  border-radius: var(--r-panel);
+  background: var(--panel);
+  font-size: var(--fs-body);
+}
+.playbar b { white-space: nowrap; }
+.playbar ol { display: flex; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; }
+.playbar .playtext { flex: 1 1 0; color: var(--ink); }
+/* As thin as a line, in the same room, so the message under it keeps its size. */
+.playbar.thin { justify-content: center; border-color: transparent; background: none; padding: 0; }
+.playbar.thin button { display: flex; align-items: center; gap: var(--sp-2); border: 0; background: none; }
+.playbar.thin i { width: 28px; height: 4px; border-radius: var(--r-small); background: var(--ghost); }
+.playbar.thin i[data-state="done"] { background: var(--ok); }
+.playbar.thin i[data-now="true"] { background: var(--you); }
+.zen .playbar { flex: none; margin: 0; }
+.zen .playbar:not(.thin) { border-color: var(--line); }
+
+/* On a phone the cards are their marks, and the slim row is only the marks. */
+@media (max-width: 560px) {
+  .playlist { padding: 12px 14px; }
+  .playhead { position: relative; padding-right: calc(2 * var(--control-h) + 12px); }
+  .playhead .playtools { position: absolute; top: 0; right: 0; }
+  .playtools .quick.more { order: 0; }
+  .playgoal { margin-left: 0; }
+  .playcards { display: flex; flex-wrap: wrap; overflow: visible; }
+  .playcards button { display: grid; grid-template-columns: 1fr; place-items: center; width: 40px; height: 40px; padding: 0; }
+  .playcards .playtext, .playcards .playbest { display: none; }
+  .playnow { font-size: var(--fs-lead); }
+  .playbar { padding-left: 14px; }
+  .playbar b, .playbar .playtext, .playbar .playgoal { display: none; }
+  .playbar .iconbtn { margin-left: auto; }
+}
+
 /* ---- recording ---------------------------------------------------------- */
 .recording {
   display: flex;
@@ -3645,6 +3789,9 @@ header .modeswitch button { white-space: nowrap; }
   width: 100%;
 }
 .quickpop.menu > button:hover:not(:disabled) { background: var(--panel-2); }
+/* A quiet note at the right of an item, as how many drills a playlist has. */
+.quickpop.menu > button:has(.menunote) { display: flex; }
+.menunote { margin-left: auto; padding-left: 16px; color: var(--ink-dim); font-size: var(--fs-small); }
 .menuhead {
   padding: 8px 10px 2px;
   color: var(--ink-faint);
@@ -3670,7 +3817,9 @@ header .modeswitch button { white-space: nowrap; }
     border-top: var(--border-w) solid var(--line);
     box-shadow: 0 -6px 18px var(--shadow-soft);
   }
-  .toolactions > .recordbar { flex-wrap: nowrap; }
+  /* Its buttons take two lines. While you record, the clock and the level are
+     on the first. */
+  .toolactions > .recordbar { flex: 1 1 100%; flex-wrap: wrap; }
   .toolactions button { white-space: nowrap; }
   .toolactions .srcrow { display: none; }
   /* From the foot of the screen, the drill list opens upward. */
@@ -3685,7 +3834,7 @@ header .modeswitch button { white-space: nowrap; }
      screen runs edge to edge, and nothing can draw over the room kept. */
   html { scrollbar-gutter: auto; }
 }
-/* On the narrowest phones, the bar's buttons all fit on its line. */
+/* On the narrowest phones, the buttons sit closer, to keep to two lines. */
 @media (max-width: 360px) {
   .toolactions { padding-left: 10px; padding-right: 10px; }
   .toolactions > .recordbar { gap: var(--sp-2); }

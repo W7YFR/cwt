@@ -35,6 +35,10 @@ const OWNED: Record<string, string> = {
   savedlist: "SavedList",
   savedrow: "SavedRow",
   rowactions: "SavedRow",
+  playlist: "PlaylistStrip",
+  playcards: "PlaylistStrip",
+  playbar: "PlaylistBar",
+  playtable: "PlaylistTable",
 };
 
 /** A file that may draw a kit class itself, and why. */
