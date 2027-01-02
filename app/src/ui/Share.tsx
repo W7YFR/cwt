@@ -9,12 +9,12 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { usage } from "@/io/usage";
+import { usage, type ShareOf } from "@/io/usage";
 import {
-  LINK_WARN, PAGE_FIELDS, colorsInQuery, colorsLinkFor, decodeColors, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf,
-  type Decoded, type DecodedColors, type Shared, type SharedColors, type SharePage,
+  LINK_WARN, PAGE_FIELDS, TITLE_MAX, colorsInQuery, colorsLinkFor, decodeColors, decodeShared, hasShared, linkFor, sharedInQuery, sharedOf,
+  type Decoded, type DecodedColors, type LinkTitle, type Shared, type SharedColors, type SharePage,
 } from "@/io/share";
-import { backToMine, keepShared, loadBefore, takeShared } from "@/io/shareBefore";
+import { backToMine, keepShared, loadBefore, retitle, takeShared } from "@/io/shareBefore";
 import { forgetCurrentTake, loadPrefs, rememberEchoRun, rememberPracticing, rememberQso, savePrefs, type Prefs } from "@/io/storage";
 import type { ReviewSettings } from "@/types";
 import { settingsOf as echoSettingsOf } from "@/echo/echo";
@@ -22,6 +22,7 @@ import { shareRows } from "./shareRows";
 import { MenuHeading } from "./Toolbar";
 import { Banner } from "./kit/Banner";
 import { Dialog, DialogButtons } from "./kit/Dialog";
+import { Field } from "./kit/Field";
 import { COLOR_ROWS } from "./colorRows";
 import {
   LOOK_EVENT, backToMyColors, freeName, keepColors, loadColorsBefore, loadPalettes, sameColors, savePalette, takeColors,
@@ -75,19 +76,55 @@ function use(shared: Shared): void {
   reloader.reload();
 }
 
+/** Take `name` off the address, so a reload does not ask again. */
+export function offAddress(name: string): void {
+  const query = new URLSearchParams(window.location.search);
+  query.delete(name);
+  const rest = query.toString();
+  history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+}
+
 /** The settings in the address, read once at start, before the screens read
  *  their settings. They come off the address, so a reload does not ask
  *  again. Null when there is nothing to ask. */
 export function openLink(): Decoded | null {
   const data = sharedInQuery(window.location.search);
   if (data === null) return null;
-  const query = new URLSearchParams(window.location.search);
-  query.delete("settings");
-  const rest = query.toString();
-  history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+  offAddress("settings");
   const decoded = decodeShared(data);
   if (!decoded) return null;
-  return hasShared(loadPrefs(), decoded.shared) ? null : decoded;
+  if (!hasShared(loadPrefs(), decoded.shared)) return decoded;
+  // Nothing to ask. The banner still says what the link is for.
+  const { title, subtitle } = decoded.shared;
+  if ((title || subtitle) && !retitle(decoded.shared)) notice = decoded.shared;
+  return null;
+}
+
+/** A link opened whose settings were yours already, for the banner to name. */
+let notice: LinkTitle | null = null;
+
+/* ---- a link's title ------------------------------------------------------ */
+
+/** The boxes that name a link, in a Share dialog. */
+export function TitleFields({ value, onChange }: { value: LinkTitle; onChange(next: LinkTitle): void }): React.ReactElement {
+  const box = (key: keyof LinkTitle, label: string) => (
+    <Field label={label}>
+      <input
+        type="text"
+        value={value[key] ?? ""}
+        maxLength={TITLE_MAX}
+        placeholder="Optional"
+        data-testid={`share-${key}`}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+      />
+    </Field>
+  );
+  return (
+    <>
+      {box("title", "Title")}
+      {box("subtitle", "Subtitle")}
+    </>
+  );
 }
 
 /* ---- the Copy page's script --------------------------------------------- */
@@ -148,10 +185,11 @@ function Rows({ shared }: { shared: Shared }): React.ReactElement {
 
 /** The sheet a link opens: what it sets, and whether to use it. */
 export function ShareConfirm({ link, onClose }: { link: Decoded; onClose(): void }): React.ReactElement {
+  const { title, subtitle } = link.shared;
   const yes = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog title="Shared settings" testId="share-confirm" data-page={link.shared.page} focus={yes} onClose={onClose}>
-      <p className="hint">Someone sent you a link with these settings:</p>
+    <Dialog title={title ?? "Shared settings"} subtitle={subtitle} testId="share-confirm" data-page={link.shared.page} focus={yes} onClose={onClose}>
+      {!title && !subtitle && <p className="hint">Someone sent you a link with these settings:</p>}
       <Rows shared={link.shared} />
       {(link.skipped > 0 || link.newer) && (
         <p className="hint" data-testid="share-skipped">
@@ -175,14 +213,32 @@ export function ShareConfirm({ link, onClose }: { link: Decoded; onClose(): void
 
 /* ---- the banner ---------------------------------------------------------- */
 
-/** While a link's settings are in use over yours: keep them, or go back. */
+/** While a link's settings are in use over yours: keep them, or go back. For
+ *  a link whose settings were yours already: only what it is for. */
 export function SharedBanner(): React.ReactElement | null {
   const [before, setBefore] = useState(loadBefore);
-  if (!before) return null;
+  const [named, setNamed] = useState(() => notice);
+  if (!before) {
+    if (!named) return null;
+    return (
+      <Banner
+        tone="info"
+        testId="share-named"
+        title={named.title}
+        subtitle={named.subtitle}
+        onDismiss={() => {
+          notice = null;
+          setNamed(null);
+        }}
+      />
+    );
+  }
   return (
     <Banner
       tone="info"
       testId="share-banner"
+      title={before.link?.title}
+      subtitle={before.link?.subtitle}
       actions={[
         {
           label: "Keep these settings",
@@ -197,6 +253,7 @@ export function SharedBanner(): React.ReactElement | null {
         },
         {
           label: "Back to my settings",
+          primary: true,
           testId: "share-back",
           onClick: () => {
             backToMine();
@@ -205,7 +262,8 @@ export function SharedBanner(): React.ReactElement | null {
         },
       ]}
     >
-      You are using settings from a link.
+      {/* With a title, the two buttons say it. */}
+      {!before.link?.title && !before.link?.subtitle && "You are using settings from a link."}
     </Banner>
   );
 }
@@ -246,13 +304,14 @@ export function ShareDialogs(): React.ReactElement | null {
 const PAGE_NAMES: Record<SharePage, string> = { practice: "Send", copy: "Copy", qso: "QSO", echo: "Echo" };
 
 function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): React.ReactElement {
+  const [title, setTitle] = useState<LinkTitle>({});
   const onList = shared.page === "echo" && echoSettingsOf(loadPrefs().echo).practice === "list";
   return (
     <LinkDialog
       title="Share settings"
       testId="share-dialog"
       count={shared.page}
-      link={linkFor(shared, window.location.origin + window.location.pathname)}
+      link={linkFor({ ...shared, ...title }, window.location.origin + window.location.pathname)}
       tooLong="A shorter script makes a shorter link."
       onClose={onClose}
     >
@@ -265,17 +324,18 @@ function ShareDialog({ shared, onClose }: { shared: Shared; onClose(): void }): 
           Your word lists stay out of the link too. So the link sets Practice to Call signs.
         </p>
       )}
+      <TitleFields value={title} onChange={setTitle} />
     </LinkDialog>
   );
 }
 
 /** A link to send, in a box, with Copy and the system's Share…. `children`
  *  say what the link is. */
-function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, onClose, children }: {
+export function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, onClose, children }: {
   title: string;
   testId: string;
-  /** What the link carries: one page's settings, or the colors. */
-  count: SharePage | "colors";
+  /** What the link carries, for the visit counts. */
+  count: ShareOf;
   link: string;
   /** What makes the link shorter, after the warning for a long one. */
   tooLong?: string;
@@ -286,6 +346,8 @@ function LinkDialog({ title, testId, count, link, tooLong, overdrawer = false, o
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => box.current?.select(), []);
+  // Another link, as a name typed above the box makes one, is not copied yet.
+  useEffect(() => setCopied(false), [link]);
   const canShare = typeof navigator.share === "function";
   return (
     <Dialog title={title} testId={testId} closer overdrawer={overdrawer} focus={box} onClose={onClose}>
@@ -366,10 +428,7 @@ export function ColorsShareDialog({ shared, onClose }: { shared: SharedColors; o
 export function openColorsLink(): DecodedColors | null {
   const data = colorsInQuery(window.location.search);
   if (data === null) return null;
-  const query = new URLSearchParams(window.location.search);
-  query.delete("colors");
-  const rest = query.toString();
-  history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+  offAddress("colors");
   const decoded = decodeColors(data);
   if (!decoded) return null;
   const prefs = loadPrefs();

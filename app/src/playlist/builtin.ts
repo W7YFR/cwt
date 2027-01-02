@@ -1,6 +1,6 @@
 /* The playlists that come with the app, and the text of a playlist's drill. */
 
-import { DRILLS, fillDrill } from "@/drills";
+import { DRILLS, fillDrill, type Drill, type Slot } from "@/drills";
 import { loadUser } from "@/io/storage";
 import type { Playlist, PlaylistDrill } from "./playlist";
 
@@ -33,9 +33,15 @@ export const BUILT_IN: readonly Playlist[] = [
   routine("warm-up-exercise", "Warm Up and Exercise", [...WARM_UP, ...EXERCISE]),
 ];
 
-/** What a drill sends, filled in with the user's details. Empty for an id the
+/** A drill filled in with the user's details. Its text is empty for an id the
  *  app does not know. */
-export function drillText(drill: PlaylistDrill): string {
-  const text = drill.id === undefined ? drill.text : DRILLS.find((d) => d.id === drill.id)?.text;
-  return text === undefined ? "" : fillDrill({ id: "", path: ["", ""], text }, loadUser()).text;
+function filled(drill: PlaylistDrill): Drill {
+  const text = (drill.id === undefined ? drill.text : DRILLS.find((d) => d.id === drill.id)?.text) ?? "";
+  return fillDrill({ id: "", path: ["", ""], text }, loadUser());
 }
+
+/** What a drill sends. */
+export const drillText = (drill: PlaylistDrill): string => filled(drill).text;
+
+/** The user's details the playlist sends, and the user has not filled in. */
+export const missingIn = (list: Playlist): Slot[] => [...new Set(list.drills.flatMap((d) => filled(d).missing ?? []))];

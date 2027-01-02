@@ -28,6 +28,7 @@ import { page } from "vitest/browser";
    component test never reaches. Without it every measurement below is of
    unstyled markup, which lays out differently and proves nothing. */
 import "@/ui/base.css";
+import { Banner } from "@/ui/kit/Banner";
 import { RecordBar } from "@/ui/Record";
 import { APP_NAME, Brandmark } from "@/ui/Wordmark";
 import { visitWordmark } from "@/ui/wordmarks";
@@ -234,6 +235,49 @@ describe("the review header on a narrow screen", () => {
           expect(b.getBoundingClientRect().right, `${b.textContent} at ${width}`).toBeLessThanOrEqual(width);
         }
       }
+    }
+  });
+});
+
+describe("a titled banner", () => {
+  it("keeps each button on one line, inside the page, at every width", async () => {
+    const box = document.createElement("div");
+    box.className = "app";
+    document.body.append(box);
+    const titled = createRoot(box);
+    try {
+      for (const width of [300, 320, 390, 600, 1100]) {
+        await page.viewport(width, 700);
+        act(() =>
+          titled.render(
+            createElement(Banner, {
+              tone: "info",
+              testId: "titled",
+              title: "CWops - Intermediate",
+              subtitle: "N".repeat(60),
+              actions: [
+                { label: "Keep these settings", onClick: () => {} },
+                { label: "Back to my settings", onClick: () => {}, primary: true },
+              ],
+            }),
+          ),
+        );
+        const banner = box.querySelector(".banner")!.getBoundingClientRect();
+        const buttons = [...box.querySelectorAll("button")];
+        expect(buttons).toHaveLength(2);
+        for (const b of buttons) {
+          const r = b.getBoundingClientRect();
+          expect(b.scrollWidth, `${width}: label`).toBeLessThanOrEqual(b.clientWidth);
+          expect(b.scrollHeight, `${width}: label`).toBeLessThanOrEqual(b.clientHeight);
+          expect(r.left, `${width}`).toBeGreaterThanOrEqual(banner.left);
+          expect(r.right, `${width}`).toBeLessThanOrEqual(banner.right);
+          expect(r.bottom, `${width}`).toBeLessThanOrEqual(banner.bottom);
+        }
+        expect(document.documentElement.scrollWidth, `${width}`).toBeLessThanOrEqual(width);
+      }
+    } finally {
+      act(() => titled.unmount());
+      box.remove();
     }
   });
 });

@@ -294,6 +294,59 @@ describe("the banner", () => {
   });
 });
 
+describe("a link with a title", () => {
+  const titled: Shared = { ...pota, title: "Intermediate", subtitle: "Day 2" };
+  const named = () => (screen.queryByTestId("share-banner-title") ?? screen.queryByTestId("share-named-title"))?.textContent ?? null;
+
+  it("shows it on the sheet, then in the banner while its settings are in use", async () => {
+    savePrefs(mine);
+    arrive(titled);
+    render(<ShareConfirm link={openLink()!} onClose={() => {}} />);
+    expect(screen.getByRole("dialog", { name: "Intermediate" })).toBeInTheDocument();
+    expect(screen.getByTestId("share-confirm-subtitle")).toHaveTextContent("Day 2");
+    await userEvent.click(screen.getByTestId("share-use"));
+    const banner = render(<SharedBanner />);
+    expect(named()).toContain("Intermediate");
+    expect(named()).toContain("Day 2");
+    banner.unmount();
+    // The next link's is its own, or none.
+    takeShared({ page: "qso", prefs: { qsoGuide: "cwt" } });
+    render(<SharedBanner />);
+    expect(screen.getByTestId("share-banner")).toBeInTheDocument();
+    expect(named()).toBeNull();
+  });
+
+  it("keeps the way back when the next day's link has the same settings", () => {
+    savePrefs(mine);
+    takeShared(titled);
+    arrive({ ...titled, subtitle: "Day 3" });
+    expect(openLink()).toBeNull();
+    render(<SharedBanner />);
+    expect(named()).toContain("Day 3");
+    expect(screen.getByTestId("share-back")).toBeInTheDocument();
+    // Its buttons, and no words between them and the title.
+    expect(screen.getByTestId("share-banner").children).toHaveLength(2);
+  });
+
+  it("is only named, and can be dismissed, when its settings are yours already", async () => {
+    savePrefs({ page: "copy", ...pota.prefs });
+    arrive(pota);
+    expect(openLink()).toBeNull();
+    const plain = render(<SharedBanner />);
+    expect(plain.container).toBeEmptyDOMElement();
+    plain.unmount();
+    arrive(titled);
+    expect(openLink()).toBeNull();
+    const first = render(<SharedBanner />);
+    expect(named()).toContain("Intermediate");
+    expect(screen.queryByTestId("share-back")).toBeNull();
+    await userEvent.click(screen.getByTestId("share-named-dismiss"));
+    expect(first.container).toBeEmptyDOMElement();
+    first.unmount();
+    expect(render(<SharedBanner />).container).toBeEmptyDOMElement();
+  });
+});
+
 describe("Share settings in ⋯", () => {
   const menu = (page: "copy" | "echo" | "practice" = "copy") =>
     render(
@@ -318,6 +371,17 @@ describe("Share settings in ⋯", () => {
     expect(location.search).toBe("");
     await userEvent.click(screen.getByTestId("share-dialog-close"));
     expect(screen.queryByTestId("share-dialog")).toBeNull();
+  });
+
+  it("puts a title and a subtitle in the link as you type them", async () => {
+    savePrefs({ ...mine, page: "copy" });
+    menu();
+    await userEvent.click(screen.getByTestId("more"));
+    await userEvent.click(screen.getByTestId("share-settings"));
+    await userEvent.type(screen.getByTestId("share-title"), "Intermediate");
+    await userEvent.type(screen.getByTestId("share-subtitle"), "Day 2");
+    const link = new URL((screen.getByTestId("share-link") as HTMLTextAreaElement).value);
+    expect(decodeShared(link.searchParams.get("settings")!)!.shared).toEqual({ ...sharedOf(mine, "copy"), title: "Intermediate", subtitle: "Day 2" });
   });
 
   it("carries the Copy page's script only while it is on the page", async () => {

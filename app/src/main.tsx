@@ -4,6 +4,7 @@ import { usage } from "./io/usage";
 import { App } from "./ui/App";
 import { watchLook } from "./ui/look";
 import { askColors, openColorsLink, openLink } from "./ui/Share";
+import { openPlaylistLink } from "./ui/SharePlaylist";
 import "./ui/base.css";
 
 usage.watch();
@@ -21,9 +22,12 @@ if (link) usage.linkOpened("settings");
 const colors = openColorsLink();
 if (colors) usage.linkOpened("colors");
 askColors(colors);
+/* A playlist link, to ask about too. */
+const playlist = openPlaylistLink();
+if (playlist) usage.linkOpened("playlist");
 
 createRoot(root).render(
   <StrictMode>
-    <App link={link} />
+    <App link={link} playlistLink={playlist} />
   </StrictMode>,
 );

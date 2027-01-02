@@ -36,11 +36,14 @@ function Mark({ card, n }: { card: PlaylistCard; n: number }): React.ReactElemen
 const countOf = (at: number, cards: readonly PlaylistCard[]) => `Drill ${at + 1} of ${cards.length}`;
 
 /** The name, and what goes beside it. */
-function Head({ name, aside, tools }: { name: string; aside: React.ReactNode; tools: React.ReactNode }): React.ReactElement {
+function Head({ name, subtitle, aside, tools }: { name: string; subtitle?: string | undefined; aside: React.ReactNode; tools: React.ReactNode }): React.ReactElement {
   return (
     <div className="playhead">
       <span className="uplabel">Playlist</span>
-      <h2>{name}</h2>
+      <h2>
+        {name}
+        {subtitle && <span className="playsub">{subtitle}</span>}
+      </h2>
       {aside}
       <div className="playtools">{tools}</div>
     </div>
@@ -49,6 +52,7 @@ function Head({ name, aside, tools }: { name: string; aside: React.ReactNode; to
 
 export function PlaylistStrip({
   name,
+  subtitle,
   cards,
   at,
   goal,
@@ -61,6 +65,8 @@ export function PlaylistStrip({
   children,
 }: {
   name: string;
+  /** A line beside the name, as "Day 2". */
+  subtitle?: string | undefined;
   cards: readonly PlaylistCard[];
   /** The drill you are on. */
   at: number;
@@ -95,6 +101,7 @@ export function PlaylistStrip({
     <section className="playlist" aria-label={`Playlist: ${name}`} data-testid="playlist" data-at={at} data-recording={locked}>
       <Head
         name={name}
+        subtitle={subtitle}
         aside={
           <>
             <span className="playnote">{countOf(at, cards)}</span>
@@ -208,6 +215,7 @@ export interface PlaylistRow {
 
 export function PlaylistTable({
   name,
+  subtitle,
   note,
   rows,
   tools,
@@ -215,6 +223,7 @@ export function PlaylistTable({
   children,
 }: {
   name: string;
+  subtitle?: string | undefined;
   /** As "3 of 4 drills at the goal". */
   note: string;
   rows: readonly PlaylistRow[];
@@ -225,7 +234,7 @@ export function PlaylistTable({
 }): React.ReactElement {
   return (
     <section className="playlist" aria-label={`Playlist: ${name}`} data-testid="playlist-end">
-      <Head name={name} aside={<span className="playnote">{note}</span>} tools={tools} />
+      <Head name={name} subtitle={subtitle} aside={<span className="playnote">{note}</span>} tools={tools} />
       <table className="playtable">
         <thead>
           <tr>

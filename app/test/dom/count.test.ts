@@ -65,6 +65,8 @@ describe("visit counts", () => {
     usage.qsoDone(true);
     usage.shared("practice", "copy");
     usage.shared("colors", "share");
+    usage.shared("playlist", "copy");
+    usage.linkOpened("playlist");
     usage.adapter("looking", "vail");
     usage.adapter("refused", "vail");
     usage.model({ kind: "no-gpu" });
@@ -75,6 +77,8 @@ describe("visit counts", () => {
       "cwt/rag-chew-done",
       "cwt/share-settings-send-copy",
       "cwt/share-colors-share",
+      "cwt/share-playlist-copy",
+      "cwt/playlist-link",
       "cwt/vail-failed",
       "cwt/rag-chew-no-gpu",
       "cwt/rag-chew-failed-space",
