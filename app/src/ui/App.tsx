@@ -53,7 +53,9 @@ import { useTake } from "./useTake";
 import { AppName } from "./Wordmark";
 import { Banner } from "./kit/Banner";
 import { ColorsBanner, ColorsLinkSheet, SharedBanner, ShareConfirm, ShareDialogs, colorsAsked } from "./Share";
+import { PlaylistConfirm } from "./SharePlaylist";
 import type { Decoded } from "@/io/share";
+import type { DecodedPlaylist } from "@/playlist/link";
 
 /** How long the boot may take before it says anything.
  *
@@ -66,17 +68,23 @@ const APP_TITLE = "CWT — CW Trainer";
 /** Each screen's name in the window's title, as the page switch shows it. */
 const SCREEN_NAMES: Record<string, string> = { review: "Send", copy: "Copy", qso: "QSO", echo: "Echo", live: "Live", calibrate: "Calibrate" };
 
-export function App({ link = null }: { link?: Decoded | null }): React.ReactElement {
+interface Links {
+  link: Decoded | null;
+  playlistLink: DecodedPlaylist | null;
+}
+
+export function App({ link = null, playlistLink = null }: Partial<Links>): React.ReactElement {
   return (
-    <SettingsProvider asking={link !== null || colorsAsked()}>
-      <AppBody link={link} />
+    <SettingsProvider asking={link !== null || playlistLink !== null || colorsAsked()}>
+      <AppBody link={link} playlistLink={playlistLink} />
     </SettingsProvider>
   );
 }
 
-function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
-  /* A share link opened, to ask about. */
+function AppBody({ link, playlistLink }: Links): React.ReactElement {
+  /* A share link opened, to ask about, and a playlist link. */
   const [incoming, setIncoming] = useState(link);
+  const [incomingList, setIncomingList] = useState(playlistLink);
   const settings = useSettings();
   const inputs = useInputs();
   const take = useTake();
@@ -752,12 +760,21 @@ function AppBody({ link }: { link: Decoded | null }): React.ReactElement {
           link={incoming}
           onClose={() => {
             setIncoming(null);
-            // A colors link asks next, and Settings waits for that too.
+            // A playlist or colors link asks next, and Settings waits for that too.
+            if (!incomingList && !colorsAsked()) settings.release(false);
+          }}
+        />
+      )}
+      {!incoming && incomingList && (
+        <PlaylistConfirm
+          link={incomingList}
+          onClose={() => {
+            setIncomingList(null);
             if (!colorsAsked()) settings.release(false);
           }}
         />
       )}
-      {!incoming && <ColorsLinkSheet onDone={settings.release} />}
+      {!incoming && !incomingList && <ColorsLinkSheet onDone={settings.release} />}
 
       <Footer />
       <DebugPanel />

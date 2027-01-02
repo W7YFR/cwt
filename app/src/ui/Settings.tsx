@@ -83,7 +83,7 @@ import { AppName } from "./Wordmark";
 import { Dialog, DialogButtons } from "./kit/Dialog";
 import { RowName, SavedList, SavedRow } from "./kit/SavedList";
 import { keepShared } from "@/io/shareBefore";
-import { COLORS_NAME_MAX, type SharedColors } from "@/io/share";
+import { TITLE_MAX, type SharedColors } from "@/io/share";
 import { ColorsShareDialog } from "./Share";
 import { Field, FieldHead } from "./kit/Field";
 
@@ -391,7 +391,7 @@ function MyColors({ picks, saved, onShare }: {
             data-testid="palette-name"
             aria-label="A name for the colors you picked"
             placeholder="A name for these colors"
-            maxLength={COLORS_NAME_MAX}
+            maxLength={TITLE_MAX}
             value={name}
             disabled={none}
             onChange={(e) => setName(e.target.value)}

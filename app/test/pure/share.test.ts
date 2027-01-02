@@ -7,6 +7,7 @@ import {
   PAGE_FIELDS,
   SHARE_VERSION,
   SHARED_PREFS,
+  TITLE_MAX,
   applyShared,
   colorsInQuery,
   colorsLinkFor,
@@ -147,6 +148,24 @@ describe("the encoding", () => {
     expect(decodeShared(data)!.shared).toEqual(s);
     const link = linkFor(s, "https://www.w7yfr.com/cwt/");
     expect(sharedInQuery(new URL(link).search)).toBe(data);
+  });
+
+  it("carries a title and a subtitle beside the settings", () => {
+    const s = { ...sharedOf(mine, "copy"), title: "CWops - Intermediate", subtitle: "Day 2 - Copy - ES4" };
+    expect(decodeShared(encodeShared(s))).toEqual({ shared: s, skipped: 0, newer: false });
+    // A bad one is no title, and no setting of the link's is lost to it.
+    const long = decodeShared(wire({ v: 1, p: "copy", n: ` ${"N".repeat(200)}`, s: 5, ck: "sst" }))!;
+    expect(long).toEqual({ shared: { page: "copy", title: "N".repeat(TITLE_MAX), prefs: { copyKind: "sst" } }, skipped: 0, newer: false });
+    expect(encodeShared({ ...s, title: " ", subtitle: "" })).toBe(encodeShared(sharedOf(mine, "copy")));
+  });
+
+  it("has no setting under the title's names", () => {
+    for (const page of ["practice", "copy", "qso", "echo"] as const) {
+      const every = Object.fromEntries(PAGE_FIELDS[page].map((k) => [k, 1])) as Partial<Prefs>;
+      const raw = JSON.parse(atob(encodeShared({ page, prefs: every }).replace(/-/g, "+").replace(/_/g, "/")));
+      expect(raw).not.toHaveProperty("n");
+      expect(raw).not.toHaveProperty("s");
+    }
   });
 
   it("writes its version and page", () => {

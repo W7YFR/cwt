@@ -10,7 +10,10 @@ import { connectAdapter, disconnectAdapter } from "@/capture/adapter";
 import { installMockVail } from "@/capture/mockVail";
 import { clearAllData, loadPrefs, recallTakes, rememberTake, savePrefs, type Prefs } from "@/io/storage";
 import { newRun, type Playlist } from "@/playlist/playlist";
+import { encodePlaylist } from "@/playlist/link";
 import { App } from "@/ui/App";
+import { reloader } from "@/ui/Share";
+import { PlaylistConfirm, openPlaylistLink } from "@/ui/SharePlaylist";
 import { LANDING_VERSION } from "@/ui/Landing";
 import { caseNamed, takeFrom, CLEAN } from "../fixture";
 import "@/ui/base.css";
@@ -141,6 +144,53 @@ describe("a playlist", () => {
     expect(zen()).toBe(first);
     expect(kept().at).toBe(1);
   }, LONG_MS);
+
+  it("goes on from a link with its recordings, or starts over without them", async () => {
+    const reload = reloader.reload;
+    let reloads = 0;
+    reloader.reload = () => void reloads++;
+    /** Open a link to the playlist, and answer its sheet with `button`. */
+    const follow = async (button: string) => {
+      const was = reloads;
+      history.replaceState(null, "", `?playlist=${encodePlaylist(LIST)}`);
+      const link = openPlaylistLink()!;
+      root = createRoot(container);
+      const r = root;
+      await act(async () => r.render(createElement(PlaylistConfirm, { link, onClose: () => {} })));
+      // The sheet is drawn on the body, outside the container.
+      await act(async () => document.querySelector<HTMLElement>(`[data-testid="${button}"]`)!.click());
+      await until("the reload", () => reloads > was);
+      unmount();
+      await mount();
+    };
+    const address = location.href;
+    try {
+      const run = newRun(LIST);
+      const held = { ...takeFrom(caseNamed(CLEAN)), id: "held" };
+      await rememberTake({ take: held, audio: new Blob([new Uint8Array(8)]) });
+      savePrefs({
+        ...loadPrefs(),
+        landingSeen: LANDING_VERSION,
+        playlistRun: {
+          ...run,
+          open: false,
+          steps: run.steps.map((s, i) => (i === 0 ? { ...s, ids: ["held"], scores: [{ accurate: 90, consistent: 90 }] } : s)),
+        },
+      });
+      await follow("playlist-link-continue");
+      await until("its run", () => hasRun());
+      expect(kept().steps[0]!.ids).toEqual(["held"]);
+      unmount();
+      await follow("playlist-link-over");
+      expect(text()).toBe("TEA");
+      expect(kept().steps.map((s) => s.ids.length)).toEqual([0, 0, 0]);
+      expect(hasRun()).toBe(false);
+      expect(await recallTakes(["held"])).toEqual([]);
+    } finally {
+      reloader.reload = reload;
+      history.replaceState(null, "", address);
+    }
+  });
 
   it("keeps its recordings when newer ones push the old ones out", async () => {
     const take = (id: string, day: number) => ({

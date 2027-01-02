@@ -8,7 +8,7 @@
  * docs/share-links.md.
  */
 
-import { applyShared, fieldsOf, type Shared } from "./share";
+import { applyShared, fieldsOf, type LinkTitle, type Shared } from "./share";
 import { loadPrefs, savePrefs, type Prefs } from "./storage";
 
 const BEFORE_KEY = "cwt:share-before";
@@ -19,6 +19,8 @@ export interface Before {
   /** The fields a link wrote. Those absent from `prefs` were at default. */
   fields: (keyof Prefs)[];
   prefs: Partial<Prefs>;
+  /** What the link in use is for, when it says. */
+  link?: LinkTitle;
 }
 
 export function loadBefore(): Before | null {
@@ -44,6 +46,16 @@ function saveBefore(before: Before | null): void {
   }
 }
 
+const titleOf = ({ title, subtitle }: LinkTitle): LinkTitle => ({ ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) });
+
+/** A link whose settings are in use already: what it is for is the newer.
+ *  False with no settings of yours kept. */
+export function retitle(title: LinkTitle): boolean {
+  const before = loadBefore();
+  if (before) saveBefore({ ...before, link: titleOf(title) });
+  return before !== null;
+}
+
 /** Use `shared`, keeping your settings first. */
 export function takeShared(shared: Shared): void {
   const prefs = loadPrefs();
@@ -53,7 +65,7 @@ export function takeShared(shared: Shared): void {
     before.fields.push(k);
     if (prefs[k] !== undefined) (before.prefs as Record<string, unknown>)[k] = prefs[k];
   }
-  saveBefore(before);
+  saveBefore({ ...before, link: titleOf(shared) });
   savePrefs(applyShared(prefs, shared));
 }
 

@@ -7,6 +7,19 @@ nothing to the site. The next release carries them.
 
 ## Unreleased
 
+## v1.64.0 — 2027-01-02
+
+### Added
+
+- **Share playlist…**, in the playlist's ⋯ on the Send page, makes a link that opens the playlist.
+- A playlist link lists its drills, speed and goal before you start it, and changes none of your settings. If you left the playlist part way, the link offers **Continue** or **Start over**.
+- A settings or playlist link can have a title and a subtitle, such as a class and its day. They show when the link opens and while you use it.
+
+### Fixed
+
+- On a narrow screen, the Copy, QSO and Echo pages line up with the header over them.
+- In the Drill list, the tip on a drill that needs your details names the right Settings tab.
+
 ## v1.63.0 — 2027-01-02
 
 ### Added

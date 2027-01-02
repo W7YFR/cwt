@@ -17,7 +17,6 @@ import {
   scoreKey,
   scoresOf,
   unmet,
-  type Goal,
   type Playlist,
   type PlaylistRun,
   type RunScore,
@@ -28,29 +27,19 @@ import { AT_GOAL_HELP } from "./copy";
 import { IconChevron } from "./Icons";
 import { CloseButton, Dialog, DialogButtons } from "./kit/Dialog";
 import { PlaylistBar, PlaylistStrip, PlaylistTable, type PlaylistCard } from "./kit/Playlist";
+import { goalWords, placeOf, plural } from "./playlistWords";
+import { SharePlaylistDialog } from "./SharePlaylist";
 import { MenuHeading, MoreMenu, QuickChip } from "./Toolbar";
 import { COUNT_SEC, type AtGoal, type PlaylistHandle } from "./usePlaylist";
 
 /* ---- words --------------------------------------------------------------- */
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const fmtScore = (key: keyof RunScore, v: number) => (key === "accurate" ? `${v.toFixed(1)}%` : `${v}%`);
-
-/** As "100% accurate", or null for no goal. */
-function goalWords(goal: Goal | null): string | null {
-  const parts = [
-    goal?.accurate !== undefined && `${goal.accurate}% accurate`,
-    goal?.consistent !== undefined && `${goal.consistent}% consistent`,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" and ") : null;
-}
 
 const goalLine = (run: PlaylistRun, i: number) => {
   const words = goalWords(goalOf(run, i));
   return words ? `Goal: ${words}` : "No goal";
 };
-
-const placeOf = (run: PlaylistRun) => `${run.at + 1} of ${run.list.drills.length}`;
 
 /** A score in its grade's color, as the scores under the strip show it. */
 function Scored({ of: key, value }: { of: keyof RunScore; value: number }): React.ReactElement {
@@ -186,6 +175,7 @@ export function SendPlaylist({
     return (
       <PlaylistTable
         name={run.list.name}
+        subtitle={run.list.subtitle}
         note={`${all - skipped} of ${plural(all, "drill")} at the goal`}
         rows={cards.map((c, i) => {
           const best = bestOf(run, i);
@@ -235,6 +225,7 @@ export function SendPlaylist({
   return (
     <PlaylistStrip
       name={run.list.name}
+      subtitle={run.list.subtitle}
       cards={cards}
       at={run.at}
       goal={goalLine(run, run.at)}
@@ -265,6 +256,9 @@ export function SendPlaylist({
                 onClick={() => (hasRuns(run) ? onAsk({ kind: "over" }) : p.startOver())}
               >
                 Start over
+              </button>
+              <button type="button" data-testid="playlist-share" onClick={() => onAsk({ kind: "share" })}>
+                Share playlist…
               </button>
             </MoreMenu>
           )}
@@ -379,6 +373,7 @@ export type PlaylistAsk =
   | { kind: "leave" }
   | { kind: "over" }
   | { kind: "clear" }
+  | { kind: "share" }
   | { kind: "start"; list: Playlist; runs: number; resume: boolean };
 
 export function PlaylistDialog({
@@ -395,6 +390,7 @@ export function PlaylistDialog({
   const cancel = useRef<HTMLButtonElement>(null);
   const yes = useRef<HTMLButtonElement>(null);
   const run = p.run;
+  if (ask.kind === "share") return run && <SharePlaylistDialog list={run.list} onClose={onClose} />;
   const all = run ? plural(run.list.drills.length, "drill") : "";
   const deletes = `This deletes your runs of all ${all}`;
   const name = <b>{run?.list.name}</b>;

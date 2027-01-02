@@ -13,6 +13,7 @@ import { TipButton } from "../Controls";
 
 export function Dialog({
   title,
+  subtitle,
   testId,
   onClose,
   overdrawer = false,
@@ -24,6 +25,8 @@ export function Dialog({
   ...data
 }: {
   title: React.ReactNode;
+  /** A line under the title, as a part of it. */
+  subtitle?: string | undefined;
   testId: string;
   /** Esc, a click beside it, or its × when it has one. */
   onClose(): void;
@@ -67,6 +70,11 @@ export function Dialog({
             </div>
           ) : (
             <h2 id={id}>{title}</h2>
+          )}
+          {subtitle && (
+            <p className="dialogsub" data-testid={`${testId}-subtitle`}>
+              {subtitle}
+            </p>
           )}
           {children}
         </div>

@@ -54,7 +54,7 @@ const sectionKey = (g: DrillGroup, section: string) => `${OPEN}${g.name} › ${s
 function needs(d: Drill): string | undefined {
   if (!d.missing?.length) return undefined;
   const fields = d.missing.map((s) => SLOT_LABELS[s]).join(", ");
-  return `Needs ${fields}. Set them in Settings › Advanced.`;
+  return `Needs ${fields}. Fill them in on the You tab of Settings.`;
 }
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 

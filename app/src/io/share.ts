@@ -4,7 +4,8 @@
  * A link is the app's address with the settings in its query,
  * `?settings=<data>`. The data is base64url of JSON: `v`, the encoding's
  * version, `p`, the page, and each setting set away from its default under a
- * short wire name. Absent is default, as in `cwt:prefs`.
+ * short wire name. Absent is default, as in `cwt:prefs`. `n` and `s` are the
+ * link's title and subtitle, as in a playlist link.
  *
  * Pure: nothing here reads or writes storage. See docs/share-links.md.
  */
@@ -18,10 +19,37 @@ import { DEFAULT_SETTINGS as ECHO_DEFAULTS, settingsOf as echoSettingsOf, type E
  *  meaning, and map the old meaning in `decodeShared`. */
 export const SHARE_VERSION = 1;
 
+/** What a link is for, as the person who made it calls it: a class, and the
+ *  day's exercise under it. */
+export interface LinkTitle {
+  title?: string;
+  subtitle?: string;
+}
+
+/** The longest title, subtitle or name a link carries, in characters. */
+export const TITLE_MAX = 60;
+
+const cleanTitle = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, TITLE_MAX).trim() : "");
+
+/** A title as every link holds it: `n`, and `s` under it. No field of `WIRE`
+ *  takes these names. */
+export function titleWire({ title, subtitle }: LinkTitle): { n?: string; s?: string } {
+  const n = cleanTitle(title);
+  const s = cleanTitle(subtitle);
+  return { ...(n ? { n } : {}), ...(s ? { s } : {}) };
+}
+
+/** The title in a link's JSON. */
+export function titleIn(r: { n?: unknown; s?: unknown }): LinkTitle {
+  const title = cleanTitle(r.n);
+  const subtitle = cleanTitle(r.s);
+  return { ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) };
+}
+
 /** The pages a link opens. Live has no practice settings to share. */
 export type SharePage = "practice" | "copy" | "qso" | "echo";
 
-export interface Shared {
+export interface Shared extends LinkTitle {
   page: SharePage;
   /** The page's settings, and the band for Copy, QSO and Echo. Only fields
    *  set away from default. */
@@ -271,21 +299,21 @@ export function hasShared(prefs: Prefs, shared: Shared): boolean {
 
 /* ---- the encoding ------------------------------------------------------ */
 
-function toBase64Url(text: string): string {
+export function toBase64Url(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64Url(data: string): string {
+export function fromBase64Url(data: string): string {
   const bin = atob(data.replace(/-/g, "+").replace(/_/g, "/"));
   return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
 /** `shared` as a link's query holds it, after `?settings=`. */
 export function encodeShared(shared: Shared): string {
-  const out: Record<string, unknown> = { v: SHARE_VERSION, p: shared.page };
+  const out: Record<string, unknown> = { v: SHARE_VERSION, p: shared.page, ...titleWire(shared) };
   for (const k of fieldsOf(shared)) {
     const v = shared.prefs[k];
     if (v !== undefined) out[WIRE[k]!] = v;
@@ -344,7 +372,7 @@ export function decodeShared(data: string): Decoded | null {
   const prefs: Record<string, unknown> = {};
   let skipped = 0;
   for (const [name, value] of Object.entries(r)) {
-    if (name === "v" || name === "p") continue;
+    if (["v", "p", "n", "s"].includes(name)) continue;
     const key = FROM_WIRE.get(name);
     if (key === "echo" && allowed.has(key)) {
       const e = echoFrom(value);
@@ -360,14 +388,17 @@ export function decodeShared(data: string): Decoded | null {
       skipped++;
     }
   }
-  return { shared: { page, prefs: prefs as Partial<Prefs> }, skipped, newer: r.v > SHARE_VERSION };
+  return { shared: { page, ...titleIn(r), prefs: prefs as Partial<Prefs> }, skipped, newer: r.v > SHARE_VERSION };
+}
+
+/** What a link carries under `name`, from the address's query string, or null. */
+export function dataInQuery(search: string, name: string): string | null {
+  const data = new URLSearchParams(search).get(name);
+  return data && /^[A-Za-z0-9_-]+$/.test(data) ? data : null;
 }
 
 /** A share link's data, from the address's query string, or null. */
-export function sharedInQuery(search: string): string | null {
-  const data = new URLSearchParams(search).get("settings");
-  return data && /^[A-Za-z0-9_-]+$/.test(data) ? data : null;
-}
+export const sharedInQuery = (search: string): string | null => dataInQuery(search, "settings");
 
 /** The link to `shared` from the app at `base`. */
 export function linkFor(shared: Shared, base: string): string {
@@ -398,9 +429,6 @@ export interface DecodedColors {
   newer: boolean;
 }
 
-/** The longest name a colors link carries, in characters. */
-export const COLORS_NAME_MAX = 60;
-
 /** `shared` as a link's query holds it, after `?colors=`. */
 export function encodeColors(shared: SharedColors): string {
   const c: Record<string, string> = {};
@@ -408,8 +436,7 @@ export function encodeColors(shared: SharedColors): string {
     const v = shared.colors[t];
     if (v) c[t] = v.slice(1).toLowerCase();
   }
-  const name = shared.name?.trim().slice(0, COLORS_NAME_MAX);
-  return toBase64Url(JSON.stringify({ v: SHARE_VERSION, ...(name ? { n: name } : {}), c }));
+  return toBase64Url(JSON.stringify({ v: SHARE_VERSION, ...titleWire(shared.name ? { title: shared.name } : {}), c }));
 }
 
 /** The colors in `data`, the text after `?colors=`. Null when it is not a
@@ -433,15 +460,12 @@ export function decodeColors(data: string): DecodedColors | null {
     } else skipped++;
   }
   if (Object.keys(colors).length === 0) return null;
-  const name = typeof r.n === "string" ? r.n.trim().slice(0, COLORS_NAME_MAX) : "";
+  const { title: name } = titleIn({ n: r.n });
   return { shared: { ...(name ? { name } : {}), colors }, skipped, newer: r.v > SHARE_VERSION };
 }
 
 /** A colors link's data, from the address's query string, or null. */
-export function colorsInQuery(search: string): string | null {
-  const data = new URLSearchParams(search).get("colors");
-  return data && /^[A-Za-z0-9_-]+$/.test(data) ? data : null;
-}
+export const colorsInQuery = (search: string): string | null => dataInQuery(search, "colors");
 
 /** The link to `shared` from the app at `base`. */
 export function colorsLinkFor(shared: SharedColors, base: string): string {

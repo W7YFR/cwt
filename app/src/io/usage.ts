@@ -18,8 +18,8 @@ import type { SharePage } from "./share";
 /** A page of the app, as the code names it. The Send page is "practice". */
 type AppPage = SharePage | "live";
 
-/** What a share link carries: one page's settings, or the colors. */
-type ShareOf = SharePage | "colors";
+/** What a share link carries: one page's settings, the colors or a playlist. */
+export type ShareOf = SharePage | "colors" | "playlist";
 
 /** Count `event` each time. */
 const each = (event: string): void => count(event, "event");
@@ -56,13 +56,13 @@ export const usage = {
   },
 
   /** A share link opened the app. */
-  linkOpened(kind: "settings" | "colors"): void {
+  linkOpened(kind: "settings" | "colors" | "playlist"): void {
     each(`${kind}-link`);
   },
 
   /** A share link was copied, or sent with the system's Share…. */
   shared(of: ShareOf, how: "copy" | "share"): void {
-    each(`share-${of === "colors" ? "colors" : `settings-${pageName(of)}`}-${how}`);
+    each(`share-${of === "colors" || of === "playlist" ? of : `settings-${pageName(of)}`}-${how}`);
   },
 
   /** A recording started, from the microphone, the Vail adapter or a

@@ -34,6 +34,8 @@ export interface PlaylistDrill {
 export interface Playlist {
   id: string;
   name: string;
+  /** A line under the name, as "Day 2". */
+  subtitle?: string;
   /** Null: no goal. You go on after any run. */
   goal: Goal | null;
   /** You can go on before the goal. */
@@ -284,7 +286,7 @@ const isDrill = (v: unknown): boolean =>
 
 export function isPlaylist(v: unknown): v is Playlist {
   return (
-    isBag(v) && isStr(v.id) && isStr(v.name) && isGoal(v.goal) && isBool(v.skip) && hasSpeed(v) &&
+    isBag(v) && isStr(v.id) && isStr(v.name) && opt(v.subtitle, isStr) && isGoal(v.goal) && isBool(v.skip) && hasSpeed(v) &&
     Array.isArray(v.drills) && v.drills.length > 0 && v.drills.every(isDrill)
   );
 }
