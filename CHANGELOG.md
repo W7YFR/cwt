@@ -17,10 +17,13 @@ nothing to the site. The next release carries them.
 
 ### Changed
 
+- In Zen mode, **Grade each character as I key it** also shows a red bar where a space between words was too short.
 - On a phone, the Send page's buttons take two lines.
 
 ### Fixed
 
+- In Zen mode, a long word no longer runs off the sides of a narrow screen.
+- A word space sent one character early or late no longer marks a correct character as missed.
 - On a phone, **Cancel** no longer runs off the edge of the screen while you record.
 
 ## v1.61.1 — 2027-01-02

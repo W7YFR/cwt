@@ -53,8 +53,9 @@ import { Scores } from "./Scores";
 import { SpeedChip } from "./kit/chips";
 import { PageFrame } from "./kit/PageFrame";
 import type { Page } from "./PageSwitch";
-import { MIC_SOURCE, MORSERINO_SOURCE, blankTake, isBlankTake, isKeyedSource, isLiveSource } from "@/io/take";
-import { reviewTake } from "@/timing";
+import { ADAPTER_SOURCE, MIC_SOURCE, MORSERINO_SOURCE, blankTake, isBlankTake, isKeyedSource, isLiveSource } from "@/io/take";
+import { reviewTake, speedsFor } from "@/timing";
+import { useAdapter } from "./useAdapter";
 import { recentCount, runOrder } from "./runOrder";
 import { NewSession } from "./NewSession";
 import type { UnsetNotes } from "./SlotMenu";
@@ -353,6 +354,9 @@ export function ReviewScreen({
     const profile = profileForSource(profiles.find((p) => p.id === profileId) ?? null, !rec.keyed);
     return profile ? calibrationOf(profile) : null;
   }, [profiles, profileId, rec.keyed]);
+  // And at the speeds the review grades a recording from there at.
+  const { device } = useAdapter();
+  const liveSpeeds = speedsFor(!rec.keyed ? MIC_SOURCE : device === "morserino" ? MORSERINO_SOURCE : ADAPTER_SOURCE, settings);
   const incoming = useMemo(
     () =>
       reviewTake(
@@ -1124,8 +1128,7 @@ export function ReviewScreen({
           (settings.plainFollow || settings.plainGrading) && (
           <FollowSending
             recorder={rec.recorder}
-            charWpm={settings.charWpm}
-            farnsworthWpm={settings.farnsworthWpm}
+            {...liveSpeeds}
             calibration={liveCalibration}
             ideal={incoming.ideal}
             handle={handle}
@@ -1174,13 +1177,12 @@ export function ReviewScreen({
               settings.zenProgress && rec.recorder
                 ? {
                     recorder: rec.recorder,
-                    charWpm: settings.charWpm,
-                    farnsworthWpm: settings.farnsworthWpm,
+                    ...liveSpeeds,
                     calibration: liveCalibration,
                   }
                 : null
             }
-            grade={settings.zenGrading}
+            grade={settings.zenProgress && settings.zenGrading}
             onFinish={() => void rec.finish()}
             onRestart={rec.restart}
             onDiscard={() => void rec.discard()}

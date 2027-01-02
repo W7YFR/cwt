@@ -24,7 +24,7 @@
 
 import type { Char, Segment, Timing } from "@/types";
 import { segmentsFrom, type Calibration } from "@/dsp";
-import { CHAR_TO_MORSE, SYMBOL_RE, canonicalChar } from "@/morse";
+import { BREAK, CHAR_TO_MORSE, LONG_GAP, SYMBOL_RE, canonicalChar } from "@/morse";
 import { estimateTiming } from "./estimate";
 import { readWords } from "./segment";
 import { buildTimeline, opensWord } from "./timeline";
@@ -83,6 +83,8 @@ export interface Sent {
    *  keyed. Spaces are left out: where the words fall does not say how far
    *  through the message the sender is. */
   readonly symbols: string[];
+  /** For each of them, whether a word gap came before it. */
+  readonly opens: boolean[];
   /** The same characters as text, with a space where a word gap fell. */
   readonly text: string;
   /** The elements of the character still being keyed, or null when the key
@@ -147,7 +149,7 @@ export function sentSymbols(
   calibration?: Calibration,
   words?: ReadonlySet<string>,
 ): Sent {
-  const none = { symbols: [], text: "", keying: null, quietSec: 0, toneHz: toneHz ?? 0, segments: [] };
+  const none = { symbols: [], opens: [], text: "", keying: null, quietSec: 0, toneHz: toneHz ?? 0, segments: [] };
   if (samples.length === 0) return none;
   let peak = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -178,6 +180,7 @@ export function sentSymbols(
   const kept = done ? chars : chars.slice(0, -1);
   return {
     symbols: kept.map((c) => c.char),
+    opens: kept.map((c, i) => i > 0 && opensWord(c)),
     text:
       measure && words
         ? readWords(kept.map((c, i) => ({ char: c.char, gap: i === 0 ? null : shareOfCut(c, read) })), words)
@@ -193,6 +196,19 @@ export function sentSymbols(
  *  sent. Spaces, breaks and anything with no Morse are left out. */
 export function keyedSymbols(message: string): string[] {
   return (message.toUpperCase().match(SYMBOL_RE) ?? []).filter((t) => t in CHAR_TO_MORSE);
+}
+
+/** For each of `keyedSymbols`, whether a space or a break comes before it. */
+export function wordStarts(message: string): boolean[] {
+  const out: boolean[] = [];
+  let space = false;
+  for (const t of message.toUpperCase().match(SYMBOL_RE) ?? []) {
+    if (t in CHAR_TO_MORSE) {
+      out.push(space && out.length > 0);
+      space = false;
+    } else if (t === BREAK || t === LONG_GAP || !t.trim()) space = true;
+  }
+  return out;
 }
 
 /** Above this many cells the alignment is not attempted. Twenty passes of a
@@ -215,9 +231,16 @@ const MAX_CELLS = 4_000_000;
  * Characters are compared by their Morse, as in the review: `=` and `<BT>` are
  * the same character sent. */
 export function graded(target: readonly string[], sent: readonly string[]): boolean[] {
+  return pairUp(target, sent).right;
+}
+
+/** `graded`, with the sent character each target character was paired with,
+ *  or -1 for one left out. */
+function pairUp(target: readonly string[], sent: readonly string[]): { right: boolean[]; sentAt: number[] } {
+  const none = { right: [], sentAt: [] };
   const n = target.length;
   const m = sent.length;
-  if (m === 0 || n === 0 || (n + 1) * (m + 1) > MAX_CELLS) return [];
+  if (m === 0 || n === 0 || (n + 1) * (m + 1) > MAX_CELLS) return none;
   const kt = target.map(canonicalChar);
   const ks = sent.map(canonicalChar);
 
@@ -235,7 +258,8 @@ export function graded(target: readonly string[], sent: readonly string[]): bool
 
   let i = 0;
   for (let k = 1; k <= n; k++) if (d[k * w + m]! <= d[i * w + m]!) i = k;
-  const out: boolean[] = new Array<boolean>(i).fill(false);
+  const right: boolean[] = new Array<boolean>(i).fill(false);
+  const sentAt: number[] = new Array<number>(i).fill(-1);
 
   // Walk back. Target characters the walk passes without a match stay wrong.
   let j = m;
@@ -244,8 +268,9 @@ export function graded(target: readonly string[], sent: readonly string[]): bool
     const here = d[i * w + j]!;
     const same = kt[i - 1] === ks[j - 1];
     if (here === d[(i - 1) * w + j - 1]! + (same ? 0 : 1)) {
+      sentAt[i - 1] = j - 1;
       if (same) {
-        out[i - 1] = true;
+        right[i - 1] = true;
         matched = true;
       }
       i--;
@@ -253,7 +278,22 @@ export function graded(target: readonly string[], sent: readonly string[]): bool
     } else if (here === d[(i - 1) * w + j]! + 1) i--;
     else j--;
   }
-  return matched ? out : [];
+  return matched ? { right, sentAt } : none;
+}
+
+/** For each graded character, whether it starts a word of the target and was
+ *  sent with no word gap before it. The review counts that space as missed. A
+ *  character left out says nothing of the space: it is wrong already. */
+function unspacedOf(starts: readonly boolean[], sentAt: readonly number[], opens: readonly boolean[]): boolean[] {
+  let before = -1;
+  return sentAt.map((j, i) => {
+    if (j < 0) return false;
+    // An extra character can come between the gap and the word.
+    const spaced = opens.slice(before + 1, j + 1).some(Boolean);
+    const first = before < 0;
+    before = j;
+    return starts[i] === true && !first && !spaced;
+  });
 }
 
 /** Two characters that match the message are what says the tone is the
@@ -279,6 +319,8 @@ export interface Progress {
   readonly reached: number;
   /** A verdict on each finished character, in order. See `graded`. */
   readonly graded: readonly boolean[];
+  /** For each of them, whether the space before it was missed. */
+  readonly unspaced: readonly boolean[];
   /** Every character has been read back, and the key has stayed up long
    *  enough after the last one that the sender is done. */
   readonly done: boolean;
@@ -308,10 +350,19 @@ export class LiveFollower {
   /** The Morse of the message's first character. */
   private readonly first: string;
   private readonly calibration: Calibration | undefined;
+  private readonly starts: readonly boolean[];
 
   /** With `calibration`, the take's edges are corrected for the microphone
-   *  path, as the review corrects them afterwards. */
-  constructor(rate: number, target: readonly string[], timing: Timing, calibration?: Calibration) {
+   *  path, as the review corrects them afterwards. With `starts`, from
+   *  `wordStarts`, the spaces are graded too. */
+  constructor(
+    rate: number,
+    target: readonly string[],
+    timing: Timing,
+    calibration?: Calibration,
+    starts: readonly boolean[] = [],
+  ) {
+    this.starts = starts;
     this.audio = new Decimator(rate);
     this.target = target;
     this.timing = timing;
@@ -332,7 +383,7 @@ export class LiveFollower {
       false,
       this.calibration,
     );
-    const verdicts = graded(this.target, sent.symbols);
+    const { right: verdicts, sentAt } = pairUp(this.target, sent.symbols);
     const matches = verdicts.filter(Boolean).length;
     const at =
       sent.keying !== null && started(sent.keying, matches > 0, this.first)
@@ -344,7 +395,12 @@ export class LiveFollower {
       verdicts.length === this.target.length &&
       sent.keying === null &&
       sent.quietSec >= END_QUIET_DITS * this.timing.unitSec + END_QUIET_SEC;
-    return { reached: Math.max(this.best, verdicts.length), graded: verdicts, done };
+    return {
+      reached: Math.max(this.best, verdicts.length),
+      graded: verdicts,
+      unspaced: unspacedOf(this.starts, sentAt, sent.opens),
+      done,
+    };
   }
 }
 

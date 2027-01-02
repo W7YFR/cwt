@@ -18,7 +18,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CHAR_TO_MORSE, SYMBOL_RE } from "@/morse";
-import { passCount } from "@/timing";
+import { passCount, targetText } from "@/timing";
+import { wordStarts } from "@/timing/live";
 import { fmtElapsed } from "./format";
 import { LevelMeter } from "./Record";
 import { Modal } from "./Modal";
@@ -56,7 +57,8 @@ export interface ZenModeProps {
    *  stays one color and the take runs until it is stopped. */
   readonly live?: LiveSource | null | undefined;
   /** With **Live grading** on, a dot under each character started: pending
-   *  until it has been read back, then right or wrong. Needs `live`. */
+   *  until it has been read back, then right or wrong. A bar before a word
+   *  says its space was missed. Needs `live`. */
   readonly grade?: boolean | undefined;
   /** At the top: the playlist the message is from. */
   readonly top?: React.ReactNode;
@@ -118,7 +120,8 @@ export function ZenMode({
     () => parts.flatMap((pass) => pass.filter((p) => p.at >= 0).map((p) => p.text)),
     [parts],
   );
-  const { reached, graded, done } = useLiveProgress(live, target);
+  const starts = useMemo(() => wordStarts(targetText(message, times)), [message, times]);
+  const { reached, graded, unspaced, done } = useLiveProgress(live, target, starts);
 
   /* The end of the message, read back: every character of every pass has a
      verdict, and the key has stayed up a while after the last one. See
@@ -170,9 +173,9 @@ export function ZenMode({
       for (let step = 0; step < 8; step++) {
         const mid = (low + high) / 2;
         el.style.fontSize = `${mid}px`;
-        // Vertical only: wrapping is allowed, and a wrapped pass shows up here
-        // as the extra height it costs.
-        if (el.scrollHeight <= el.clientHeight) low = mid;
+        // A wrapped pass shows up as the extra height it costs, and a word
+        // too long for the line as extra width.
+        if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) low = mid;
         else high = mid;
       }
       el.style.fontSize = `${low}px`;
@@ -182,7 +185,7 @@ export function ZenMode({
     const watch = new ResizeObserver(fit);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [message, times]);
+  }, [message, times, grade]);
 
   useEffect(() => {
     let raf = 0;
@@ -214,6 +217,7 @@ export function ZenMode({
           <div
             className="zenmessage"
             data-testid="zen-message"
+            data-graded={grade || undefined}
             ref={text}
           >
             {message ? (
@@ -224,7 +228,11 @@ export function ZenMode({
                         p.at < 0 ? (
                           p.text
                         ) : (
-                          <span key={i} className={shade(p.at, reached, grade ? graded : null)}>
+                          <span
+                            key={i}
+                            className={shade(p.at, reached, grade ? graded : null)}
+                            data-nospace={(grade && unspaced[p.at]) || undefined}
+                          >
                             {p.text}
                           </span>
                         ),

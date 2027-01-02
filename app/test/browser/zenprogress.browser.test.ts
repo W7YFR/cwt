@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { startRecording, type Recorder } from "@/capture/mic";
@@ -190,7 +190,7 @@ describe("the grading dots", () => {
       const n = start.target!.length;
       // All but the last right, the last wrong: both kinds of dot drawn.
       const graded = Array.from({ length: n }, (_, i) => i < n - 1);
-      act(() => answer!({ data: { gen: start.gen, reached: n, graded } }));
+      act(() => answer!({ data: { gen: start.gen, reached: n, graded, unspaced: graded.map(() => false), done: false } }));
       await wait(50);
 
       expect(document.querySelectorAll(".zenright").length).toBe(n - 1);
@@ -298,4 +298,30 @@ describe("following the sending in Plain mode", { retry: CAPTURE_RETRY }, () => 
     expect(finished, "and the take runs until it is stopped").toBe(0);
     expect(marks!.reached).toBe(ideal.chars.length);
   }, 20_000);
+});
+
+describe("the message's size", () => {
+  it("fits a long word across a phone, with room for the mark of a missed space", async () => {
+    await page.viewport(390, 700);
+    for (const grade of [false, true]) {
+      act(() =>
+        root.render(
+          createElement(ZenMode, {
+            key: String(grade),
+            message: "THE INTERNATIONALLY",
+            times: 1,
+            elapsed: () => 0,
+            level: 0,
+            busy: false,
+            grade,
+            onFinish: () => {},
+            onRestart: () => {},
+            onDiscard: () => {},
+          }),
+        ),
+      );
+      const box = document.querySelector<HTMLElement>("[data-testid='zen-message']")!;
+      expect(box.scrollWidth, `grading ${grade}`).toBeLessThanOrEqual(box.clientWidth);
+    }
+  });
 });

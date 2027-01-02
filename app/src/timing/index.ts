@@ -80,13 +80,22 @@ export function targetText(expected: string, times: number): string {
   return one && n > 1 ? Array.from({ length: n }, () => one).join(` ${BREAK} `) : one;
 }
 
-/** The timing a take is graded against. The Vail adapter sets its dit in
- *  2 ms steps, so a take keyed on it is graded at the speed it keys. */
-export function targetFor(take: Take, settings: ReviewSettings): Timing {
-  if (take.source !== ADAPTER_SOURCE) return targetTiming(settings.charWpm, settings.farnsworthWpm);
+/** The speeds a take from `source` is graded at. The Vail adapter sets its dit
+ *  in 2 ms steps, so a take keyed on it is graded at the speed it keys. */
+export function speedsFor(
+  source: string,
+  settings: Pick<ReviewSettings, "charWpm" | "farnsworthWpm">,
+): { charWpm: number; farnsworthWpm: number } {
+  if (source !== ADAPTER_SOURCE) return { charWpm: settings.charWpm, farnsworthWpm: settings.farnsworthWpm };
   const charWpm = keyedWpm(settings.charWpm);
   const farnsworthWpm =
     settings.farnsworthWpm >= settings.charWpm ? charWpm : Math.min(settings.farnsworthWpm, charWpm);
+  return { charWpm, farnsworthWpm };
+}
+
+/** The timing a take is graded against. See `speedsFor`. */
+export function targetFor(take: Take, settings: ReviewSettings): Timing {
+  const { charWpm, farnsworthWpm } = speedsFor(take.source, settings);
   return targetTiming(charWpm, farnsworthWpm);
 }
 

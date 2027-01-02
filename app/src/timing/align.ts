@@ -13,6 +13,17 @@ import { canonicalChar, tokenize } from "@/morse";
  *  tokens, so real input never comes close. */
 const FULL_DP_LIMIT = 4_000_000;
 
+/** What one edit costs. A space missed or added costs a little less, so where
+ *  a space or a character could be the one out of place, it is the space. */
+const EDIT = 256;
+const SPACE_EDIT = EDIT - 1;
+const editCost = (token: string | undefined) => (token === " " ? SPACE_EDIT : EDIT);
+/** A space is never paired with a character: this is more than the two edits
+ *  that say the same. */
+const NO_PAIR = 3 * EDIT;
+const pairCost = (x: string | undefined, y: string | undefined) =>
+  x === y ? 0 : x === " " || y === " " ? NO_PAIR : EDIT;
+
 /** Optimal alignment of token list `a` (expected) to `b` (decoded).
  *
  * Tokens are matched by what they SOUND like, not by how they are written.
@@ -20,7 +31,10 @@ const FULL_DP_LIMIT = 4_000_000;
  * a sender keying either one sends the same dits and dahs, so calling that a
  * substitution blames somebody for sending exactly what was asked for. The ops
  * still carry the original spellings: the comparison is normalized, the report
- * is not. */
+ * is not.
+ *
+ * A word gap keyed one character early, C QDE for CQ DE, is one space missing
+ * and one extra. The Q was sent, and is not called missing. */
 export function align(a: readonly string[], b: readonly string[]): AlignOp[] {
   const n = a.length;
   const m = b.length;
@@ -32,17 +46,17 @@ export function align(a: readonly string[], b: readonly string[]): AlignOp[] {
 
   const w = m + 1;
   const d = new Int32Array((n + 1) * w);
-  for (let i = 0; i <= n; i++) d[i * w] = i;
-  for (let j = 0; j <= m; j++) d[j] = j;
+  for (let i = 1; i <= n; i++) d[i * w] = d[(i - 1) * w]! + editCost(ka[i - 1]);
+  for (let j = 1; j <= m; j++) d[j] = d[j - 1]! + editCost(kb[j - 1]);
 
   for (let i = 1; i <= n; i++) {
     const ai = ka[i - 1];
     const row = i * w;
     const prev = row - w;
     for (let j = 1; j <= m; j++) {
-      const sub = d[prev + j - 1]! + (ai === kb[j - 1] ? 0 : 1);
-      const del = d[prev + j]! + 1;
-      const ins = d[row + j - 1]! + 1;
+      const sub = d[prev + j - 1]! + pairCost(ai, kb[j - 1]);
+      const del = d[prev + j]! + editCost(ai);
+      const ins = d[row + j - 1]! + editCost(kb[j - 1]);
       d[row + j] = Math.min(sub, del, ins);
     }
   }
@@ -56,7 +70,7 @@ export function align(a: readonly string[], b: readonly string[]): AlignOp[] {
     if (
       i > 0 &&
       j > 0 &&
-      d[i * w + j] === d[(i - 1) * w + j - 1]! + (ka[i - 1] === kb[j - 1] ? 0 : 1)
+      d[i * w + j] === d[(i - 1) * w + j - 1]! + pairCost(ka[i - 1], kb[j - 1])
     ) {
       ops.push({
         op: ka[i - 1] === kb[j - 1] ? "equal" : "sub",
@@ -65,7 +79,7 @@ export function align(a: readonly string[], b: readonly string[]): AlignOp[] {
       });
       i--;
       j--;
-    } else if (i > 0 && d[i * w + j] === d[(i - 1) * w + j]! + 1) {
+    } else if (i > 0 && d[i * w + j] === d[(i - 1) * w + j]! + editCost(ka[i - 1])) {
       ops.push({ op: "del", a: a[i - 1]!, b: null });
       i--;
     } else {

@@ -117,7 +117,8 @@ export const ZEN_PROGRESS_HELP =
 export const ZEN_GRADING_HELP =
   "Put a dot under each character you key, in place of coloring the letters. " +
   "It turns blue once the character is read back right, and red if it was " +
-  "wrong or left out.";
+  "wrong or left out. A red bar in front of a word means the space before " +
+  "that word was too short.";
 
 export const PACE_LEAD_HELP =
   "How long the count-in runs before the cursor reaches the first " +

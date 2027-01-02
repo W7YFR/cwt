@@ -1822,6 +1822,20 @@ dialog.modal::backdrop { background: none; }
 }
 .zenright::after { background: var(--you); }
 .zenwrong::after { background: var(--bad); }
+/* The space before this word was missed: a bar where the space is. Drawn from
+   the word, so it stays with it when the line wraps. */
+.zenmessage [data-nospace]::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + .17em);
+  bottom: -0.08em;
+  width: .5em;
+  height: .12em;
+  border-radius: var(--r-pill);
+  background: var(--bad);
+}
+/* Room at the sides for that bar, when the word starts a line. */
+.zenmessage[data-graded] .zenpass { padding: 0 .75em; }
 .zennothing {
   margin: 0;
   font-size: var(--fs-lead);
